@@ -1,0 +1,9 @@
+{
+  "faq_box": {
+    "name": "AI Product FAQ",
+    "default_heading": "Have a question about this product?",
+    "default_placeholder": "Ask about sizing, shipping, returns...",
+    "ask_button": "Ask",
+    "helpful_prompt": "Was this helpful?"
+  }
+}

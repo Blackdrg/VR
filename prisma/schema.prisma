@@ -1,34 +1,123 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
 generator client {
   provider = "prisma-client-js"
 }
 
-// Note that some adapters may set a maximum length for the String type by default, please ensure your strings are long
-// enough when changing adapters.
-// See https://www.prisma.io/docs/orm/reference/prisma-schema-reference#string for more information
 datasource db {
-  provider = "sqlite"
-  url      = "file:dev.sqlite"
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
+// Required by @shopify/shopify-app-session-storage-prisma
 model Session {
-  id            String    @id
-  shop          String
-  state         String
-  isOnline      Boolean   @default(false)
-  scope         String?
-  expires       DateTime?
-  accessToken   String
-  userId        BigInt?
-  firstName     String?
-  lastName      String?
-  email         String?
-  accountOwner  Boolean   @default(false)
-  locale        String?
-  collaborator  Boolean?  @default(false)
-  emailVerified Boolean?  @default(false)
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
   refreshToken        String?
   refreshTokenExpires DateTime?
+}
+
+model Shop {
+  id                   String    @id @default(cuid())
+  shopDomain           String    @unique
+  planTier             String    @default("FREE") // "FREE" | "PRO"
+  monthlyQuestionCap   Int       @default(50)
+  monthlyQuestionsUsed Int       @default(0)
+  billingCycleStart    DateTime  @default(now())
+  supportEmail         String?
+  reviewDismissed      Boolean   @default(false)
+  lastSyncedAt         DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  widgetConfig    WidgetConfig?
+  policyContext   PolicyContext?
+  productContexts ProductContext[]
+  faqCaches       FaqCache[]
+  questionLogs    QuestionLog[]
+}
+
+model WidgetConfig {
+  id                 String   @id @default(cuid())
+  shopId             String   @unique
+  shop               Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  isEnabled          Boolean  @default(true)
+  headingText        String   @default("Have a question about this product?")
+  placeholderText    String   @default("Ask about sizing, shipping, returns...")
+  accentColor        String   @default("#111827")
+  borderRadiusPx     Int      @default(8)
+  quickChips         String   @default("[\"Shipping time?\",\"Return policy?\",\"Size & fit?\"]")
+  customInstructions String?  // Optional merchant tone/extra store rules (max 500 chars)
+  updatedAt          DateTime @updatedAt
+}
+
+model PolicyContext {
+  id             String   @id @default(cuid())
+  shopId         String   @unique
+  shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shippingPolicy String?
+  refundPolicy   String?
+  privacyPolicy  String?
+  updatedAt      DateTime @updatedAt
+}
+
+model ProductContext {
+  id               String   @id @default(cuid())
+  shopId           String
+  shop             Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopifyProductId String
+  title            String
+  descriptionText  String
+  variantsSummary  String
+  tags             String?
+  updatedAt        DateTime @updatedAt
+
+  @@unique([shopId, shopifyProductId])
+  @@index([shopId])
+}
+
+model FaqCache {
+  id               String   @id @default(cuid())
+  shopId           String
+  shop             Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopifyProductId String
+  questionHash     String   // SHA-256 of normalized question
+  originalQuestion String
+  answerText       String
+  isMerchantEdited Boolean  @default(false)
+  hitCount         Int      @default(1)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([shopId, shopifyProductId, questionHash])
+  @@index([shopId, shopifyProductId])
+}
+
+model QuestionLog {
+  id               String   @id @default(cuid())
+  shopId           String
+  shop             Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopifyProductId String
+  productTitle     String?
+  questionText     String
+  answerText       String
+  wasCacheHit      Boolean  @default(false)
+  wasFallback      Boolean  @default(false)
+  helpfulVote      Int?     // 1 = thumbs up, -1 = thumbs down, null = unrated
+  latencyMs        Int
+  createdAt        DateTime @default(now())
+
+  @@index([shopId, createdAt])
 }

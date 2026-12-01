@@ -1,0 +1,100 @@
+{% comment %}
+  AI Product FAQ & Objection Buster - Theme App Extension Block
+  Placed below the Add to Cart button in the Shopify Theme Editor.
+{% endcomment %}
+
+{% if product %}
+  {{ 'faq-widget.css' | asset_url | stylesheet_tag }}
+  <script src="{{ 'faq-widget.js' | asset_url }}" defer></script>
+
+  <div
+    id="faq-buster-widget-{{ block.id }}"
+    class="faq-buster-card"
+    data-product-id="{{ product.id }}"
+    data-proxy-base="/apps/faq-buster"
+    style="--faq-accent: {{ block.settings.accent_color | default: '#111827' }}; --faq-radius: {{ block.settings.border_radius | default: 8 }}px;"
+    {{ block.shopify_attributes }}
+  >
+    <div class="faq-buster-header">
+      <span class="faq-buster-badge">AI</span>
+      <h3 class="faq-buster-heading" data-faq-heading>
+        {{ block.settings.heading_text | default: 'Have a question about this product?' }}
+      </h3>
+    </div>
+
+    <div class="faq-buster-chips" data-faq-chips>
+      <button type="button" class="faq-buster-chip" data-chip>Shipping time?</button>
+      <button type="button" class="faq-buster-chip" data-chip>Return policy?</button>
+      <button type="button" class="faq-buster-chip" data-chip>Size &amp; fit?</button>
+    </div>
+
+    <form class="faq-buster-form" data-faq-form>
+      <input
+        type="text"
+        class="faq-buster-input"
+        data-faq-input
+        maxlength="200"
+        placeholder="{{ block.settings.placeholder_text | default: 'Ask about sizing, shipping, returns...' }}"
+        aria-label="Ask a product question"
+        required
+      />
+      <button type="submit" class="faq-buster-submit" data-faq-submit>
+        Ask
+      </button>
+    </form>
+
+    <div class="faq-buster-skeleton" data-faq-loading hidden>
+      <div class="faq-buster-skeleton-line"></div>
+      <div class="faq-buster-skeleton-line short"></div>
+    </div>
+
+    <div class="faq-buster-answer-wrap" data-faq-answer-wrap hidden>
+      <p class="faq-buster-answer" data-faq-answer></p>
+      <div class="faq-buster-feedback" data-faq-feedback hidden>
+        <span>Was this helpful?</span>
+        <button type="button" class="faq-buster-vote" data-vote="1" aria-label="Yes, helpful">👍</button>
+        <button type="button" class="faq-buster-vote" data-vote="-1" aria-label="No, not helpful">👎</button>
+        <span class="faq-buster-vote-thanks" data-vote-thanks hidden>Thanks!</span>
+      </div>
+    </div>
+
+    <p class="faq-buster-fallback" data-faq-fallback hidden></p>
+  </div>
+{% endif %}
+
+{% schema %}
+{
+  "name": "AI Product FAQ",
+  "target": "section",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading_text",
+      "label": "Heading",
+      "default": "Have a question about this product?"
+    },
+    {
+      "type": "text",
+      "id": "placeholder_text",
+      "label": "Input placeholder",
+      "default": "Ask about sizing, shipping, returns..."
+    },
+    {
+      "type": "color",
+      "id": "accent_color",
+      "label": "Accent color",
+      "default": "#111827"
+    },
+    {
+      "type": "range",
+      "id": "border_radius",
+      "min": 0,
+      "max": 20,
+      "step": 2,
+      "unit": "px",
+      "label": "Corner radius",
+      "default": 8
+    }
+  ]
+}
+{% endschema %}

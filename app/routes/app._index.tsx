@@ -4,246 +4,285 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher } from "react-router";
+import { useFetcher, useLoaderData } from "react-router";
 import { useAppBridge } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
 import { boundary } from "@shopify/shopify-app-react-router/server";
+import prisma from "../db.server";
+import {
+  ensureShopRecord,
+  syncShopSubscription,
+} from "../services/billing.server";
+import { syncShopAndCatalog } from "../services/sync.server";
+import { authenticate } from "../shopify.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const { admin, session } = await authenticate.admin(request);
+  try {
+    await syncShopSubscription(admin, session.shop);
+  } catch (err) {
+    console.warn("Subscription sync skipped:", err);
+  }
+  const shop = await ensureShopRecord(session.shop);
 
-  return null;
-};
+  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-export const action = async ({ request }: ActionFunctionArgs) => {
-  const { admin } = await authenticate.admin(request);
-  const color = ["Red", "Orange", "Yellow", "Green"][
-    Math.floor(Math.random() * 4)
-  ];
-  const response = await admin.graphql(
-    `#graphql
-      mutation populateProduct($product: ProductCreateInput!) {
-        productCreate(product: $product) {
-          product {
-            id
-            title
-            handle
-            status
-            variants(first: 10) {
-              edges {
-                node {
-                  id
-                  price
-                  barcode
-                  createdAt
-                }
-              }
-            }
-          }
-        }
-      }`,
-    {
-      variables: {
-        product: {
-          title: `${color} Snowboard`,
-        },
-      },
-    },
-  );
-  const responseJson = await response.json();
+  const [productCount, totalQuestionsCount, recentLogs, logs30d] =
+    await Promise.all([
+      prisma.productContext.count({ where: { shopId: shop.id } }),
+      prisma.questionLog.count({ where: { shopId: shop.id } }),
+      prisma.questionLog.findMany({
+        where: { shopId: shop.id },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      }),
+      prisma.questionLog.findMany({
+        where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+        select: { wasCacheHit: true, helpfulVote: true },
+      }),
+    ]);
 
-  const product = responseJson.data!.productCreate!.product!;
-  const variantId = product.variants.edges[0]!.node!.id!;
+  const total30d = logs30d.length;
+  const cacheHits = logs30d.filter((l) => l.wasCacheHit).length;
+  const cacheHitRate =
+    total30d > 0 ? Math.round((cacheHits / total30d) * 100) : 0;
 
-  const variantResponse = await admin.graphql(
-    `#graphql
-    mutation shopifyReactRouterTemplateUpdateVariant($productId: ID!, $variants: [ProductVariantsBulkInput!]!) {
-      productVariantsBulkUpdate(productId: $productId, variants: $variants) {
-        productVariants {
-          id
-          price
-          barcode
-          createdAt
-        }
-      }
-    }`,
-    {
-      variables: {
-        productId: product.id,
-        variants: [{ id: variantId, price: "100.00" }],
-      },
-    },
-  );
+  const rated = logs30d.filter((l) => l.helpfulVote !== null);
+  const positive = rated.filter((l) => l.helpfulVote === 1).length;
+  const helpfulRating =
+    rated.length > 0 ? Math.round((positive / rated.length) * 100) : 100;
 
-  const variantResponseJson = await variantResponse.json();
+  const apiKey = process.env.SHOPIFY_API_KEY || "";
+  const themeEditorUrl = `https://${session.shop}/admin/themes/current/editor?template=product&addAppBlockId=${apiKey}/faq-box&target=mainSection`;
+  const appHandle = process.env.SHOPIFY_APP_HANDLE || "faq-objection-buster";
+  const reviewUrl = `https://apps.shopify.com/${appHandle}#modal-show=WriteReviewModal`;
+  const showReviewBanner = !shop.reviewDismissed && totalQuestionsCount >= 15;
 
   return {
-    product: responseJson!.data!.productCreate!.product,
-    variant:
-      variantResponseJson!.data!.productVariantsBulkUpdate!.productVariants,
+    shopDomain: session.shop,
+    planTier: shop.planTier,
+    monthlyQuestionsUsed: shop.monthlyQuestionsUsed,
+    monthlyQuestionCap: shop.monthlyQuestionCap,
+    lastSyncedAt: shop.lastSyncedAt?.toISOString() ?? null,
+    productCount,
+    totalQuestionsCount,
+    showReviewBanner,
+    reviewUrl,
+    total30d,
+    cacheHitRate,
+    helpfulRating,
+    recentLogs,
+    themeEditorUrl,
   };
 };
 
-export default function Index() {
-  const fetcher = useFetcher<typeof action>();
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { admin, session } = await authenticate.admin(request);
+  const formData = await request.formData();
 
+  if (formData.get("intent") === "dismissReview") {
+    await prisma.shop.update({
+      where: { shopDomain: session.shop },
+      data: { reviewDismissed: true },
+    });
+    return { dismissedReview: true };
+  }
+
+  const result = await syncShopAndCatalog(admin, session.shop);
+  return { synced: true, syncedCount: result.syncedCount };
+};
+
+export default function Dashboard() {
+  const data = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  const reviewFetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
-  const isLoading =
-    ["loading", "submitting"].includes(fetcher.state) &&
-    fetcher.formMethod === "POST";
+
+  const isSyncing = fetcher.state !== "idle";
+  const showReviewBanner =
+    data.showReviewBanner && !reviewFetcher.data?.dismissedReview;
 
   useEffect(() => {
-    if (fetcher.data?.product?.id) {
-      shopify.toast.show("Product created");
+    if (fetcher.data?.synced) {
+      shopify.toast.show(
+        `Synced ${fetcher.data.syncedCount} products & store policies`,
+      );
     }
-  }, [fetcher.data?.product?.id, shopify]);
+  }, [fetcher.data, shopify]);
 
-  const generateProduct = () => fetcher.submit({}, { method: "POST" });
+  const quotaExceeded =
+    data.planTier === "FREE" &&
+    data.monthlyQuestionsUsed >= data.monthlyQuestionCap;
 
   return (
-    <s-page heading="Shopify app template">
-      <s-button slot="primary-action" onClick={generateProduct}>
-        Generate a product
+    <s-page heading="FAQ & Objection Buster">
+      <s-button
+        slot="primary-action"
+        variant="primary"
+        onClick={() => fetcher.submit({}, { method: "POST" })}
+        {...(isSyncing ? { loading: true } : {})}
+      >
+        Sync Products &amp; Policies
       </s-button>
 
-      <s-section heading="Congrats on creating a new Shopify app 🎉">
-        <s-paragraph>
-          This embedded app template uses{" "}
-          <s-link
-            href="https://shopify.dev/docs/apps/tools/app-bridge"
-            target="_blank"
-          >
-            App Bridge
-          </s-link>{" "}
-          interface examples like an{" "}
-          <s-link href="/app/additional">additional page in the app nav</s-link>
-          , as well as an{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            Admin GraphQL
-          </s-link>{" "}
-          mutation demo, to provide a starting point for app development.
-        </s-paragraph>
-      </s-section>
-      <s-section heading="Get started with products">
-        <s-paragraph>
-          Generate a product with GraphQL and get the JSON output for that
-          product. Learn more about the{" "}
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql/latest/mutations/productCreate"
-            target="_blank"
-          >
-            productCreate
-          </s-link>{" "}
-          mutation in our API references.
-        </s-paragraph>
-        <s-stack direction="inline" gap="base">
-          <s-button
-            onClick={generateProduct}
-            {...(isLoading ? { loading: true } : {})}
-          >
-            Generate a product
-          </s-button>
-          {fetcher.data?.product && (
-            <s-button
-              onClick={() => {
-                shopify.intents.invoke?.("edit:shopify/Product", {
-                  value: fetcher.data?.product?.id,
-                });
-              }}
-              target="_blank"
-              variant="tertiary"
-            >
-              Edit product
-            </s-button>
-          )}
-        </s-stack>
-        {fetcher.data?.product && (
-          <s-section heading="productCreate mutation">
-            <s-stack direction="block" gap="base">
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
-              >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.product, null, 2)}</code>
-                </pre>
-              </s-box>
+      {quotaExceeded && (
+        <s-banner tone="warning" heading="Monthly Free plan limit reached">
+          You have used {data.monthlyQuestionsUsed} / {data.monthlyQuestionCap}{" "}
+          free AI answers this month. Upgrade to Pro for unlimited answers.{" "}
+          <s-link href="/app/billing">Upgrade Plan</s-link>
+        </s-banner>
+      )}
 
-              <s-heading>productVariantsBulkUpdate mutation</s-heading>
-              <s-box
-                padding="base"
-                borderWidth="base"
-                borderRadius="base"
-                background="subdued"
+      {showReviewBanner && (
+        <s-banner
+          tone="success"
+          heading={`You've answered ${data.totalQuestionsCount} shopper questions!`}
+        >
+          <s-stack direction="block" gap="small">
+            <s-text>
+              If FAQ &amp; Objection Buster is helping convert shoppers, a quick
+              review on the Shopify App Store means the world to our small team.
+            </s-text>
+            <s-stack direction="inline" gap="small">
+              <s-button
+                href={data.reviewUrl}
+                target="_blank"
+                variant="primary"
               >
-                <pre style={{ margin: 0 }}>
-                  <code>{JSON.stringify(fetcher.data.variant, null, 2)}</code>
-                </pre>
-              </s-box>
+                Leave a Review
+              </s-button>
+              <s-button
+                variant="tertiary"
+                onClick={() =>
+                  reviewFetcher.submit(
+                    { intent: "dismissReview" },
+                    { method: "POST" },
+                  )
+                }
+              >
+                Dismiss
+              </s-button>
             </s-stack>
-          </s-section>
+          </s-stack>
+        </s-banner>
+      )}
+
+      {(!data.lastSyncedAt || data.productCount === 0) && (
+        <s-banner tone="info" heading="Complete your 2-step setup">
+          <s-stack direction="block" gap="small">
+            <s-text>
+              1. Click <strong>Sync Products &amp; Policies</strong> to index
+              your catalog for grounded AI answers.
+            </s-text>
+            <s-text>
+              2. Enable the <strong>AI Product FAQ</strong> block below your Add
+              to Cart button in the{" "}
+              <s-link href={data.themeEditorUrl} target="_blank">
+                Shopify Theme Editor
+              </s-link>
+              .
+            </s-text>
+          </s-stack>
+        </s-banner>
+      )}
+
+      <s-section heading="30-Day Performance">
+        <s-stack direction="inline" gap="base">
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderRadius="base"
+            background="subdued"
+          >
+            <s-stack direction="block" gap="small">
+              <s-text tone="neutral">Questions Answered (30d)</s-text>
+              <s-heading>{data.total30d}</s-heading>
+            </s-stack>
+          </s-box>
+
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderRadius="base"
+            background="subdued"
+          >
+            <s-stack direction="block" gap="small">
+              <s-text tone="neutral">Cache Hit Rate ($0 LLM)</s-text>
+              <s-heading>{data.cacheHitRate}%</s-heading>
+            </s-stack>
+          </s-box>
+
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderRadius="base"
+            background="subdued"
+          >
+            <s-stack direction="block" gap="small">
+              <s-text tone="neutral">Helpful Rating</s-text>
+              <s-heading>{data.helpfulRating}%</s-heading>
+            </s-stack>
+          </s-box>
+
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderRadius="base"
+            background="subdued"
+          >
+            <s-stack direction="block" gap="small">
+              <s-text tone="neutral">Indexed Products</s-text>
+              <s-heading>{data.productCount}</s-heading>
+            </s-stack>
+          </s-box>
+        </s-stack>
+      </s-section>
+
+      <s-section heading="Storefront Widget">
+        <s-stack direction="inline" gap="base">
+          <s-button href={data.themeEditorUrl} target="_blank">
+            Open Theme Editor
+          </s-button>
+          <s-button href="/app/customize" variant="tertiary">
+            Customize Widget Appearance
+          </s-button>
+        </s-stack>
+      </s-section>
+
+      <s-section heading="Recent Shopper Questions">
+        {data.recentLogs.length === 0 ? (
+          <s-paragraph>
+            No shopper questions yet. Once the widget is live on a product
+            page, questions and cache metrics will appear here.
+          </s-paragraph>
+        ) : (
+          <s-stack direction="block" gap="small">
+            {data.recentLogs.map((log) => (
+              <s-box
+                key={log.id}
+                padding="base"
+                borderWidth="base"
+                borderRadius="base"
+              >
+                <s-stack direction="block" gap="small">
+                  <s-stack direction="inline" gap="small">
+                    <s-text>
+                      <strong>{log.productTitle || log.shopifyProductId}</strong>
+                    </s-text>
+                    {log.wasCacheHit && (
+                      <s-badge tone="success">Cached ({log.latencyMs}ms)</s-badge>
+                    )}
+                    {log.wasFallback && (
+                      <s-badge tone="warning">Fallback</s-badge>
+                    )}
+                  </s-stack>
+                  <s-text>Q: {log.questionText}</s-text>
+                  <s-text tone="neutral">A: {log.answerText}</s-text>
+                  <s-link href="/app/questions">Fix / Pin Answer</s-link>
+                </s-stack>
+              </s-box>
+            ))}
+          </s-stack>
         )}
-      </s-section>
-
-      <s-section slot="aside" heading="App template specs">
-        <s-paragraph>
-          <s-text>Framework: </s-text>
-          <s-link href="https://reactrouter.com/" target="_blank">
-            React Router
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Interface: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/app-home/using-polaris-components"
-            target="_blank"
-          >
-            Polaris web components
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>API: </s-text>
-          <s-link
-            href="https://shopify.dev/docs/api/admin-graphql"
-            target="_blank"
-          >
-            GraphQL
-          </s-link>
-        </s-paragraph>
-        <s-paragraph>
-          <s-text>Database: </s-text>
-          <s-link href="https://www.prisma.io/" target="_blank">
-            Prisma
-          </s-link>
-        </s-paragraph>
-      </s-section>
-
-      <s-section slot="aside" heading="Next steps">
-        <s-unordered-list>
-          <s-list-item>
-            Build an{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/getting-started/build-app-example"
-              target="_blank"
-            >
-              example app
-            </s-link>
-          </s-list-item>
-          <s-list-item>
-            Explore Shopify&apos;s API with{" "}
-            <s-link
-              href="https://shopify.dev/docs/apps/tools/graphiql-admin-api"
-              target="_blank"
-            >
-              GraphiQL
-            </s-link>
-          </s-list-item>
-        </s-unordered-list>
       </s-section>
     </s-page>
   );

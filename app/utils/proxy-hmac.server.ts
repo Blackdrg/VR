@@ -1,0 +1,54 @@
+import crypto from "node:crypto";
+
+/**
+ * Verifies Shopify App Proxy HMAC-SHA256 signature on incoming proxy requests.
+ * Shopify signs query params by sorting key=value pairs (excluding `signature`),
+ * concatenating them without a delimiter, and computing HMAC-SHA256 with SHOPIFY_API_SECRET.
+ */
+export function verifyAppProxyHmac(
+  url: URL,
+  apiSecret = process.env.SHOPIFY_API_SECRET || "",
+): boolean {
+  if (!apiSecret) return false;
+
+  const signature = url.searchParams.get("signature");
+  if (!signature || !/^[0-9a-f]+$/i.test(signature)) {
+    return false;
+  }
+
+  const pairs: string[] = [];
+  for (const [key, value] of url.searchParams.entries()) {
+    if (key === "signature") continue;
+    pairs.push(`${key}=${value}`);
+  }
+  pairs.sort();
+
+  const expectedHex = crypto
+    .createHmac("sha256", apiSecret)
+    .update(pairs.join(""))
+    .digest("hex");
+
+  const sigBuf = Buffer.from(signature.toLowerCase(), "utf8");
+  const expectedBuf = Buffer.from(expectedHex.toLowerCase(), "utf8");
+
+  if (sigBuf.length !== expectedBuf.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(sigBuf, expectedBuf);
+}
+
+/**
+ * Extracts client IP from standard proxy headers for rate limiting.
+ */
+export function getClientIp(request: Request): string {
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    return forwarded.split(",")[0].trim();
+  }
+  return (
+    request.headers.get("cf-connecting-ip") ||
+    request.headers.get("x-real-ip") ||
+    "unknown"
+  );
+}

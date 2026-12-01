@@ -1,17 +1,22 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { FREE_MONTHLY_CAP } from "../services/billing.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, session, topic } = await authenticate.webhook(request);
+  const { shop, topic } = await authenticate.webhook(request);
 
   console.log(`Received ${topic} webhook for ${shop}`);
 
-  // Webhook requests can trigger multiple times and after an app has already been uninstalled.
-  // If this webhook already ran, the session may have been deleted previously.
-  if (session) {
-    await db.session.deleteMany({ where: { shop } });
-  }
+  // Always delete any remaining sessions and reset plan tier so reinstalls start clean.
+  await db.session.deleteMany({ where: { shop } });
+  await db.shop.updateMany({
+    where: { shopDomain: shop },
+    data: {
+      planTier: "FREE",
+      monthlyQuestionCap: FREE_MONTHLY_CAP,
+    },
+  });
 
-  return new Response();
+  return new Response(null, { status: 200 });
 };
