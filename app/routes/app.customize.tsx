@@ -146,6 +146,13 @@ export default function CustomizePage() {
   return (
     <s-page heading="Customize Widget">
       <s-button
+        slot="secondary-actions"
+        href="/app"
+        variant="tertiary"
+      >
+        ← Back to Dashboard
+      </s-button>
+      <s-button
         slot="primary-action"
         variant="primary"
         onClick={handleSave}

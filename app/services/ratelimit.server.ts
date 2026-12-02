@@ -73,3 +73,48 @@ export function checkRateLimit(
     resetMs: windowMs,
   };
 }
+
+/**
+ * Distributed sliding-window counter backed by Upstash Redis REST when
+ * UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN are set; otherwise falls
+ * back to the in-memory rate limiter.
+ */
+export async function checkRateLimitAsync(
+  ip: string,
+  limit = DEFAULT_LIMIT,
+  windowMs = DEFAULT_WINDOW_MS,
+): Promise<RateLimitResult> {
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (!redisUrl || !redisToken) {
+    return checkRateLimit(ip, limit, windowMs);
+  }
+
+  const bucket = Math.floor(Date.now() / windowMs);
+  const key = `faq:rl:${ip}:${bucket}`;
+  try {
+    const res = await fetch(`${redisUrl.replace(/\/$/, "")}/pipeline`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${redisToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify([
+        ["INCR", key],
+        ["PEXPIRE", key, String(windowMs)],
+      ]),
+    });
+    if (!res.ok) {
+      return checkRateLimit(ip, limit, windowMs);
+    }
+    const json = (await res.json()) as Array<{ result?: number }>;
+    const count = Number(json[0]?.result ?? 1);
+    return {
+      allowed: count <= limit,
+      remaining: Math.max(0, limit - count),
+      resetMs: windowMs - (Date.now() % windowMs),
+    };
+  } catch {
+    return checkRateLimit(ip, limit, windowMs);
+  }
+}

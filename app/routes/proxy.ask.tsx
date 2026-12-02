@@ -3,7 +3,7 @@ import prisma from "../db.server";
 import { generateGroundedAnswer } from "../services/ai.server";
 import { checkShopQuota, incrementShopUsage } from "../services/billing.server";
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
-import { checkRateLimit } from "../services/ratelimit.server";
+import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 
@@ -76,9 +76,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return jsonResponse({ ok: true });
   }
 
-  // IP Rate Limit: 10 questions/min
+  // IP Rate Limit: 10 questions/min (distributed via Upstash when configured)
   const ip = getClientIp(request);
-  const rate = checkRateLimit(ip);
+  const rate = await checkRateLimitAsync(ip);
   if (!rate.allowed) {
     return jsonResponse(
       { error: "Too many questions. Please wait a minute and try again." },

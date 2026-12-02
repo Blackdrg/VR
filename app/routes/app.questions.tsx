@@ -122,6 +122,9 @@ export default function QuestionsPage() {
 
   return (
     <s-page heading="Q&A Manager">
+      <s-button slot="secondary-actions" href="/app" variant="tertiary">
+        ← Back to Dashboard
+      </s-button>
       <s-section heading="Filter Shopper Questions">
         <s-stack direction="inline" gap="small">
           <s-button

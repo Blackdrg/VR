@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import {
   ensureShopRecord,
+  resolvePlanFromName,
   updateShopPlanTier,
 } from "../services/billing.server";
 
@@ -15,7 +16,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   )?.app_subscription;
 
   const status = subscription?.status?.toUpperCase();
-  const targetTier = status === "ACTIVE" ? "PRO" : "FREE";
+  const targetTier =
+    status === "ACTIVE" ? resolvePlanFromName(subscription?.name) : "FREE";
 
   const shopRecord = await ensureShopRecord(shop);
   if (shopRecord.planTier !== targetTier) {

@@ -1,7 +1,10 @@
 import prisma from "../db.server";
 
+export type PlanTier = "FREE" | "PRO" | "GROWTH";
+
 export const FREE_MONTHLY_CAP = 50;
 export const PRO_MONTHLY_CAP = 100_000;
+export const GROWTH_MONTHLY_CAP = 500_000;
 
 export const PLAN_DETAILS = {
   FREE: {
@@ -24,6 +27,17 @@ export const PLAN_DETAILS = {
       "Custom tone & store instructions",
       "Manual answer pinning & Q&A override",
       "Priority support & full analytics",
+    ],
+  },
+  GROWTH: {
+    name: "Growth",
+    priceLabel: "$49 / month (7-day free trial)",
+    monthlyCap: GROWTH_MONTHLY_CAP,
+    features: [
+      "Everything in Pro",
+      "Product metafields & store pages AI sync",
+      "Auto-translated multi-language replies",
+      "Add-to-Cart conversion attribution & weekly digest",
     ],
   },
 } as const;
@@ -77,8 +91,8 @@ export async function checkShopQuota(shopDomain: string) {
   const ensured = await ensureShopRecord(shopDomain);
   const shop = (await resetBillingCycleIfNeeded(ensured.id)) ?? ensured;
 
-  const isPro = shop.planTier === "PRO";
-  const limitReached = !isPro && shop.monthlyQuestionsUsed >= shop.monthlyQuestionCap;
+  const isPaid = shop.planTier === "PRO" || shop.planTier === "GROWTH";
+  const limitReached = !isPaid && shop.monthlyQuestionsUsed >= shop.monthlyQuestionCap;
 
   return {
     allowed: !limitReached,
@@ -97,16 +111,28 @@ export async function incrementShopUsage(shopId: string) {
   });
 }
 
+export function getCapForPlan(planTier: PlanTier): number {
+  if (planTier === "GROWTH") return GROWTH_MONTHLY_CAP;
+  if (planTier === "PRO") return PRO_MONTHLY_CAP;
+  return FREE_MONTHLY_CAP;
+}
+
+export function resolvePlanFromName(name?: string | null): PlanTier {
+  const normalized = (name || "").toLowerCase();
+  if (normalized.includes("growth")) return "GROWTH";
+  if (normalized.includes("pro")) return "PRO";
+  return "PRO";
+}
+
 export async function updateShopPlanTier(
   shopId: string,
-  planTier: "FREE" | "PRO",
+  planTier: PlanTier,
 ) {
   return prisma.shop.update({
     where: { id: shopId },
     data: {
       planTier,
-      monthlyQuestionCap:
-        planTier === "PRO" ? PRO_MONTHLY_CAP : FREE_MONTHLY_CAP,
+      monthlyQuestionCap: getCapForPlan(planTier),
     },
   });
 }
@@ -143,7 +169,7 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
 export async function syncShopSubscription(
   admin: AdminGraphqlClient,
   shopDomain: string,
-): Promise<"FREE" | "PRO"> {
+): Promise<PlanTier> {
   const shop = await ensureShopRecord(shopDomain);
   const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
   const json = (await res.json()) as {
@@ -159,10 +185,12 @@ export async function syncShopSubscription(
   };
 
   const subs = json.data?.currentAppInstallation?.activeSubscriptions ?? [];
-  const hasActivePro = subs.some(
+  const activeSub = subs.find(
     (sub) => sub.status?.toUpperCase() === "ACTIVE",
   );
-  const targetTier: "FREE" | "PRO" = hasActivePro ? "PRO" : "FREE";
+  const targetTier: PlanTier = activeSub
+    ? resolvePlanFromName(activeSub.name)
+    : "FREE";
 
   if (shop.planTier !== targetTier) {
     await updateShopPlanTier(shop.id, targetTier);

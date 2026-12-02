@@ -24,6 +24,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
   const shop = await ensureShopRecord(session.shop);
 
+  const url = new URL(request.url);
+  const page = Math.max(1, Number(url.searchParams.get("page") || "1") || 1);
+  const pageSize = 5;
+
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
   const [
@@ -41,7 +45,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.questionLog.findMany({
       where: { shopId: shop.id },
       orderBy: { createdAt: "desc" },
-      take: 10,
+      skip: (page - 1) * pageSize,
+      take: pageSize,
     }),
     prisma.questionLog.findMany({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
@@ -73,6 +78,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     lastSyncedAt: shop.lastSyncedAt?.toISOString() ?? null,
     productCount,
     totalQuestionsCount,
+    page,
+    totalPages: Math.max(1, Math.ceil(totalQuestionsCount / pageSize)),
     atcConversions30d,
     showReviewBanner,
     reviewUrl,
@@ -302,6 +309,27 @@ export default function Dashboard() {
                 </s-stack>
               </s-box>
             ))}
+            {data.totalPages > 1 && (
+              <s-stack direction="inline" gap="small">
+                <s-button
+                  variant="secondary"
+                  disabled={data.page <= 1}
+                  href={`/app?page=${data.page - 1}`}
+                >
+                  Previous
+                </s-button>
+                <s-text tone="neutral">
+                  Page {data.page} of {data.totalPages}
+                </s-text>
+                <s-button
+                  variant="secondary"
+                  disabled={data.page >= data.totalPages}
+                  href={`/app?page=${data.page + 1}`}
+                >
+                  Next
+                </s-button>
+              </s-stack>
+            )}
           </s-stack>
         )}
       </s-section>

@@ -9,6 +9,7 @@ import { useAppBridge } from "@shopify/app-bridge-react";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   PLAN_DETAILS,
+  type PlanTier,
   ensureShopRecord,
   getManagedPricingUrl,
   syncShopSubscription,
@@ -26,7 +27,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const shop = await ensureShopRecord(session.shop);
 
   return {
-    planTier: shop.planTier as "FREE" | "PRO",
+    planTier: shop.planTier as PlanTier,
     monthlyQuestionsUsed: shop.monthlyQuestionsUsed,
     monthlyQuestionCap: shop.monthlyQuestionCap,
     managedPricingUrl: getManagedPricingUrl(session.shop),
@@ -38,7 +39,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const { session } = await authenticate.admin(request);
   const shop = await ensureShopRecord(session.shop);
   const formData = await request.formData();
-  const targetPlan = formData.get("planTier") === "PRO" ? "PRO" : "FREE";
+  const rawPlan = String(formData.get("planTier") || "FREE");
+  const targetPlan: PlanTier =
+    rawPlan === "GROWTH" ? "GROWTH" : rawPlan === "PRO" ? "PRO" : "FREE";
 
   await updateShopPlanTier(shop.id, targetPlan);
   return { updated: true, planTier: targetPlan };
@@ -55,24 +58,27 @@ export default function BillingPage() {
     }
   }, [fetcher.data, shopify]);
 
-  const pct =
-    data.planTier === "PRO"
-      ? 100
-      : Math.min(
-          100,
-          Math.round(
-            (data.monthlyQuestionsUsed / Math.max(1, data.monthlyQuestionCap)) *
-              100,
-          ),
-        );
+  const isPaid = data.planTier === "PRO" || data.planTier === "GROWTH";
+  const pct = isPaid
+    ? 100
+    : Math.min(
+        100,
+        Math.round(
+          (data.monthlyQuestionsUsed / Math.max(1, data.monthlyQuestionCap)) *
+            100,
+        ),
+      );
 
   return (
     <s-page heading="Billing &amp; Plans">
+      <s-button slot="secondary-actions" href="/app" variant="tertiary">
+        ← Back to Dashboard
+      </s-button>
       <s-section heading="Monthly Usage">
         <s-stack direction="block" gap="small">
           <s-text>
             Current Plan: <strong>{data.planTier}</strong> —{" "}
-            {data.planTier === "PRO"
+            {isPaid
               ? `${data.monthlyQuestionsUsed} questions answered (Unlimited)`
               : `${data.monthlyQuestionsUsed} / ${data.monthlyQuestionCap} Free Questions Used`}
           </s-text>
@@ -100,11 +106,11 @@ export default function BillingPage() {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))",
             gap: "16px",
           }}
         >
-          {(["FREE", "PRO"] as const).map((tier) => {
+          {(["FREE", "PRO", "GROWTH"] as const).map((tier) => {
             const plan = data.plans[tier];
             const isCurrent = data.planTier === tier;
             return (
@@ -129,7 +135,7 @@ export default function BillingPage() {
                   </ul>
                   <s-stack direction="inline" gap="small">
                     <s-button
-                      variant={tier === "PRO" ? "primary" : "secondary"}
+                      variant={tier !== "FREE" ? "primary" : "secondary"}
                       disabled={isCurrent}
                       onClick={() =>
                         fetcher.submit(
@@ -140,9 +146,11 @@ export default function BillingPage() {
                     >
                       {isCurrent
                         ? "Active"
-                        : tier === "PRO"
-                          ? "Upgrade to Pro"
-                          : "Downgrade to Free"}
+                        : tier === "GROWTH"
+                          ? "Upgrade to Growth"
+                          : tier === "PRO"
+                            ? "Upgrade to Pro"
+                            : "Downgrade to Free"}
                     </s-button>
                     <s-button
                       href={data.managedPricingUrl}
