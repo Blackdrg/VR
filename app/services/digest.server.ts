@@ -75,7 +75,7 @@ export async function runWeeklyDigests(): Promise<{
           from: fromEmail,
           to: [shop.supportEmail],
           subject: `Weekly AI FAQ Digest — ${answeredCount} shopper questions answered`,
-          text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → FAQ & Objection Buster → Q&A Manager.`,
+          text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → Gimik AI Product FAQ → Q&A Manager.`,
         }),
       });
       if (res.ok) {

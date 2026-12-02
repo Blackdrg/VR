@@ -4,7 +4,7 @@ import { useLoaderData } from "react-router";
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   void request;
   return {
-    appName: "FAQ & Objection Buster",
+    appName: process.env.APP_NAME || "Gimik AI Product FAQ",
     supportEmail:
       process.env.SUPPORT_EMAIL || "support@faq-objection-buster.app",
     updatedAt: "2026-12-01",

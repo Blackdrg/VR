@@ -130,7 +130,7 @@ export default function Dashboard() {
     data.monthlyQuestionsUsed >= data.monthlyQuestionCap;
 
   return (
-    <s-page heading="FAQ & Objection Buster">
+    <s-page heading="Gimik AI Product FAQ">
       <s-button
         slot="primary-action"
         variant="primary"
@@ -155,7 +155,7 @@ export default function Dashboard() {
         >
           <s-stack direction="block" gap="small">
             <s-text>
-              If FAQ &amp; Objection Buster is helping convert shoppers, a quick
+              If Gimik AI Product FAQ is helping convert shoppers, a quick
               review on the Shopify App Store means the world to our small team.
             </s-text>
             <s-stack direction="inline" gap="small">
