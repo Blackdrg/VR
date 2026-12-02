@@ -18,6 +18,8 @@
     var feedbackEl = root.querySelector("[data-faq-feedback]");
     var thanksEl = root.querySelector("[data-vote-thanks]");
     var fallbackEl = root.querySelector("[data-faq-fallback]");
+    var popularEl = root.querySelector("[data-faq-popular]");
+    var popularListEl = root.querySelector("[data-faq-popular-list]");
 
     var currentLogId = null;
 
@@ -58,6 +60,44 @@
               });
               chipsEl.appendChild(btn);
             });
+          }
+          if (Array.isArray(cfg.topFaqs) && cfg.topFaqs.length) {
+            var jsonLdId = "faq-buster-jsonld-" + (productId || "default");
+            if (!document.getElementById(jsonLdId)) {
+              var ldScript = document.createElement("script");
+              ldScript.type = "application/ld+json";
+              ldScript.id = jsonLdId;
+              ldScript.textContent = JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: cfg.topFaqs.slice(0, 3).map(function (item) {
+                  return {
+                    "@type": "Question",
+                    name: item.originalQuestion,
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: item.answerText,
+                    },
+                  };
+                }),
+              });
+              document.head.appendChild(ldScript);
+            }
+            if (popularEl && popularListEl) {
+              popularListEl.innerHTML = "";
+              cfg.topFaqs.slice(0, 3).forEach(function (item) {
+                var wrap = document.createElement("div");
+                wrap.className = "faq-buster-popular-item";
+                var qEl = document.createElement("strong");
+                qEl.textContent = item.originalQuestion;
+                var aEl = document.createElement("p");
+                aEl.textContent = item.answerText;
+                wrap.appendChild(qEl);
+                wrap.appendChild(aEl);
+                popularListEl.appendChild(wrap);
+              });
+              popularEl.hidden = false;
+            }
           }
         })
         .catch(function () {

@@ -18,6 +18,7 @@ export interface GroundedAnswerResult {
 }
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+const MAX_CONTEXT_CHARS = 6000;
 
 function buildFallbackText(supportEmail: string): string {
   return `I don't have that exact detail listed here—please reach out to us at ${supportEmail} and our team will help you right away.`;
@@ -57,8 +58,8 @@ function buildContextPrompt(input: GroundedAnswerInput): string {
     sections.push(`MERCHANT NOTES:\n${input.customInstructions.slice(0, 500)}`);
   }
 
-  sections.push(`SHOPPER QUESTION:\n${input.question}`);
-  return sections.join("\n\n");
+  const contextBody = sections.join("\n\n").slice(0, MAX_CONTEXT_CHARS);
+  return `${contextBody}\n\nSHOPPER QUESTION:\n${input.question}`;
 }
 
 export async function generateGroundedAnswer(
