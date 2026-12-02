@@ -48,29 +48,16 @@
           if (typeof cfg.borderRadiusPx === "number") {
             root.style.setProperty("--faq-radius", cfg.borderRadiusPx + "px");
           }
-          if (chipsEl) {
-            var productChips = Array.isArray(cfg.topFaqs)
-              ? cfg.topFaqs.slice(0, 2).map(function (f) {
-                  return f.originalQuestion;
-                })
-              : [];
-            var fallbackChips = Array.isArray(cfg.quickChips)
-              ? cfg.quickChips
-              : [];
-            var mergedChips = [];
-            productChips.concat(fallbackChips).forEach(function (label) {
-              var clean = (label || "").trim();
-              if (
-                clean &&
-                mergedChips.indexOf(clean) === -1 &&
-                mergedChips.length < 3
-              ) {
-                mergedChips.push(clean);
-              }
-            });
-            if (mergedChips.length) {
+          if (chipsEl && Array.isArray(cfg.quickChips)) {
+            var cleanChips = cfg.quickChips
+              .map(function (label) {
+                return (label || "").trim();
+              })
+              .filter(Boolean)
+              .slice(0, 3);
+            if (cleanChips.length) {
               chipsEl.innerHTML = "";
-              mergedChips.forEach(function (label) {
+              cleanChips.forEach(function (label) {
                 var btn = document.createElement("button");
                 btn.type = "button";
                 btn.className = "faq-buster-chip";
@@ -136,6 +123,11 @@
       if (answerWrapEl) answerWrapEl.hidden = true;
       if (fallbackEl) fallbackEl.hidden = true;
       if (thanksEl) thanksEl.hidden = true;
+      if (feedbackEl) {
+        feedbackEl.querySelectorAll("[data-vote]").forEach(function (b) {
+          b.disabled = false;
+        });
+      }
       currentLogId = null;
 
       fetch(proxyBase + "/ask", {
@@ -218,9 +210,13 @@
     }
 
     if (feedbackEl) {
-      feedbackEl.querySelectorAll("[data-vote]").forEach(function (btn) {
+      var voteBtns = feedbackEl.querySelectorAll("[data-vote]");
+      voteBtns.forEach(function (btn) {
         btn.addEventListener("click", function () {
-          if (!currentLogId) return;
+          if (!currentLogId || btn.disabled) return;
+          voteBtns.forEach(function (b) {
+            b.disabled = true;
+          });
           var vote = Number(btn.dataset.vote);
           fetch(proxyBase + "/ask", {
             method: "PATCH",
@@ -265,6 +261,30 @@
         recordAtcAttribution();
       }
     });
+
+    // Also intercept AJAX fetch('/cart/add.js') used by modern Shopify themes
+    if (window.fetch && !window.__faqBusterFetchPatched) {
+      window.__faqBusterFetchPatched = true;
+      var origFetch = window.fetch;
+      window.fetch = function (resource) {
+        try {
+          var urlStr =
+            typeof resource === "string"
+              ? resource
+              : resource && resource.url
+                ? resource.url
+                : resource && resource.href
+                  ? resource.href
+                  : "";
+          if (urlStr.indexOf("/cart/add") !== -1) {
+            recordAtcAttribution();
+          }
+        } catch (e) {
+          // ignore
+        }
+        return origFetch.apply(this, arguments);
+      };
+    }
 
     hydrateConfig();
   }
