@@ -15,6 +15,7 @@ const POLICIES_QUERY = `#graphql
     shop {
       email
       contactEmail
+      currencyCode
       shippingPolicy {
         body
       }
@@ -91,12 +92,13 @@ function formatMetafieldsSummary(
 
 function formatVariantsSummary(
   variants: Array<{ title: string; price: string; availableForSale: boolean }>,
+  currencyCode = "USD",
 ): string {
   if (!variants.length) return "No variant details available.";
   return variants
     .map(
       (v) =>
-        `${v.title}: $${v.price} (${v.availableForSale ? "In stock" : "Out of stock"})`,
+        `${v.title}: ${currencyCode} ${v.price} (${v.availableForSale ? "In stock" : "Out of stock"})`,
     )
     .join(" | ")
     .slice(0, 1500);
@@ -119,6 +121,7 @@ export async function syncShopAndCatalog(
       shop?: {
         email?: string | null;
         contactEmail?: string | null;
+        currencyCode?: string | null;
         shippingPolicy?: { body?: string | null } | null;
         refundPolicy?: { body?: string | null } | null;
         privacyPolicy?: { body?: string | null } | null;
@@ -127,6 +130,7 @@ export async function syncShopAndCatalog(
   };
 
   const shopData = policyJson.data?.shop;
+  const currencyCode = shopData?.currencyCode || "USD";
   const supportEmail =
     shopData?.contactEmail || shopData?.email || shop.supportEmail || null;
 
@@ -192,6 +196,7 @@ export async function syncShopAndCatalog(
   let cursor: string | null = null;
   let hasNextPage = true;
   let syncedCount = 0;
+  const syncedProductIds: string[] = [];
 
   while (hasNextPage) {
     const prodRes = await admin.graphql(PRODUCTS_PAGE_QUERY, {
@@ -230,8 +235,12 @@ export async function syncShopAndCatalog(
 
     for (const product of page.nodes) {
       const gid = normalizeProductGid(product.id);
+      syncedProductIds.push(gid);
       const descriptionText = stripHtml(product.descriptionHtml, 3500);
-      const variantsSummary = formatVariantsSummary(product.variants?.nodes ?? []);
+      const variantsSummary = formatVariantsSummary(
+        product.variants?.nodes ?? [],
+        currencyCode,
+      );
       const tags = product.tags?.length ? product.tags.join(", ") : null;
       const metafieldsSummary = formatMetafieldsSummary(
         product.metafields?.nodes ?? [],
@@ -266,6 +275,15 @@ export async function syncShopAndCatalog(
 
     hasNextPage = page.pageInfo.hasNextPage;
     cursor = page.pageInfo.endCursor;
+  }
+
+  if (syncedProductIds.length > 0) {
+    await prisma.productContext.deleteMany({
+      where: {
+        shopId: shop.id,
+        shopifyProductId: { notIn: syncedProductIds },
+      },
+    });
   }
 
   await prisma.shop.update({

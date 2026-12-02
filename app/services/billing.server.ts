@@ -117,6 +117,30 @@ export function getCapForPlan(planTier: PlanTier): number {
   return FREE_MONTHLY_CAP;
 }
 
+export interface PlanEntitlements {
+  canPinAnswers: boolean;
+  canCustomInstructions: boolean;
+  canMetafieldsAndPages: boolean;
+  canMultiLanguage: boolean;
+  canAtcAttribution: boolean;
+  canWeeklyDigest: boolean;
+}
+
+export function getPlanEntitlements(planTier: string | null | undefined): PlanEntitlements {
+  const tier = (planTier || "FREE").toUpperCase();
+  const isProOrGrowth = tier === "PRO" || tier === "GROWTH";
+  const isGrowth = tier === "GROWTH";
+
+  return {
+    canPinAnswers: isProOrGrowth,
+    canCustomInstructions: isProOrGrowth,
+    canMetafieldsAndPages: isGrowth,
+    canMultiLanguage: isGrowth,
+    canAtcAttribution: isGrowth,
+    canWeeklyDigest: isGrowth,
+  };
+}
+
 export function resolvePlanFromName(name?: string | null): PlanTier {
   const normalized = (name || "").toLowerCase();
   if (normalized.includes("growth")) return "GROWTH";

@@ -1,0 +1,164 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  verifyAppProxyHmac: vi.fn(),
+  getClientIp: vi.fn(),
+  checkRateLimitAsync: vi.fn(),
+  checkShopQuota: vi.fn(),
+  incrementShopUsage: vi.fn(),
+  lookupCachedAnswer: vi.fn(),
+  saveCachedAnswer: vi.fn(),
+  generateGroundedAnswer: vi.fn(),
+  prisma: {
+    shop: { findUnique: vi.fn() },
+    productContext: { findUnique: vi.fn() },
+    questionLog: {
+      create: vi.fn(),
+      updateMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
+    atcEvent: { create: vi.fn() },
+  },
+}));
+
+vi.mock("../../utils/proxy-hmac.server", () => ({
+  verifyAppProxyHmac: mocks.verifyAppProxyHmac,
+  getClientIp: mocks.getClientIp,
+}));
+vi.mock("../../services/ratelimit.server", () => ({
+  checkRateLimitAsync: mocks.checkRateLimitAsync,
+}));
+vi.mock("../../services/billing.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../services/billing.server")>();
+  return {
+    ...actual,
+    checkShopQuota: mocks.checkShopQuota,
+    incrementShopUsage: mocks.incrementShopUsage,
+  };
+});
+vi.mock("../../services/cache.server", () => ({
+  lookupCachedAnswer: mocks.lookupCachedAnswer,
+  saveCachedAnswer: mocks.saveCachedAnswer,
+}));
+vi.mock("../../services/ai.server", () => ({
+  generateGroundedAnswer: mocks.generateGroundedAnswer,
+}));
+vi.mock("../../db.server", () => ({ default: mocks.prisma }));
+
+import { action } from "../proxy.ask";
+
+function makeRequest(method: string, body: unknown) {
+  return new Request(
+    "https://example.com/proxy/ask?shop=test.myshopify.com&signature=abc",
+    {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    },
+  );
+}
+
+function callAction(method: string, body: unknown) {
+  const request = makeRequest(method, body);
+  return action({
+    request,
+    params: {},
+    context: {},
+    url: new URL(request.url),
+    pattern: "/proxy/ask",
+  });
+}
+
+describe("proxy.ask action", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.verifyAppProxyHmac.mockReturnValue(true);
+    mocks.getClientIp.mockReturnValue("1.2.3.4");
+    mocks.checkRateLimitAsync.mockResolvedValue({
+      allowed: true,
+      remaining: 9,
+      resetMs: 60_000,
+    });
+  });
+
+  it("rejects invalid HMAC with 401", async () => {
+    mocks.verifyAppProxyHmac.mockReturnValue(false);
+    const res = await callAction("POST", { productId: "123", question: "Hi?" });
+    expect(res.status).toBe(401);
+  });
+
+  it("enforces rate limit on all proxy mutations including PATCH", async () => {
+    mocks.checkRateLimitAsync.mockResolvedValue({
+      allowed: false,
+      remaining: 0,
+      resetMs: 30_000,
+    });
+    const res = await callAction("PATCH", { logId: "log1", helpfulVote: 1 });
+    expect(res.status).toBe(429);
+  });
+
+  it("does not increment usage when AI returns a fallback answer", async () => {
+    mocks.checkShopQuota.mockResolvedValue({
+      allowed: true,
+      limitReached: false,
+      fallbackEmail: "help@test.com",
+      shop: {
+        id: "shop1",
+        planTier: "FREE",
+        policyContext: null,
+        widgetConfig: null,
+      },
+    });
+    mocks.lookupCachedAnswer.mockResolvedValue({
+      hit: false,
+      questionHash: "hash1",
+      normalized: "unknown question",
+    });
+    mocks.prisma.productContext.findUnique.mockResolvedValue(null);
+    mocks.generateGroundedAnswer.mockResolvedValue({
+      answer: "Please contact help@test.com",
+      wasFallback: true,
+    });
+    mocks.prisma.questionLog.create.mockResolvedValue({ id: "log-fallback" });
+
+    const res = await callAction("POST", {
+      productId: "123",
+      question: "Unknown question?",
+    });
+    const json = (await res.json()) as { wasFallback: boolean };
+
+    expect(res.status).toBe(200);
+    expect(json.wasFallback).toBe(true);
+    expect(mocks.saveCachedAnswer).not.toHaveBeenCalled();
+    expect(mocks.incrementShopUsage).not.toHaveBeenCalled();
+  });
+
+  it("records atc_attribution only for GROWTH shops with a recent question log", async () => {
+    mocks.prisma.shop.findUnique.mockResolvedValue({
+      id: "shop1",
+      planTier: "FREE",
+    });
+    const freeRes = await callAction("POST", {
+      action: "atc_attribution",
+      productId: "123",
+    });
+    expect((await freeRes.json()) as { skipped?: boolean }).toEqual({
+      ok: true,
+      skipped: true,
+    });
+    expect(mocks.prisma.atcEvent.create).not.toHaveBeenCalled();
+
+    mocks.prisma.shop.findUnique.mockResolvedValue({
+      id: "shop2",
+      planTier: "GROWTH",
+    });
+    mocks.prisma.questionLog.findFirst.mockResolvedValue({ id: "q1" });
+    const growthRes = await callAction("POST", {
+      action: "atc_attribution",
+      productId: "123",
+    });
+    expect((await growthRes.json()) as { ok: boolean }).toEqual({ ok: true });
+    expect(mocks.prisma.atcEvent.create).toHaveBeenCalledTimes(1);
+  });
+});

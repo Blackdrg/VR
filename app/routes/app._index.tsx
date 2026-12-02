@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -10,6 +10,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import {
   ensureShopRecord,
+  getPlanEntitlements,
   syncShopSubscription,
 } from "../services/billing.server";
 import { syncShopAndCatalog } from "../services/sync.server";
@@ -62,8 +63,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const rated = logs30d.filter((l) => l.helpfulVote !== null);
   const positive = rated.filter((l) => l.helpfulVote === 1).length;
   const helpfulRating =
-    rated.length > 0 ? Math.round((positive / rated.length) * 100) : 100;
+    rated.length > 0 ? Math.round((positive / rated.length) * 100) : null;
 
+  const entitlements = getPlanEntitlements(shop.planTier);
   const apiKey = process.env.SHOPIFY_API_KEY || "";
   const themeEditorUrl = `https://${session.shop}/admin/themes/current/editor?template=product&addAppBlockId=${apiKey}/faq-box&target=mainSection`;
   const appHandle = process.env.SHOPIFY_APP_HANDLE || "faq-objection-buster";
@@ -73,6 +75,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   return {
     shopDomain: session.shop,
     planTier: shop.planTier,
+    canAtcAttribution: entitlements.canAtcAttribution,
+    supportEmail: shop.supportEmail || "",
     monthlyQuestionsUsed: shop.monthlyQuestionsUsed,
     monthlyQuestionCap: shop.monthlyQuestionCap,
     lastSyncedAt: shop.lastSyncedAt?.toISOString() ?? null,
@@ -103,6 +107,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { dismissedReview: true };
   }
 
+  if (formData.get("intent") === "updateSupportEmail") {
+    const email = String(formData.get("supportEmail") || "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { emailError: "Please enter a valid email address." };
+    }
+    await prisma.shop.update({
+      where: { shopDomain: session.shop },
+      data: { supportEmail: email || null },
+    });
+    return { emailSaved: true };
+  }
+
   const result = await syncShopAndCatalog(admin, session.shop);
   return { synced: true, syncedCount: result.syncedCount };
 };
@@ -111,7 +127,9 @@ export default function Dashboard() {
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const reviewFetcher = useFetcher<typeof action>();
+  const emailFetcher = useFetcher<typeof action>();
   const shopify = useAppBridge();
+  const [supportEmail, setSupportEmail] = useState(data.supportEmail);
 
   const isSyncing = fetcher.state !== "idle";
   const showReviewBanner =
@@ -124,6 +142,14 @@ export default function Dashboard() {
       );
     }
   }, [fetcher.data, shopify]);
+
+  useEffect(() => {
+    if (emailFetcher.data?.emailSaved) {
+      shopify.toast.show("Fallback support email saved");
+    } else if (emailFetcher.data?.emailError) {
+      shopify.toast.show(emailFetcher.data.emailError, { isError: true });
+    }
+  }, [emailFetcher.data, shopify]);
 
   const quotaExceeded =
     data.planTier === "FREE" &&
@@ -202,7 +228,13 @@ export default function Dashboard() {
       )}
 
       <s-section heading="30-Day Performance">
-        <s-stack direction="inline" gap="base">
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
+            gap: "12px",
+          }}
+        >
           <s-box
             padding="base"
             borderWidth="base"
@@ -235,7 +267,9 @@ export default function Dashboard() {
           >
             <s-stack direction="block" gap="small">
               <s-text tone="neutral">Helpful Rating</s-text>
-              <s-heading>{data.helpfulRating}%</s-heading>
+              <s-heading>
+                {data.helpfulRating === null ? "—" : `${data.helpfulRating}%`}
+              </s-heading>
             </s-stack>
           </s-box>
 
@@ -248,12 +282,14 @@ export default function Dashboard() {
             <s-stack direction="block" gap="small">
               <s-stack direction="inline" gap="small">
                 <s-text tone="neutral">Post-Answer Add-to-Cart (30d)</s-text>
-                {data.planTier !== "GROWTH" && (
+                {!data.canAtcAttribution && (
                   <s-badge tone="info">Growth Plan</s-badge>
                 )}
               </s-stack>
-              <s-heading>{data.atcConversions30d}</s-heading>
-              {data.planTier !== "GROWTH" && (
+              <s-heading>
+                {data.canAtcAttribution ? data.atcConversions30d : "Locked"}
+              </s-heading>
+              {!data.canAtcAttribution && (
                 <s-link href="/app/billing">Upgrade to Growth</s-link>
               )}
             </s-stack>
@@ -268,19 +304,67 @@ export default function Dashboard() {
             <s-stack direction="block" gap="small">
               <s-text tone="neutral">Indexed Products</s-text>
               <s-heading>{data.productCount}</s-heading>
+              <s-text tone="neutral">
+                {data.lastSyncedAt
+                  ? `Synced ${new Date(data.lastSyncedAt).toLocaleDateString()}`
+                  : "Not synced yet"}
+              </s-text>
             </s-stack>
           </s-box>
-        </s-stack>
+        </div>
       </s-section>
 
-      <s-section heading="Storefront Widget">
-        <s-stack direction="inline" gap="base">
-          <s-button href={data.themeEditorUrl} target="_blank">
-            Open Theme Editor
-          </s-button>
-          <s-button href="/app/customize" variant="tertiary">
-            Customize Widget Appearance
-          </s-button>
+      <s-section heading="Storefront Widget &amp; Fallback Support">
+        <s-stack direction="block" gap="base">
+          <s-stack direction="inline" gap="base">
+            <s-button href={data.themeEditorUrl} target="_blank">
+              Open Theme Editor
+            </s-button>
+            <s-button href="/app/customize" variant="tertiary">
+              Customize Widget Appearance
+            </s-button>
+          </s-stack>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              emailFetcher.submit(
+                { intent: "updateSupportEmail", supportEmail },
+                { method: "POST" },
+              );
+            }}
+            style={{
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "flex-end",
+              gap: "8px",
+            }}
+          >
+            <label style={{ minWidth: "260px", flex: "1 1 260px", maxWidth: "380px" }}>
+              <div style={{ fontSize: "13px", fontWeight: 600, marginBottom: 4 }}>
+                Fallback Support Email (shown when AI lacks an answer)
+              </div>
+              <input
+                type="email"
+                value={supportEmail}
+                onChange={(e) => setSupportEmail(e.target.value)}
+                placeholder={`support@${data.shopDomain}`}
+                style={{
+                  width: "100%",
+                  padding: "7px 10px",
+                  borderRadius: "6px",
+                  border: "1px solid #d1d5db",
+                }}
+              />
+            </label>
+            <s-button
+              type="submit"
+              variant="secondary"
+              disabled={emailFetcher.state !== "idle"}
+            >
+              Save Support Email
+            </s-button>
+          </form>
         </s-stack>
       </s-section>
 

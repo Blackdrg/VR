@@ -21,9 +21,10 @@ export default function App() {
   return (
     <div className={styles.index}>
       <div className={styles.content}>
-        <h1 className={styles.heading}>A short heading about [your app]</h1>
+        <h1 className={styles.heading}>Gimik AI Product FAQ</h1>
         <p className={styles.text}>
-          A tagline about [your app] that describes your value proposition.
+          Turn pre-purchase shopper doubts into Add-to-Cart conversions with a
+          fast, grounded AI Q&amp;A widget right below your Add to Cart button.
         </p>
         {showForm && (
           <Form className={styles.form} method="post" action="/auth/login">
@@ -39,16 +40,16 @@ export default function App() {
         )}
         <ul className={styles.list}>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Grounded in Your Store</strong>. Answers strictly from
+            your synced product specs, variants, and shipping/return policies.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Zero-Latency Smart Cache</strong>. Repeated questions hit
+            the cache in under 80ms at zero AI cost, with merchant answer pinning.
           </li>
           <li>
-            <strong>Product feature</strong>. Some detail about your feature and
-            its benefit to your customer.
+            <strong>Conversion Attribution</strong>. Track helpfulness votes
+            and post-answer Add-to-Cart conversions from your Shopify Admin.
           </li>
         </ul>
       </div>

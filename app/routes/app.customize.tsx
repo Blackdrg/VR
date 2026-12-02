@@ -62,7 +62,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     0,
     120,
   );
-  const accentColor = String(formData.get("accentColor") || "#111827");
+  const rawColor = String(formData.get("accentColor") || "#111827").trim();
+  const accentColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : "#111827";
   const borderRadiusPx = Math.min(
     20,
     Math.max(0, Number(formData.get("borderRadiusPx") || 8)),
@@ -166,7 +167,7 @@ export default function CustomizePage() {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "1fr 1fr",
+          gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
           gap: "20px",
           alignItems: "start",
         }}

@@ -167,8 +167,38 @@
   font-size: 13px;
 }
 
-.faq-buster-vote:hover {
+.faq-buster-vote:hover:not(:disabled) {
   background: #f3f4f6;
+}
+
+.faq-buster-vote:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-color-scheme: dark) {
+  .faq-buster-card {
+    background: #18181b;
+    color: #f4f4f5;
+    border-color: rgba(255, 255, 255, 0.14);
+  }
+  .faq-buster-chip {
+    background: #27272a;
+    color: #e4e4e7;
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  .faq-buster-input {
+    background: #09090b;
+    color: #f4f4f5;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+  .faq-buster-answer {
+    color: #e4e4e7;
+  }
+  .faq-buster-popular-summary,
+  .faq-buster-popular-item p {
+    color: #d4d4d8;
+  }
 }
 
 .faq-buster-fallback {

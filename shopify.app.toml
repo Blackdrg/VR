@@ -7,7 +7,7 @@ embedded = true
 
 [access_scopes]
 # Least-privilege scopes required by Shopify App Store review
-scopes = "read_products,read_legal_policies"
+scopes = "read_products,read_legal_policies,read_content"
 
 [app_proxy]
 url = "https://your-app-domain.com/proxy"
@@ -15,7 +15,7 @@ subpath = "faq-buster"
 prefix = "apps"
 
 [webhooks]
-api_version = "2027-01"
+api_version = "2026-10"
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/app/uninstalled"

@@ -1,7 +1,11 @@
 import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { generateGroundedAnswer } from "../services/ai.server";
-import { checkShopQuota, incrementShopUsage } from "../services/billing.server";
+import {
+  checkShopQuota,
+  getPlanEntitlements,
+  incrementShopUsage,
+} from "../services/billing.server";
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
@@ -25,6 +29,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return jsonResponse({ error: "Missing shop parameter" }, 400);
   }
 
+  // IP Rate Limit: 10 requests/min across all proxy mutations (distributed via Upstash when configured)
+  const ip = getClientIp(request);
+  const rate = await checkRateLimitAsync(ip);
+  if (!rate.allowed) {
+    return jsonResponse(
+      { error: "Too many requests. Please wait a minute and try again." },
+      429,
+    );
+  }
+
   let body: Record<string, unknown>;
   try {
     body = (await request.json()) as Record<string, unknown>;
@@ -34,9 +48,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // Micro-feedback vote update (PATCH /apps/faq-buster/ask)
   if (request.method === "PATCH") {
-    const logId = typeof body.logId === "string" ? body.logId : "";
+    const logId = typeof body.logId === "string" ? body.logId.trim() : "";
     const vote = body.helpfulVote;
-    if (!logId || (vote !== 1 && vote !== -1)) {
+    if (!logId || logId.length > 64 || (vote !== 1 && vote !== -1)) {
       return jsonResponse({ error: "Invalid feedback payload" }, 400);
     }
 
@@ -45,10 +59,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
 
-    await prisma.questionLog.updateMany({
-      where: { id: logId, shopId: shop.id },
+    const updated = await prisma.questionLog.updateMany({
+      where: { id: logId, shopId: shop.id, helpfulVote: null },
       data: { helpfulVote: vote },
     });
+
+    if (updated.count === 0) {
+      return jsonResponse({ error: "Question log not found or already rated" }, 404);
+    }
 
     return jsonResponse({ ok: true });
   }
@@ -67,23 +85,28 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!shop) {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
+    if (shop.planTier !== "GROWTH") {
+      return jsonResponse({ ok: true, skipped: true });
+    }
+    const normalizedId = normalizeProductGid(String(rawId));
+    const recentLog = await prisma.questionLog.findFirst({
+      where: {
+        shopId: shop.id,
+        shopifyProductId: normalizedId,
+        createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+      },
+      select: { id: true },
+    });
+    if (!recentLog) {
+      return jsonResponse({ ok: true, skipped: true });
+    }
     await prisma.atcEvent.create({
       data: {
         shopId: shop.id,
-        shopifyProductId: normalizeProductGid(String(rawId)),
+        shopifyProductId: normalizedId,
       },
     });
     return jsonResponse({ ok: true });
-  }
-
-  // IP Rate Limit: 10 questions/min (distributed via Upstash when configured)
-  const ip = getClientIp(request);
-  const rate = await checkRateLimitAsync(ip);
-  if (!rate.allowed) {
-    return jsonResponse(
-      { error: "Too many questions. Please wait a minute and try again." },
-      429,
-    );
   }
 
   const rawProductId = body.productId;
@@ -155,17 +178,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   // 2. Cache Miss: Assemble context and invoke Gemini Flash-Lite
+  const entitlements = getPlanEntitlements(shop.planTier);
   const aiResult = await generateGroundedAnswer({
     question: rawQuestion,
     productTitle: product?.title ?? "This product",
     productDescription: product?.descriptionText ?? "",
     variantsSummary: product?.variantsSummary ?? "",
     tags: product?.tags,
-    metafieldsSummary: product?.metafieldsSummary,
+    metafieldsSummary: entitlements.canMetafieldsAndPages
+      ? product?.metafieldsSummary
+      : null,
     shippingPolicy: shop.policyContext?.shippingPolicy,
     refundPolicy: shop.policyContext?.refundPolicy,
-    storePagesContext: shop.policyContext?.storePagesContext,
-    customInstructions: shop.widgetConfig?.customInstructions,
+    storePagesContext: entitlements.canMetafieldsAndPages
+      ? shop.policyContext?.storePagesContext
+      : null,
+    customInstructions: entitlements.canCustomInstructions
+      ? shop.widgetConfig?.customInstructions
+      : null,
+    allowMultiLanguage: entitlements.canMultiLanguage,
     supportEmail: quota.fallbackEmail,
   });
 
@@ -177,9 +208,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       originalQuestion: rawQuestion,
       answerText: aiResult.answer,
     });
+    await incrementShopUsage(shop.id);
   }
-
-  await incrementShopUsage(shop.id);
 
   const latencyMs = Date.now() - startedAt;
   const log = await prisma.questionLog.create({

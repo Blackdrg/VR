@@ -13,7 +13,6 @@ import {
   ensureShopRecord,
   getManagedPricingUrl,
   syncShopSubscription,
-  updateShopPlanTier,
 } from "../services/billing.server";
 import { authenticate } from "../shopify.server";
 
@@ -36,15 +35,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { session } = await authenticate.admin(request);
-  const shop = await ensureShopRecord(session.shop);
-  const formData = await request.formData();
-  const rawPlan = String(formData.get("planTier") || "FREE");
-  const targetPlan: PlanTier =
-    rawPlan === "GROWTH" ? "GROWTH" : rawPlan === "PRO" ? "PRO" : "FREE";
-
-  await updateShopPlanTier(shop.id, targetPlan);
-  return { updated: true, planTier: targetPlan };
+  const { admin, session } = await authenticate.admin(request);
+  const syncedTier = await syncShopSubscription(admin, session.shop);
+  return { synced: true, planTier: syncedTier };
 };
 
 export default function BillingPage() {
@@ -53,8 +46,8 @@ export default function BillingPage() {
   const shopify = useAppBridge();
 
   useEffect(() => {
-    if (fetcher.data?.updated) {
-      shopify.toast.show(`Switched to ${fetcher.data.planTier} plan`);
+    if (fetcher.data?.synced) {
+      shopify.toast.show(`Subscription synced: ${fetcher.data.planTier} plan`);
     }
   }, [fetcher.data, shopify]);
 
@@ -73,6 +66,14 @@ export default function BillingPage() {
     <s-page heading="Billing &amp; Plans">
       <s-button slot="secondary-actions" href="/app" variant="tertiary">
         ← Back to Dashboard
+      </s-button>
+      <s-button
+        slot="primary-action"
+        variant="secondary"
+        onClick={() => fetcher.submit({}, { method: "POST" })}
+        {...(fetcher.state !== "idle" ? { loading: true } : {})}
+      >
+        Refresh Subscription Status
       </s-button>
       <s-section heading="Monthly Usage">
         <s-stack direction="block" gap="small">
@@ -134,31 +135,23 @@ export default function BillingPage() {
                     ))}
                   </ul>
                   <s-stack direction="inline" gap="small">
-                    <s-button
-                      variant={tier !== "FREE" ? "primary" : "secondary"}
-                      disabled={isCurrent}
-                      onClick={() =>
-                        fetcher.submit(
-                          { planTier: tier },
-                          { method: "POST" },
-                        )
-                      }
-                    >
-                      {isCurrent
-                        ? "Active"
-                        : tier === "GROWTH"
+                    {isCurrent ? (
+                      <s-button variant="secondary" disabled>
+                        Active Plan
+                      </s-button>
+                    ) : (
+                      <s-button
+                        href={data.managedPricingUrl}
+                        target="_blank"
+                        variant={tier !== "FREE" ? "primary" : "secondary"}
+                      >
+                        {tier === "GROWTH"
                           ? "Upgrade to Growth"
                           : tier === "PRO"
                             ? "Upgrade to Pro"
-                            : "Downgrade to Free"}
-                    </s-button>
-                    <s-button
-                      href={data.managedPricingUrl}
-                      target="_blank"
-                      variant="tertiary"
-                    >
-                      Shopify Managed Pricing
-                    </s-button>
+                            : "Manage Plan"}
+                      </s-button>
+                    )}
                   </s-stack>
                 </s-stack>
               </s-box>

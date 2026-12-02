@@ -8,6 +8,7 @@ import {
   PRO_MONTHLY_CAP,
   getCapForPlan,
   getManagedPricingUrl,
+  getPlanEntitlements,
   resolvePlanFromName,
 } from "../billing.server";
 
@@ -28,5 +29,34 @@ describe("billing helpers", () => {
     const url = getManagedPricingUrl("my-cool-shop.myshopify.com");
     expect(url).toContain("https://admin.shopify.com/store/my-cool-shop/charges/");
     expect(url.endsWith("/pricing_plans")).toBe(true);
+  });
+
+  it("enforces plan entitlements per tier", () => {
+    expect(getPlanEntitlements("FREE")).toEqual({
+      canPinAnswers: false,
+      canCustomInstructions: false,
+      canMetafieldsAndPages: false,
+      canMultiLanguage: false,
+      canAtcAttribution: false,
+      canWeeklyDigest: false,
+    });
+
+    expect(getPlanEntitlements("PRO")).toEqual({
+      canPinAnswers: true,
+      canCustomInstructions: true,
+      canMetafieldsAndPages: false,
+      canMultiLanguage: false,
+      canAtcAttribution: false,
+      canWeeklyDigest: false,
+    });
+
+    expect(getPlanEntitlements("GROWTH")).toEqual({
+      canPinAnswers: true,
+      canCustomInstructions: true,
+      canMetafieldsAndPages: true,
+      canMultiLanguage: true,
+      canAtcAttribution: true,
+      canWeeklyDigest: true,
+    });
   });
 });

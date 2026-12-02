@@ -19,7 +19,7 @@ export async function runWeeklyDigests(): Promise<{
 }> {
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
   const paidShops = await prisma.shop.findMany({
-    where: { planTier: { in: ["PRO", "GROWTH"] } },
+    where: { planTier: "GROWTH" },
     select: { id: true, shopDomain: true, supportEmail: true },
   });
 
