@@ -57,6 +57,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return jsonResponse({ error: "Method not allowed" }, 405);
   }
 
+  // Add-to-Cart conversion attribution beacon
+  if (body.action === "atc_attribution") {
+    const rawId = body.productId;
+    if (!rawId) {
+      return jsonResponse({ error: "Missing productId" }, 400);
+    }
+    const shop = await prisma.shop.findUnique({ where: { shopDomain } });
+    if (!shop) {
+      return jsonResponse({ error: "Shop not found" }, 404);
+    }
+    await prisma.atcEvent.create({
+      data: {
+        shopId: shop.id,
+        shopifyProductId: normalizeProductGid(String(rawId)),
+      },
+    });
+    return jsonResponse({ ok: true });
+  }
+
   // IP Rate Limit: 10 questions/min
   const ip = getClientIp(request);
   const rate = checkRateLimit(ip);
@@ -142,8 +161,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     productDescription: product?.descriptionText ?? "",
     variantsSummary: product?.variantsSummary ?? "",
     tags: product?.tags,
+    metafieldsSummary: product?.metafieldsSummary,
     shippingPolicy: shop.policyContext?.shippingPolicy,
     refundPolicy: shop.policyContext?.refundPolicy,
+    storePagesContext: shop.policyContext?.storePagesContext,
     customInstructions: shop.widgetConfig?.customInstructions,
     supportEmail: quota.fallbackEmail,
   });

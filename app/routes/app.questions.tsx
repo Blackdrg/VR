@@ -58,6 +58,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const shopifyProductId = String(formData.get("shopifyProductId") || "");
   const questionText = String(formData.get("questionText") || "");
   const answerText = String(formData.get("answerText") || "").trim();
+  const addToStoreRules = formData.get("addToStoreRules") === "true";
 
   if (!shopifyProductId || !questionText || !answerText) {
     return { error: "Answer text cannot be empty." };
@@ -87,6 +88,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     },
   });
 
+  if (addToStoreRules) {
+    const existing = shop.widgetConfig?.customInstructions?.trim() || "";
+    const merged = (existing ? `${existing}\n${answerText}` : answerText).slice(
+      0,
+      500,
+    );
+    await prisma.widgetConfig.upsert({
+      where: { shopId: shop.id },
+      update: { customInstructions: merged },
+      create: { shopId: shop.id, customInstructions: merged },
+    });
+  }
+
   return { saved: true };
 };
 
@@ -98,6 +112,7 @@ export default function QuestionsPage() {
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftAnswer, setDraftAnswer] = useState("");
+  const [addToStoreRules, setAddToStoreRules] = useState(false);
 
   useEffect(() => {
     if (fetcher.data?.saved) {
@@ -171,6 +186,26 @@ export default function QuestionsPage() {
                             border: "1px solid #d1d5db",
                           }}
                         />
+                        <label
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: "8px",
+                            fontSize: "13px",
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={addToStoreRules}
+                            onChange={(e) =>
+                              setAddToStoreRules(e.target.checked)
+                            }
+                          />
+                          <span>
+                            Also add to AI Custom Store Instructions for all
+                            products
+                          </span>
+                        </label>
                         <s-stack direction="inline" gap="small">
                           <s-button
                             variant="primary"
@@ -180,17 +215,22 @@ export default function QuestionsPage() {
                                   shopifyProductId: log.shopifyProductId,
                                   questionText: log.questionText,
                                   answerText: draftAnswer,
+                                  addToStoreRules: String(addToStoreRules),
                                 },
                                 { method: "POST" },
                               );
                               setEditingId(null);
+                              setAddToStoreRules(false);
                             }}
                           >
                             Save &amp; Pin
                           </s-button>
                           <s-button
                             variant="tertiary"
-                            onClick={() => setEditingId(null)}
+                            onClick={() => {
+                              setEditingId(null);
+                              setAddToStoreRules(false);
+                            }}
                           >
                             Cancel
                           </s-button>
@@ -201,6 +241,7 @@ export default function QuestionsPage() {
                         onClick={() => {
                           setEditingId(log.id);
                           setDraftAnswer(log.pinnedAnswer ?? log.answerText);
+                          setAddToStoreRules(Boolean(log.wasFallback));
                         }}
                       >
                         Override &amp; Pin Answer

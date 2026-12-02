@@ -48,18 +48,39 @@
           if (typeof cfg.borderRadiusPx === "number") {
             root.style.setProperty("--faq-radius", cfg.borderRadiusPx + "px");
           }
-          if (Array.isArray(cfg.quickChips) && cfg.quickChips.length && chipsEl) {
-            chipsEl.innerHTML = "";
-            cfg.quickChips.slice(0, 3).forEach(function (label) {
-              var btn = document.createElement("button");
-              btn.type = "button";
-              btn.className = "faq-buster-chip";
-              btn.textContent = label;
-              btn.addEventListener("click", function () {
-                submitQuestion(label);
-              });
-              chipsEl.appendChild(btn);
+          if (chipsEl) {
+            var productChips = Array.isArray(cfg.topFaqs)
+              ? cfg.topFaqs.slice(0, 2).map(function (f) {
+                  return f.originalQuestion;
+                })
+              : [];
+            var fallbackChips = Array.isArray(cfg.quickChips)
+              ? cfg.quickChips
+              : [];
+            var mergedChips = [];
+            productChips.concat(fallbackChips).forEach(function (label) {
+              var clean = (label || "").trim();
+              if (
+                clean &&
+                mergedChips.indexOf(clean) === -1 &&
+                mergedChips.length < 3
+              ) {
+                mergedChips.push(clean);
+              }
             });
+            if (mergedChips.length) {
+              chipsEl.innerHTML = "";
+              mergedChips.forEach(function (label) {
+                var btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "faq-buster-chip";
+                btn.textContent = label;
+                btn.addEventListener("click", function () {
+                  submitQuestion(label);
+                });
+                chipsEl.appendChild(btn);
+              });
+            }
           }
           if (Array.isArray(cfg.topFaqs) && cfg.topFaqs.length) {
             var jsonLdId = "faq-buster-jsonld-" + (productId || "default");
@@ -161,6 +182,14 @@
           if (answerEl) answerEl.textContent = data.answer;
           if (answerWrapEl) answerWrapEl.hidden = false;
           if (feedbackEl) feedbackEl.hidden = !currentLogId;
+          try {
+            localStorage.setItem(
+              "faq_buster_asked_" + productId,
+              String(Date.now()),
+            );
+          } catch (e) {
+            // ignore storage errors in private browsing
+          }
         })
         .catch(function () {
           if (loadingEl) loadingEl.hidden = true;
@@ -202,6 +231,40 @@
         });
       });
     }
+
+    function recordAtcAttribution() {
+      if (!productId) return;
+      var key = "faq_buster_asked_" + productId;
+      try {
+        var ts = Number(localStorage.getItem(key) || "0");
+        if (!ts || Date.now() - ts > 24 * 60 * 60 * 1000) return;
+        localStorage.removeItem(key);
+        var payload = JSON.stringify({
+          action: "atc_attribution",
+          productId: productId,
+        });
+        if (navigator.sendBeacon) {
+          var blob = new Blob([payload], { type: "application/json" });
+          navigator.sendBeacon(proxyBase + "/ask", blob);
+        } else {
+          fetch(proxyBase + "/ask", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+            keepalive: true,
+          }).catch(function () {});
+        }
+      } catch (e) {
+        // ignore storage errors in private browsing
+      }
+    }
+
+    document.addEventListener("submit", function (e) {
+      var form = e.target;
+      if (form && form.action && form.action.indexOf("/cart/add") !== -1) {
+        recordAtcAttribution();
+      }
+    });
 
     hydrateConfig();
   }

@@ -47,6 +47,7 @@ model Shop {
   productContexts ProductContext[]
   faqCaches       FaqCache[]
   questionLogs    QuestionLog[]
+  atcEvents       AtcEvent[]
 }
 
 model WidgetConfig {
@@ -67,10 +68,11 @@ model PolicyContext {
   id             String   @id @default(cuid())
   shopId         String   @unique
   shop           Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
-  shippingPolicy String?
-  refundPolicy   String?
-  privacyPolicy  String?
-  updatedAt      DateTime @updatedAt
+  shippingPolicy    String?
+  refundPolicy      String?
+  privacyPolicy     String?
+  storePagesContext String?
+  updatedAt         DateTime @updatedAt
 }
 
 model ProductContext {
@@ -80,9 +82,10 @@ model ProductContext {
   shopifyProductId String
   title            String
   descriptionText  String
-  variantsSummary  String
-  tags             String?
-  updatedAt        DateTime @updatedAt
+  variantsSummary   String
+  tags              String?
+  metafieldsSummary String?
+  updatedAt         DateTime @updatedAt
 
   @@unique([shopId, shopifyProductId])
   @@index([shopId])
@@ -117,6 +120,16 @@ model QuestionLog {
   wasFallback      Boolean  @default(false)
   helpfulVote      Int?     // 1 = thumbs up, -1 = thumbs down, null = unrated
   latencyMs        Int
+  createdAt        DateTime @default(now())
+
+  @@index([shopId, createdAt])
+}
+
+model AtcEvent {
+  id               String   @id @default(cuid())
+  shopId           String
+  shop             Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shopifyProductId String
   createdAt        DateTime @default(now())
 
   @@index([shopId, createdAt])

@@ -47,10 +47,47 @@ const PRODUCTS_PAGE_QUERY = `#graphql
             availableForSale
           }
         }
+        metafields(first: 20) {
+          nodes {
+            namespace
+            key
+            value
+          }
+        }
       }
     }
   }
 `;
+
+const STORE_PAGES_QUERY = `#graphql
+  query StoreFaqAndSizingPages {
+    pages(first: 15) {
+      nodes {
+        handle
+        title
+        bodySummary
+        body
+      }
+    }
+  }
+`;
+
+function formatMetafieldsSummary(
+  metafields: Array<{ namespace: string; key: string; value: string }>,
+): string | null {
+  const relevant = metafields
+    .filter(
+      (m) =>
+        m.value &&
+        !m.namespace.startsWith("shopify--") &&
+        m.value.length <= 400,
+    )
+    .map((m) => `${m.key.replace(/_/g, " ")}: ${stripHtml(m.value, 300)}`)
+    .filter(Boolean);
+
+  if (!relevant.length) return null;
+  return relevant.join(" | ").slice(0, 1000);
+}
 
 function formatVariantsSummary(
   variants: Array<{ title: string; price: string; availableForSale: boolean }>,
@@ -98,18 +135,56 @@ export async function syncShopAndCatalog(
     data: { supportEmail },
   });
 
+  // Optional store pages sync (requires read_content scope if granted)
+  let storePagesContext: string | null = null;
+  try {
+    const pagesRes = await admin.graphql(STORE_PAGES_QUERY);
+    const pagesJson = (await pagesRes.json()) as {
+      data?: {
+        pages?: {
+          nodes?: Array<{
+            handle: string;
+            title: string;
+            bodySummary?: string | null;
+            body?: string | null;
+          }>;
+        };
+      };
+    };
+    const pages = pagesJson.data?.pages?.nodes ?? [];
+    const relevant = pages.filter((p) =>
+      /faq|size|sizing|shipping|care|warranty|return|fit|guide/i.test(
+        `${p.handle} ${p.title}`,
+      ),
+    );
+    const selected = relevant.length ? relevant : pages.slice(0, 3);
+    const formatted = selected
+      .map((p) => {
+        const text = stripHtml(p.body || p.bodySummary || "", 500);
+        return text ? `${p.title} (/pages/${p.handle}): ${text}` : "";
+      })
+      .filter(Boolean)
+      .join("\n")
+      .slice(0, 1500);
+    storePagesContext = formatted || null;
+  } catch {
+    // read_content scope is optional; skip gracefully if not granted
+  }
+
   await prisma.policyContext.upsert({
     where: { shopId: shop.id },
     update: {
       shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
       refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
       privacyPolicy: stripHtml(shopData?.privacyPolicy?.body, 4000) || null,
+      ...(storePagesContext !== null ? { storePagesContext } : {}),
     },
     create: {
       shopId: shop.id,
       shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
       refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
       privacyPolicy: stripHtml(shopData?.privacyPolicy?.body, 4000) || null,
+      storePagesContext,
     },
   });
 
@@ -138,6 +213,13 @@ export async function syncShopAndCatalog(
                 availableForSale: boolean;
               }>;
             };
+            metafields?: {
+              nodes: Array<{
+                namespace: string;
+                key: string;
+                value: string;
+              }>;
+            };
           }>;
         };
       };
@@ -151,6 +233,9 @@ export async function syncShopAndCatalog(
       const descriptionText = stripHtml(product.descriptionHtml, 3500);
       const variantsSummary = formatVariantsSummary(product.variants?.nodes ?? []);
       const tags = product.tags?.length ? product.tags.join(", ") : null;
+      const metafieldsSummary = formatMetafieldsSummary(
+        product.metafields?.nodes ?? [],
+      );
 
       await prisma.productContext.upsert({
         where: {
@@ -164,6 +249,7 @@ export async function syncShopAndCatalog(
           descriptionText,
           variantsSummary,
           tags,
+          metafieldsSummary,
         },
         create: {
           shopId: shop.id,
@@ -172,6 +258,7 @@ export async function syncShopAndCatalog(
           descriptionText,
           variantsSummary,
           tags,
+          metafieldsSummary,
         },
       });
       syncedCount += 1;

@@ -49,6 +49,37 @@ export async function lookupCachedAnswer(
     };
   }
 
+  // Fuzzy fallback via PostgreSQL pg_trgm (matches e.g. "Does this ship to UK?" vs "Do you ship to the UK?")
+  try {
+    const fuzzyMatches = await prisma.$queryRaw<
+      Array<{ id: string; answerText: string; isMerchantEdited: boolean }>
+    >`
+      SELECT id, "answerText", "isMerchantEdited"
+      FROM "FaqCache"
+      WHERE "shopId" = ${shopId}
+        AND "shopifyProductId" = ${shopifyProductId}
+        AND similarity(lower("originalQuestion"), ${normalized}) >= 0.6
+      ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
+      LIMIT 1
+    `;
+    const match = fuzzyMatches[0];
+    if (match) {
+      await prisma.faqCache.update({
+        where: { id: match.id },
+        data: { hitCount: { increment: 1 } },
+      });
+      return {
+        hit: true as const,
+        questionHash,
+        answerText: match.answerText,
+        isMerchantEdited: match.isMerchantEdited,
+        cacheId: match.id,
+      };
+    }
+  } catch {
+    // pg_trgm extension may not be enabled yet; fall through to cache miss
+  }
+
   return {
     hit: false as const,
     questionHash,

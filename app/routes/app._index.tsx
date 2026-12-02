@@ -26,20 +26,28 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [productCount, totalQuestionsCount, recentLogs, logs30d] =
-    await Promise.all([
-      prisma.productContext.count({ where: { shopId: shop.id } }),
-      prisma.questionLog.count({ where: { shopId: shop.id } }),
-      prisma.questionLog.findMany({
-        where: { shopId: shop.id },
-        orderBy: { createdAt: "desc" },
-        take: 10,
-      }),
-      prisma.questionLog.findMany({
-        where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
-        select: { wasCacheHit: true, helpfulVote: true },
-      }),
-    ]);
+  const [
+    productCount,
+    totalQuestionsCount,
+    atcConversions30d,
+    recentLogs,
+    logs30d,
+  ] = await Promise.all([
+    prisma.productContext.count({ where: { shopId: shop.id } }),
+    prisma.questionLog.count({ where: { shopId: shop.id } }),
+    prisma.atcEvent.count({
+      where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+    }),
+    prisma.questionLog.findMany({
+      where: { shopId: shop.id },
+      orderBy: { createdAt: "desc" },
+      take: 10,
+    }),
+    prisma.questionLog.findMany({
+      where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+      select: { wasCacheHit: true, helpfulVote: true },
+    }),
+  ]);
 
   const total30d = logs30d.length;
   const cacheHits = logs30d.filter((l) => l.wasCacheHit).length;
@@ -65,6 +73,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     lastSyncedAt: shop.lastSyncedAt?.toISOString() ?? null,
     productCount,
     totalQuestionsCount,
+    atcConversions30d,
     showReviewBanner,
     reviewUrl,
     total30d,
@@ -220,6 +229,18 @@ export default function Dashboard() {
             <s-stack direction="block" gap="small">
               <s-text tone="neutral">Helpful Rating</s-text>
               <s-heading>{data.helpfulRating}%</s-heading>
+            </s-stack>
+          </s-box>
+
+          <s-box
+            padding="base"
+            borderWidth="base"
+            borderRadius="base"
+            background="subdued"
+          >
+            <s-stack direction="block" gap="small">
+              <s-text tone="neutral">Post-Answer Add-to-Cart (30d)</s-text>
+              <s-heading>{data.atcConversions30d}</s-heading>
             </s-stack>
           </s-box>
 
