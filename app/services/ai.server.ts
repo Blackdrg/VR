@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { logError } from "../utils/logger.server";
 
 export interface GroundedAnswerInput {
   question: string;
@@ -86,24 +87,32 @@ export async function generateGroundedAnswer(
 
   const ai = new GoogleGenAI({ apiKey });
 
-  const response = await ai.models.generateContent({
-    model: DEFAULT_MODEL,
-    contents: buildContextPrompt(input),
-    config: {
-      systemInstruction: buildSystemPrompt(input.supportEmail),
-      temperature: 0.1,
-      maxOutputTokens: 220,
-    },
-  });
+  try {
+    const response = await ai.models.generateContent({
+      model: DEFAULT_MODEL,
+      contents: buildContextPrompt(input),
+      config: {
+        systemInstruction: buildSystemPrompt(input.supportEmail),
+        temperature: 0.1,
+        maxOutputTokens: 220,
+      },
+    });
 
-  const text = (response.text || "").trim();
-  if (!text) {
+    const text = (response.text || "").trim();
+    if (!text) {
+      return { answer: fallback, wasFallback: true };
+    }
+
+    const wasFallback =
+      text.toLowerCase().includes("i don't have that exact detail listed here") ||
+      text.toLowerCase().includes("please reach out to us at");
+
+    return { answer: text, wasFallback };
+  } catch (err) {
+    logError("gemini_generate_failed", err, {
+      model: DEFAULT_MODEL,
+      productTitle: input.productTitle,
+    });
     return { answer: fallback, wasFallback: true };
   }
-
-  const wasFallback =
-    text.toLowerCase().includes("i don't have that exact detail listed here") ||
-    text.toLowerCase().includes("please reach out to us at");
-
-  return { answer: text, wasFallback };
 }

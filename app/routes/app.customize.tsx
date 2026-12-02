@@ -39,6 +39,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const config = shop.widgetConfig;
 
   return {
+    planTier: shop.planTier,
     isEnabled: config?.isEnabled ?? true,
     headingText: config?.headingText ?? "Have a question about this product?",
     placeholderText:
@@ -71,9 +72,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     String(formData.get("chip2") || "Return policy?").slice(0, 40),
     String(formData.get("chip3") || "Size & fit?").slice(0, 40),
   ];
-  const customInstructions = String(
-    formData.get("customInstructions") || "",
-  ).slice(0, 500);
+  const isPaid = shop.planTier === "PRO" || shop.planTier === "GROWTH";
+  const customInstructions = isPaid
+    ? String(formData.get("customInstructions") || "").slice(0, 500)
+    : shop.widgetConfig?.customInstructions ?? "";
 
   await prisma.widgetConfig.upsert({
     where: { shopId: shop.id },
@@ -251,17 +253,44 @@ export default function CustomizePage() {
             </div>
 
             <label>
-              <div style={{ fontWeight: 600, marginBottom: 4 }}>
-                Custom Store Instructions (max 500 chars)
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 8,
+                  fontWeight: 600,
+                  marginBottom: 4,
+                }}
+              >
+                <span>Custom Store Instructions (max 500 chars)</span>
+                {initial.planTier === "FREE" && (
+                  <s-badge tone="info">Pro / Growth Plan</s-badge>
+                )}
               </div>
               <textarea
                 rows={4}
                 maxLength={500}
+                disabled={initial.planTier === "FREE"}
                 value={customInstructions}
                 onChange={(e) => setCustomInstructions(e.target.value)}
                 placeholder="e.g., Mention our 2-year warranty on all leather goods."
-                style={{ width: "100%", padding: 8, borderRadius: 6, border: "1px solid #d1d5db" }}
+                style={{
+                  width: "100%",
+                  padding: 8,
+                  borderRadius: 6,
+                  border: "1px solid #d1d5db",
+                  background:
+                    initial.planTier === "FREE" ? "#f3f4f6" : "#ffffff",
+                }}
               />
+              {initial.planTier === "FREE" && (
+                <div style={{ marginTop: 4, fontSize: 12 }}>
+                  <s-link href="/app/billing">
+                    Upgrade to Pro or Growth
+                  </s-link>{" "}
+                  to unlock custom AI store instructions.
+                </div>
+              )}
             </label>
           </s-stack>
         </s-section>

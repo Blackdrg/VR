@@ -8,6 +8,7 @@ import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prism
 import prisma from "./db.server";
 import { ensureShopRecord } from "./services/billing.server";
 import { syncShopAndCatalog } from "./services/sync.server";
+import { logError } from "./utils/logger.server";
 
 const shopify = shopifyApp({
   apiKey: process.env.SHOPIFY_API_KEY,
@@ -26,7 +27,7 @@ const shopify = shopifyApp({
       const shop = await ensureShopRecord(session.shop);
       if (!shop.lastSyncedAt) {
         syncShopAndCatalog(admin, session.shop).catch((err) => {
-          console.error(`Initial afterAuth sync failed for ${session.shop}:`, err);
+          logError("after_auth_sync_failed", err, { shop: session.shop });
         });
       }
     },

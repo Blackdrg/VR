@@ -246,8 +246,16 @@ export default function Dashboard() {
             background="subdued"
           >
             <s-stack direction="block" gap="small">
-              <s-text tone="neutral">Post-Answer Add-to-Cart (30d)</s-text>
+              <s-stack direction="inline" gap="small">
+                <s-text tone="neutral">Post-Answer Add-to-Cart (30d)</s-text>
+                {data.planTier !== "GROWTH" && (
+                  <s-badge tone="info">Growth Plan</s-badge>
+                )}
+              </s-stack>
               <s-heading>{data.atcConversions30d}</s-heading>
+              {data.planTier !== "GROWTH" && (
+                <s-link href="/app/billing">Upgrade to Growth</s-link>
+              )}
             </s-stack>
           </s-box>
 
