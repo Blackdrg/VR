@@ -1,5 +1,5 @@
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
-import { Outlet, useLoaderData, useRouteError } from "react-router";
+import { Form, Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
@@ -67,9 +67,22 @@ export default function App() {
             <a href="/app/sandbox">AI Sandbox</a>
             <a href="/app/insights">Insights &amp; Audit</a>
             <a href="/app/billing">Billing &amp; Plans</a>
-            <a href="/login" style={{ color: "#6b7280" }}>
-              Log out
-            </a>
+            <Form method="post" action="/logout" style={{ display: "inline" }}>
+              <button
+                type="submit"
+                style={{
+                  padding: "5px 10px",
+                  fontSize: "13px",
+                  borderRadius: "6px",
+                  border: "1px solid #d1d5db",
+                  background: "#ffffff",
+                  color: "#111827",
+                  cursor: "pointer",
+                }}
+              >
+                Sign out
+              </button>
+            </Form>
           </nav>
         </header>
         <main style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 20px" }}>
