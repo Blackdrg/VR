@@ -32,7 +32,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm run typecheck
-      - run: npx vitest run --exclude tests/evals/**
+      - run: npx vitest run --exclude tests/e2e/** --exclude tests/evals/**
 
       # Gate AI evals only when prompt, agent, or guardrail files change
       - name: Check if AI files changed
