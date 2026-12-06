@@ -3,17 +3,81 @@ import { Outlet, useLoaderData, useRouteError } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 
+import { requireDashboardAuth } from "../services/auth.server";
 import { authenticate } from "../shopify.server";
+import { SESSION_COOKIE_NAME } from "../utils/auth-context.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
+  const url = new URL(request.url);
+  const cookie = request.headers.get("Cookie") || "";
+  const hasStandaloneCookie = cookie.includes(`${SESSION_COOKIE_NAME}=`);
+  const hasShopifyHint =
+    url.searchParams.has("shop") ||
+    url.searchParams.has("id_token") ||
+    Boolean(request.headers.get("Authorization")?.startsWith("Bearer "));
 
-  // eslint-disable-next-line no-undef
-  return { apiKey: process.env.SHOPIFY_API_KEY || "" };
+  if (hasStandaloneCookie && !hasShopifyHint) {
+    const auth = await requireDashboardAuth(request);
+    return {
+      apiKey: "",
+      platform: auth.platform,
+    };
+  }
+
+  await authenticate.admin(request);
+  return {
+    apiKey: process.env.SHOPIFY_API_KEY || "",
+    platform: "SHOPIFY" as const,
+  };
 };
 
 export default function App() {
-  const { apiKey } = useLoaderData<typeof loader>();
+  const { apiKey, platform } = useLoaderData<typeof loader>();
+
+  if (platform === "STANDALONE") {
+    return (
+      <div
+        style={{
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          minHeight: "100vh",
+          background: "#f9fafb",
+          color: "#111827",
+        }}
+      >
+        <header
+          style={{
+            background: "#fff",
+            borderBottom: "1px solid #e5e7eb",
+            padding: "12px 24px",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "12px",
+          }}
+        >
+          <strong style={{ fontSize: "15px" }}>Gimik AI Product FAQ</strong>
+          <nav
+            aria-label="Dashboard Navigation"
+            style={{ display: "flex", alignItems: "center", gap: "16px", flexWrap: "wrap", fontSize: "14px" }}
+          >
+            <a href="/app">Dashboard</a>
+            <a href="/app/questions">Q&amp;A Manager</a>
+            <a href="/app/customize">Customize Widget</a>
+            <a href="/app/sandbox">AI Sandbox</a>
+            <a href="/app/insights">Insights &amp; Audit</a>
+            <a href="/app/billing">Billing &amp; Plans</a>
+            <a href="/login" style={{ color: "#6b7280" }}>
+              Log out
+            </a>
+          </nav>
+        </header>
+        <main style={{ maxWidth: 1120, margin: "0 auto", padding: "24px 20px" }}>
+          <Outlet />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <AppProvider apiKey={apiKey}>
