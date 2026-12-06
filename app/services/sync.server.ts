@@ -1,13 +1,51 @@
 import prisma from "../db.server";
+import { logError } from "../utils/logger.server";
 import { normalizeProductGid, stripHtml } from "../utils/sanitize.server";
 import { ensureShopRecord } from "./billing.server";
-import { invalidateProductCache } from "./cache.server";
+import {
+  invalidateProductCache,
+  invalidateShopCache,
+} from "./cache.server";
+import { saveProductEmbedding } from "./embeddings.server";
 
 interface AdminGraphqlClient {
   graphql: (
     query: string,
     options?: { variables?: Record<string, unknown> },
   ) => Promise<Response>;
+}
+
+export interface VariantRecord {
+  id: string;
+  title: string;
+  price: string;
+  availableForSale: boolean;
+}
+
+const THROTTLE_THRESHOLD = 150;
+const POLICY_STALE_MS = 24 * 60 * 60 * 1000;
+const SYNC_LOCK_STALE_MS = 10 * 60 * 1000;
+
+async function throttleIfNeeded(json: unknown): Promise<void> {
+  const cost = (
+    json as {
+      extensions?: {
+        cost?: {
+          throttleStatus?: {
+            currentlyAvailable?: number;
+          };
+        };
+      };
+    }
+  )?.extensions?.cost?.throttleStatus;
+
+  if (
+    typeof cost?.currentlyAvailable === "number" &&
+    cost.currentlyAvailable < THROTTLE_THRESHOLD
+  ) {
+    const jitterMs = 800 + Math.floor(Math.random() * 400);
+    await new Promise((resolve) => setTimeout(resolve, jitterMs));
+  }
 }
 
 const POLICIES_QUERY = `#graphql
@@ -43,6 +81,7 @@ const PRODUCTS_PAGE_QUERY = `#graphql
         tags
         variants(first: 20) {
           nodes {
+            id
             title
             price
             availableForSale
@@ -104,17 +143,19 @@ function formatVariantsSummary(
     .slice(0, 1500);
 }
 
-/**
- * Pulls shop contact email, legal policies, and paginated products from the
- * Shopify Admin GraphQL API (2026-10) and stores compact plain-text context in DB.
- */
-export async function syncShopAndCatalog(
-  admin: AdminGraphqlClient,
-  shopDomain: string,
-) {
-  const shop = await ensureShopRecord(shopDomain);
+function serializeVariantsJson(variants: VariantRecord[]): string | null {
+  if (!variants.length) return null;
+  return JSON.stringify(variants.slice(0, 50));
+}
 
-  // 1. Sync policies & support email
+/**
+ * Syncs store contact email, legal policies, and relevant FAQ/sizing pages.
+ */
+export async function syncPoliciesAndPages(
+  admin: AdminGraphqlClient,
+  shopId: string,
+  existingSupportEmail: string | null,
+): Promise<{ supportEmail: string | null; currencyCode: string }> {
   const policyRes = await admin.graphql(POLICIES_QUERY);
   const policyJson = (await policyRes.json()) as {
     data?: {
@@ -128,15 +169,16 @@ export async function syncShopAndCatalog(
       };
     };
   };
+  await throttleIfNeeded(policyJson);
 
   const shopData = policyJson.data?.shop;
   const currencyCode = shopData?.currencyCode || "USD";
   const supportEmail =
-    shopData?.contactEmail || shopData?.email || shop.supportEmail || null;
+    shopData?.contactEmail || shopData?.email || existingSupportEmail || null;
 
   await prisma.shop.update({
-    where: { id: shop.id },
-    data: { supportEmail },
+    where: { id: shopId },
+    data: { supportEmail, policiesSyncedAt: new Date() },
   });
 
   // Optional store pages sync (requires read_content scope if granted)
@@ -155,6 +197,7 @@ export async function syncShopAndCatalog(
         };
       };
     };
+    await throttleIfNeeded(pagesJson);
     const pages = pagesJson.data?.pages?.nodes ?? [];
     const relevant = pages.filter((p) =>
       /faq|size|sizing|shipping|care|warranty|return|fit|guide/i.test(
@@ -176,7 +219,7 @@ export async function syncShopAndCatalog(
   }
 
   await prisma.policyContext.upsert({
-    where: { shopId: shop.id },
+    where: { shopId },
     update: {
       shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
       refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
@@ -184,7 +227,7 @@ export async function syncShopAndCatalog(
       ...(storePagesContext !== null ? { storePagesContext } : {}),
     },
     create: {
-      shopId: shop.id,
+      shopId,
       shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
       refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
       privacyPolicy: stripHtml(shopData?.privacyPolicy?.body, 4000) || null,
@@ -192,106 +235,219 @@ export async function syncShopAndCatalog(
     },
   });
 
-  // 2. Sync products with cursor pagination
-  let cursor: string | null = null;
-  let hasNextPage = true;
-  let syncedCount = 0;
-  const syncedProductIds: string[] = [];
+  await invalidateShopCache(shopId);
 
-  while (hasNextPage) {
-    const prodRes = await admin.graphql(PRODUCTS_PAGE_QUERY, {
-      variables: { cursor },
-    });
-    const prodJson = (await prodRes.json()) as {
-      data?: {
-        products?: {
-          pageInfo: { hasNextPage: boolean; endCursor: string | null };
-          nodes: Array<{
-            id: string;
-            title: string;
-            descriptionHtml: string;
-            tags: string[];
-            variants: {
-              nodes: Array<{
-                title: string;
-                price: string;
-                availableForSale: boolean;
-              }>;
-            };
-            metafields?: {
-              nodes: Array<{
-                namespace: string;
-                key: string;
-                value: string;
-              }>;
-            };
-          }>;
+  return { supportEmail, currencyCode };
+}
+
+/**
+ * Periodically reconciles policies & store pages when stale (> 24h), since
+ * Shopify does not emit webhooks for Shipping/Refund policy or Page edits.
+ */
+export async function syncPoliciesIfStale(
+  admin: AdminGraphqlClient,
+  shopDomain: string,
+): Promise<boolean> {
+  const shop = await ensureShopRecord(shopDomain);
+  if (
+    shop.policiesSyncedAt &&
+    Date.now() - shop.policiesSyncedAt.getTime() < POLICY_STALE_MS
+  ) {
+    return false;
+  }
+  await syncPoliciesAndPages(admin, shop.id, shop.supportEmail);
+  return true;
+}
+
+/**
+ * Pulls shop contact email, legal policies, and paginated products from the
+ * Shopify Admin GraphQL API (2026-10) and stores compact plain-text context in DB.
+ * Uses GraphQL cost throttle backoff and only prunes deleted products if all pages succeed.
+ */
+export async function syncShopAndCatalog(
+  admin: AdminGraphqlClient,
+  shopDomain: string,
+) {
+  const shop = await ensureShopRecord(shopDomain);
+  await prisma.shop.update({
+    where: { id: shop.id },
+    data: { syncStatus: "SYNCING" },
+  });
+
+  try {
+    // 1. Sync policies & support email
+    const { supportEmail, currencyCode } = await syncPoliciesAndPages(
+      admin,
+      shop.id,
+      shop.supportEmail,
+    );
+
+    // 2. Sync products with cursor pagination + GraphQL throttle backoff
+    let cursor: string | null = null;
+    let hasNextPage = true;
+    let syncedCount = 0;
+    let allPagesSucceeded = true;
+    const syncedProductIds: string[] = [];
+
+    while (hasNextPage) {
+      const prodRes = await admin.graphql(PRODUCTS_PAGE_QUERY, {
+        variables: { cursor },
+      });
+      const prodJson = (await prodRes.json()) as {
+        errors?: unknown[];
+        data?: {
+          products?: {
+            pageInfo: { hasNextPage: boolean; endCursor: string | null };
+            nodes: Array<{
+              id: string;
+              title: string;
+              descriptionHtml: string;
+              tags: string[];
+              variants: {
+                nodes: Array<{
+                  id: string;
+                  title: string;
+                  price: string;
+                  availableForSale: boolean;
+                }>;
+              };
+              metafields?: {
+                nodes: Array<{
+                  namespace: string;
+                  key: string;
+                  value: string;
+                }>;
+              };
+            }>;
+          };
         };
       };
-    };
 
-    const page = prodJson.data?.products;
-    if (!page) break;
+      await throttleIfNeeded(prodJson);
 
-    for (const product of page.nodes) {
-      const gid = normalizeProductGid(product.id);
-      syncedProductIds.push(gid);
-      const descriptionText = stripHtml(product.descriptionHtml, 3500);
-      const variantsSummary = formatVariantsSummary(
-        product.variants?.nodes ?? [],
-        currencyCode,
-      );
-      const tags = product.tags?.length ? product.tags.join(", ") : null;
-      const metafieldsSummary = formatMetafieldsSummary(
-        product.metafields?.nodes ?? [],
-      );
+      if (prodJson.errors?.length) {
+        allPagesSucceeded = false;
+        break;
+      }
 
-      await prisma.productContext.upsert({
-        where: {
-          shopId_shopifyProductId: {
+      const page = prodJson.data?.products;
+      if (!page) {
+        allPagesSucceeded = false;
+        break;
+      }
+
+      for (const product of page.nodes) {
+        const gid = normalizeProductGid(product.id);
+        syncedProductIds.push(gid);
+        const descriptionText = stripHtml(product.descriptionHtml, 3500);
+        const variantNodes = product.variants?.nodes ?? [];
+        const variantsSummary = formatVariantsSummary(variantNodes, currencyCode);
+        const variantsJson = serializeVariantsJson(
+          variantNodes.map((v) => ({
+            id: v.id,
+            title: v.title,
+            price: v.price,
+            availableForSale: v.availableForSale,
+          })),
+        );
+        const tags = product.tags?.length ? product.tags.join(", ") : null;
+        const metafieldsSummary = formatMetafieldsSummary(
+          product.metafields?.nodes ?? [],
+        );
+
+        const savedProduct = await prisma.productContext.upsert({
+          where: {
+            shopId_shopifyProductId: {
+              shopId: shop.id,
+              shopifyProductId: gid,
+            },
+          },
+          update: {
+            title: product.title,
+            descriptionText,
+            variantsSummary,
+            variantsJson,
+            tags,
+            metafieldsSummary,
+          },
+          create: {
             shopId: shop.id,
             shopifyProductId: gid,
+            title: product.title,
+            descriptionText,
+            variantsSummary,
+            variantsJson,
+            tags,
+            metafieldsSummary,
           },
-        },
-        update: {
-          title: product.title,
-          descriptionText,
-          variantsSummary,
-          tags,
-          metafieldsSummary,
-        },
-        create: {
-          shopId: shop.id,
-          shopifyProductId: gid,
-          title: product.title,
-          descriptionText,
-          variantsSummary,
-          tags,
-          metafieldsSummary,
-        },
-      });
-      syncedCount += 1;
+        });
+        void saveProductEmbedding(
+          savedProduct.id,
+          `${product.title}\n${descriptionText}\n${tags || ""}`,
+        ).catch(() => {});
+        syncedCount += 1;
+      }
+
+      hasNextPage = page.pageInfo.hasNextPage;
+      cursor = page.pageInfo.endCursor;
     }
 
-    hasNextPage = page.pageInfo.hasNextPage;
-    cursor = page.pageInfo.endCursor;
-  }
+    if (allPagesSucceeded && syncedProductIds.length > 0) {
+      await prisma.productContext.deleteMany({
+        where: {
+          shopId: shop.id,
+          shopifyProductId: { notIn: syncedProductIds },
+        },
+      });
+    }
 
-  if (syncedProductIds.length > 0) {
-    await prisma.productContext.deleteMany({
-      where: {
-        shopId: shop.id,
-        shopifyProductId: { notIn: syncedProductIds },
+    await prisma.shop.update({
+      where: { id: shop.id },
+      data: {
+        syncStatus: allPagesSucceeded ? "IDLE" : "FAILED",
+        lastSyncedAt: new Date(),
       },
     });
+
+    return { syncedCount, supportEmail, allPagesSucceeded };
+  } catch (err) {
+    await prisma.shop
+      .update({
+        where: { id: shop.id },
+        data: { syncStatus: "FAILED" },
+      })
+      .catch(() => {});
+    throw err;
+  }
+}
+
+/**
+ * Triggers a non-blocking background catalog sync so large stores don't time
+ * out HTTP requests during afterAuth or manual dashboard syncs.
+ */
+export async function startBackgroundSync(
+  admin: AdminGraphqlClient,
+  shopDomain: string,
+): Promise<{ started: boolean }> {
+  const shop = await ensureShopRecord(shopDomain);
+  const isAlreadySyncing =
+    shop.syncStatus === "SYNCING" &&
+    Date.now() - shop.updatedAt.getTime() < SYNC_LOCK_STALE_MS;
+
+  if (isAlreadySyncing) {
+    return { started: false };
   }
 
   await prisma.shop.update({
     where: { id: shop.id },
-    data: { lastSyncedAt: new Date() },
+    data: { syncStatus: "SYNCING" },
   });
 
-  return { syncedCount, supportEmail };
+  void syncShopAndCatalog(admin, shopDomain).catch((err) => {
+    logError("background_sync_failed", err, { shopDomain });
+  });
+
+  return { started: true };
 }
 
 /**
@@ -327,24 +483,30 @@ export async function syncProductFromWebhook(
 
   const rawVariants = Array.isArray(payload.variants)
     ? (payload.variants as Array<{
+        id?: string | number;
+        admin_graphql_api_id?: string;
         title?: string;
         price?: string;
         inventory_quantity?: number;
       }>)
     : [];
 
-  const variantsSummary = rawVariants.length
-    ? formatVariantsSummary(
-        rawVariants.map((v) => ({
-          title: v.title || "Default",
-          price: v.price || "0.00",
-          availableForSale:
-            typeof v.inventory_quantity === "number"
-              ? v.inventory_quantity > 0
-              : true,
-        })),
-      )
+  const mappedVariants: VariantRecord[] = rawVariants.map((v) => ({
+    id:
+      v.admin_graphql_api_id ||
+      (v.id ? `gid://shopify/ProductVariant/${v.id}` : ""),
+    title: v.title || "Default",
+    price: v.price || "0.00",
+    availableForSale:
+      typeof v.inventory_quantity === "number"
+        ? v.inventory_quantity > 0
+        : true,
+  }));
+
+  const variantsSummary = mappedVariants.length
+    ? formatVariantsSummary(mappedVariants)
     : "See product page for variant availability.";
+  const variantsJson = serializeVariantsJson(mappedVariants);
 
   const tags =
     typeof payload.tags === "string" ? payload.tags : null;
@@ -360,6 +522,7 @@ export async function syncProductFromWebhook(
       title,
       descriptionText,
       variantsSummary,
+      variantsJson,
       tags,
     },
     create: {
@@ -368,6 +531,7 @@ export async function syncProductFromWebhook(
       title,
       descriptionText,
       variantsSummary,
+      variantsJson,
       tags,
     },
   });

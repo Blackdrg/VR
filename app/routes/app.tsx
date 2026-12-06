@@ -21,6 +21,8 @@ export default function App() {
         <s-link href="/app">Dashboard</s-link>
         <s-link href="/app/questions">Q&amp;A Manager</s-link>
         <s-link href="/app/customize">Customize Widget</s-link>
+        <s-link href="/app/sandbox">AI Sandbox</s-link>
+        <s-link href="/app/insights">Insights &amp; Audit</s-link>
         <s-link href="/app/billing">Billing &amp; Plans</s-link>
       </s-app-nav>
       <Outlet />

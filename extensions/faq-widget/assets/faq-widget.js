@@ -23,15 +23,47 @@
 
     var currentLogId = null;
 
+    function getSelectedVariantId() {
+      try {
+        var variantInput = document.querySelector(
+          'form[action*="/cart/add"] input[name="id"], form[action*="/cart/add"] select[name="id"]',
+        );
+        if (variantInput && variantInput.value) {
+          return String(variantInput.value).trim();
+        }
+        var params = new URLSearchParams(window.location.search);
+        var qp = params.get("variant");
+        return qp ? qp.trim() : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
     function hydrateConfig() {
       var url =
         proxyBase + "/config?productId=" + encodeURIComponent(productId || "");
-      fetch(url, { method: "GET", headers: { Accept: "application/json" } })
+      var controller =
+        typeof AbortController !== "undefined" ? new AbortController() : null;
+      var timeoutId = controller
+        ? setTimeout(function () {
+            controller.abort();
+          }, 4000)
+        : null;
+
+      fetch(url, {
+        method: "GET",
+        headers: { Accept: "application/json" },
+        signal: controller ? controller.signal : undefined,
+      })
         .then(function (res) {
+          if (timeoutId) clearTimeout(timeoutId);
           return res.ok ? res.json() : null;
         })
         .then(function (cfg) {
-          if (!cfg) return;
+          if (!cfg) {
+            root.style.display = "none";
+            return;
+          }
           if (cfg.isEnabled === false) {
             root.style.display = "none";
             return;
@@ -109,7 +141,9 @@
           }
         })
         .catch(function () {
-          // Keep Liquid defaults silently on network error
+          if (timeoutId) clearTimeout(timeoutId);
+          // Graceful outage mode: hide widget cleanly if App Proxy times out or fails
+          root.style.display = "none";
         });
     }
 
@@ -136,7 +170,11 @@
           "Content-Type": "application/json",
           Accept: "application/json",
         },
-        body: JSON.stringify({ productId: productId, question: q }),
+        body: JSON.stringify({
+          productId: productId,
+          variantId: getSelectedVariantId(),
+          question: q,
+        }),
       })
         .then(function (res) {
           return res.json().then(function (data) {

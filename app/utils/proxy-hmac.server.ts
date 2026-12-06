@@ -1,13 +1,19 @@
 import crypto from "node:crypto";
 
+const DEFAULT_MAX_AGE_SECONDS = 300;
+
 /**
- * Verifies Shopify App Proxy HMAC-SHA256 signature on incoming proxy requests.
- * Shopify signs query params by sorting key=value pairs (excluding `signature`),
- * concatenating them without a delimiter, and computing HMAC-SHA256 with SHOPIFY_API_SECRET.
+ * Verifies Shopify App Proxy HMAC-SHA256 signature and timestamp freshness on
+ * incoming proxy requests.
+ * Shopify signs query params by grouping repeated keys with commas, sorting
+ * key=value pairs (excluding `signature`), concatenating without a delimiter,
+ * and computing HMAC-SHA256 with SHOPIFY_API_SECRET.
  */
 export function verifyAppProxyHmac(
   url: URL,
   apiSecret = process.env.SHOPIFY_API_SECRET || "",
+  nowMs = Date.now(),
+  maxAgeSeconds = DEFAULT_MAX_AGE_SECONDS,
 ): boolean {
   if (!apiSecret) return false;
 
@@ -16,12 +22,30 @@ export function verifyAppProxyHmac(
     return false;
   }
 
-  const pairs: string[] = [];
+  const timestamp = url.searchParams.get("timestamp");
+  if (!timestamp || !/^\d+$/.test(timestamp)) {
+    return false;
+  }
+  const nowSec = Math.floor(nowMs / 1000);
+  const tsSec = Number(timestamp);
+  if (!Number.isFinite(tsSec) || Math.abs(nowSec - tsSec) > maxAgeSeconds) {
+    return false;
+  }
+
+  const grouped = new Map<string, string[]>();
   for (const [key, value] of url.searchParams.entries()) {
     if (key === "signature") continue;
-    pairs.push(`${key}=${value}`);
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.push(value);
+    } else {
+      grouped.set(key, [value]);
+    }
   }
-  pairs.sort();
+
+  const pairs = Array.from(grouped.entries())
+    .map(([key, values]) => `${key}=${values.join(",")}`)
+    .sort();
 
   const expectedHex = crypto
     .createHmac("sha256", apiSecret)

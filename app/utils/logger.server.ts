@@ -33,3 +33,16 @@ export function logError(
     });
   }
 }
+
+export function logWarn(
+  event: string,
+  context: Record<string, unknown> = {},
+): void {
+  const payload = {
+    level: "warn",
+    timestamp: new Date().toISOString(),
+    event,
+    ...context,
+  };
+  console.warn(JSON.stringify(payload));
+}

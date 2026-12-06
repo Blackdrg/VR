@@ -12,6 +12,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  const formData = await request.clone().formData();
+  const shopInput = String(formData.get("shop") || "").trim();
+  if (shopInput.startsWith("pk_")) {
+    return {
+      errors: {
+        shop: `That is an SDK publishable key, not a Shopify domain. Test it at /demo.html?key=${encodeURIComponent(shopInput)} or enter your-store.myshopify.com.`,
+      },
+    };
+  }
+
   const errors = loginErrorMessage(await login(request));
 
   return {

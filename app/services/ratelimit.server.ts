@@ -1,3 +1,5 @@
+import { logWarn } from "../utils/logger.server";
+
 export interface RateLimitResult {
   allowed: boolean;
   remaining: number;
@@ -103,8 +105,10 @@ export async function checkRateLimitAsync(
         ["INCR", key],
         ["PEXPIRE", key, String(windowMs)],
       ]),
+      signal: AbortSignal.timeout(1500),
     });
     if (!res.ok) {
+      logWarn("ratelimit_redis_fallback", { status: res.status });
       return checkRateLimit(ip, limit, windowMs);
     }
     const json = (await res.json()) as Array<{ result?: number }>;
@@ -114,7 +118,10 @@ export async function checkRateLimitAsync(
       remaining: Math.max(0, limit - count),
       resetMs: windowMs - (Date.now() % windowMs),
     };
-  } catch {
+  } catch (err) {
+    logWarn("ratelimit_redis_fallback", {
+      message: err instanceof Error ? err.message : String(err),
+    });
     return checkRateLimit(ip, limit, windowMs);
   }
 }

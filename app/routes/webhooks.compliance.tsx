@@ -9,16 +9,33 @@ import { authenticate } from "../shopify.server";
  * - shop/redact
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, topic } = await authenticate.webhook(request);
+  const { shop, topic, payload } = await authenticate.webhook(request);
 
   console.log(`Received compliance webhook ${topic} for ${shop}`);
 
   if (topic === "SHOP_REDACT") {
+    const shopRecord = await db.shop.findUnique({
+      where: { shopDomain: shop },
+      select: { tenantId: true },
+    });
     await db.shop.deleteMany({ where: { shopDomain: shop } });
     await db.session.deleteMany({ where: { shop } });
+    if (shopRecord?.tenantId) {
+      await db.tenant.deleteMany({ where: { id: shopRecord.tenantId } });
+    }
+  } else if (topic === "CUSTOMERS_REDACT") {
+    const customer = (
+      payload as { customer?: { email?: string; phone?: string } } | undefined
+    )?.customer;
+    const identifiers = [customer?.phone, customer?.email].filter(
+      (v): v is string => typeof v === "string" && v.trim().length > 0,
+    );
+    if (identifiers.length > 0) {
+      await db.conversation.deleteMany({
+        where: { externalUserId: { in: identifiers } },
+      });
+    }
   }
 
-  // Shoppers ask questions anonymously without storing PII, so
-  // CUSTOMERS_DATA_REQUEST and CUSTOMERS_REDACT require no personal data deletion.
   return new Response(null, { status: 200 });
 };

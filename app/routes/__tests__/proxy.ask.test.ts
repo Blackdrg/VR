@@ -161,4 +161,66 @@ describe("proxy.ask action", () => {
     expect((await growthRes.json()) as { ok: boolean }).toEqual({ ok: true });
     expect(mocks.prisma.atcEvent.create).toHaveBeenCalledTimes(1);
   });
+
+  it("passes selected variant context and logs token/model telemetry on cache miss", async () => {
+    mocks.checkShopQuota.mockResolvedValue({
+      allowed: true,
+      limitReached: false,
+      fallbackEmail: "help@test.com",
+      shop: {
+        id: "shop1",
+        planTier: "PRO",
+        policyContext: null,
+        widgetConfig: null,
+      },
+    });
+    mocks.lookupCachedAnswer.mockResolvedValue({
+      hit: false,
+      questionHash: "hash-v2",
+      normalized: "is this in stock",
+    });
+    mocks.prisma.productContext.findUnique.mockResolvedValue({
+      title: "Classic Tee",
+      descriptionText: "Cotton tee",
+      variantsSummary: "M / Black: USD 25.00 (In stock)",
+      variantsJson: JSON.stringify([
+        {
+          id: "gid://shopify/ProductVariant/999",
+          title: "M / Black",
+          price: "25.00",
+          availableForSale: true,
+        },
+      ]),
+      tags: null,
+      metafieldsSummary: null,
+    });
+    mocks.generateGroundedAnswer.mockResolvedValue({
+      answer: "Yes, M / Black is in stock for $25.00.",
+      wasFallback: false,
+      inputTokens: 320,
+      outputTokens: 18,
+      model: "gemini-2.5-flash-lite",
+    });
+    mocks.prisma.questionLog.create.mockResolvedValue({ id: "log-1" });
+
+    const res = await callAction("POST", {
+      productId: "123",
+      variantId: "999",
+      question: "Is this in stock?",
+    });
+
+    expect(res.status).toBe(200);
+    expect(mocks.generateGroundedAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        selectedVariantSummary: "M / Black — Price: 25.00 (In stock)",
+      }),
+    );
+    expect(mocks.prisma.questionLog.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        inputTokens: 320,
+        outputTokens: 18,
+        model: "gemini-2.5-flash-lite",
+      }),
+    });
+  });
 });

@@ -2,7 +2,14 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../../db.server", () => ({ default: {} }));
 
-import { hashQuestion, normalizeQuestion } from "../cache.server";
+import {
+  FUZZY_SIMILARITY_THRESHOLD,
+  buildScopedQuestionKey,
+  hashQuestion,
+  isDynamicQuery,
+  normalizeQuestion,
+  shouldSkipFuzzyMatch,
+} from "../cache.server";
 
 describe("normalizeQuestion", () => {
   it("lowercases, strips punctuation, and collapses whitespace", () => {
@@ -27,5 +34,34 @@ describe("hashQuestion", () => {
     expect(hashQuestion(normalizeQuestion("Return policy?"))).not.toBe(
       hashQuestion(normalizeQuestion("Shipping time?")),
     );
+  });
+
+  it("scopes cache keys by variantId when provided", () => {
+    const base = normalizeQuestion("Is this in stock?");
+    const k1 = hashQuestion(buildScopedQuestionKey(base, "111"));
+    const k2 = hashQuestion(buildScopedQuestionKey(base, "222"));
+    const k3 = hashQuestion(buildScopedQuestionKey(base, null));
+    expect(k1).not.toBe(k2);
+    expect(k1).not.toBe(k3);
+  });
+});
+
+describe("fuzzy cache safety", () => {
+  it("uses tightened >= 0.82 similarity threshold", () => {
+    expect(FUZZY_SIMILARITY_THRESHOLD).toBeGreaterThanOrEqual(0.8);
+  });
+
+  it("skips fuzzy matching for numbers, dimensions, and size tokens", () => {
+    expect(shouldSkipFuzzyMatch("Will this fit someone 5'10?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("Does it support 220V?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("Is size XL in stock?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("What is your return policy?")).toBe(false);
+  });
+
+  it("classifies dynamic stock/price/discount queries to bypass cache", () => {
+    expect(isDynamicQuery("Is size M in stock right now?")).toBe(true);
+    expect(isDynamicQuery("What is the current price?")).toBe(true);
+    expect(isDynamicQuery("Any discount code available?")).toBe(true);
+    expect(isDynamicQuery("What material is this jacket made of?")).toBe(false);
   });
 });

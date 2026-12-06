@@ -21,30 +21,56 @@ function signParams(params: Record<string, string>, secret: string): URL {
 
 describe("verifyAppProxyHmac", () => {
   const secret = "test_shopify_secret";
+  const ts = 1700000000;
+  const nowMs = ts * 1000;
 
-  it("accepts a valid Shopify App Proxy signature", () => {
+  it("accepts a valid Shopify App Proxy signature within timestamp window", () => {
     const url = signParams(
-      { shop: "demo-store.myshopify.com", timestamp: "1700000000" },
+      { shop: "demo-store.myshopify.com", timestamp: String(ts) },
       secret,
     );
-    expect(verifyAppProxyHmac(url, secret)).toBe(true);
+    expect(verifyAppProxyHmac(url, secret, nowMs)).toBe(true);
+  });
+
+  it("rejects replayed requests with expired or missing timestamps", () => {
+    const url = signParams(
+      { shop: "demo-store.myshopify.com", timestamp: String(ts) },
+      secret,
+    );
+    expect(verifyAppProxyHmac(url, secret, (ts + 301) * 1000)).toBe(false);
+
+    const noTs = signParams({ shop: "demo-store.myshopify.com" }, secret);
+    expect(verifyAppProxyHmac(noTs, secret, nowMs)).toBe(false);
+  });
+
+  it("handles repeated query keys per Shopify App Proxy spec", () => {
+    const pairs = ["extra=a,b", "shop=demo.myshopify.com", `timestamp=${ts}`]
+      .sort()
+      .join("");
+    const sig = crypto.createHmac("sha256", secret).update(pairs).digest("hex");
+    const url = new URL(
+      `https://example.com/proxy/ask?shop=demo.myshopify.com&extra=a&extra=b&timestamp=${ts}&signature=${sig}`,
+    );
+    expect(verifyAppProxyHmac(url, secret, nowMs)).toBe(true);
   });
 
   it("rejects a tampered parameter", () => {
     const url = signParams(
-      { shop: "demo-store.myshopify.com", timestamp: "1700000000" },
+      { shop: "demo-store.myshopify.com", timestamp: String(ts) },
       secret,
     );
     url.searchParams.set("shop", "evil-store.myshopify.com");
-    expect(verifyAppProxyHmac(url, secret)).toBe(false);
+    expect(verifyAppProxyHmac(url, secret, nowMs)).toBe(false);
   });
 
   it("rejects missing or non-hex signatures and missing secrets", () => {
-    const url = new URL("https://example.com/proxy/ask?shop=test.myshopify.com");
-    expect(verifyAppProxyHmac(url, secret)).toBe(false);
+    const url = new URL(
+      `https://example.com/proxy/ask?shop=test.myshopify.com&timestamp=${ts}`,
+    );
+    expect(verifyAppProxyHmac(url, secret, nowMs)).toBe(false);
     url.searchParams.set("signature", "not-hex!");
-    expect(verifyAppProxyHmac(url, secret)).toBe(false);
-    expect(verifyAppProxyHmac(url, "")).toBe(false);
+    expect(verifyAppProxyHmac(url, secret, nowMs)).toBe(false);
+    expect(verifyAppProxyHmac(url, "", nowMs)).toBe(false);
   });
 });
 

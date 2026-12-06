@@ -38,6 +38,14 @@ export default function App() {
             </button>
           </Form>
         )}
+        <p className={styles.text}>
+          Non-Shopify store?{" "}
+          <a href="/connect">Connect WooCommerce / BigCommerce / Custom Store →</a>
+          {" · "}
+          <a href="/pricing">Plans &amp; Pricing →</a>
+          {" · "}
+          <a href="/demo.html">Try SDK Widget Demo →</a>
+        </p>
         <ul className={styles.list}>
           <li>
             <strong>Grounded in Your Store</strong>. Answers strictly from

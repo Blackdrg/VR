@@ -1,0 +1,116 @@
+name: Test, Migrate & Deploy (Cloud Run)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # Required for GCP Workload Identity Federation
+
+env:
+  GCP_REGION: asia-south1
+  SERVICE_NAME: gimik-api
+  MIGRATE_JOB: gimik-db-migrate
+  AR_REPO: gimik-docker
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm run typecheck
+      - run: npx vitest run --exclude tests/evals/**
+
+      # Gate AI evals only when prompt, agent, or guardrail files change
+      - name: Check if AI files changed
+        id: ai_diff
+        run: |
+          if git diff --name-only HEAD~1 HEAD | grep -E 'app/services/(ai|agent|guardrails)\.server\.ts'; then
+            echo "run_evals=true" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Run Gemini AI Grounding & Safety Evals
+        if: steps.ai_diff.outputs.run_evals == 'true'
+        env:
+          RUN_AI_EVALS: "1"
+          GEMINI_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
+        run: npx vitest run tests/evals/
+
+  deploy:
+    needs: verify
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WIF_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SA }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker ${{ env.GCP_REGION }}-docker.pkg.dev --quiet
+
+      - name: Build & Push 2-Stage Docker Image
+        env:
+          IMAGE: ${{ env.GCP_REGION }}-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/${{ env.AR_REPO }}/${{ env.SERVICE_NAME }}:${{ github.sha }}
+        run: |
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> $GITHUB_ENV
+
+      # 1. Run backward-compatible Prisma migrations once via Cloud Run Job
+      - name: Execute Prisma Migrate Deploy
+        run: |
+          gcloud run jobs update ${{ env.MIGRATE_JOB }} \
+            --region=${{ env.GCP_REGION }} \
+            --image="$IMAGE" \
+            --command="npx" \
+            --args="prisma,migrate,deploy"
+          gcloud run jobs execute ${{ env.MIGRATE_JOB }} --region=${{ env.GCP_REGION }} --wait
+
+      # 2. Deploy new revision with bounded Cloud Run concurrency, min-instances=1, and 0% traffic
+      - name: Deploy Revision (No Traffic)
+        run: |
+          gcloud run deploy ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --image="$IMAGE" \
+            --min-instances=1 \
+            --max-instances=20 \
+            --concurrency=80 \
+            --cpu=2 \
+            --memory=1Gi \
+            --timeout=60 \
+            --set-secrets="DATABASE_URL=gimik-db-pooled-url:latest" \
+            --no-traffic \
+            --tag="sha-${GITHUB_SHA::7}"
+
+      # 3. Smoke-test /health DB probe on the tagged revision URL
+      - name: Smoke Test New Revision
+        run: |
+          REV_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --format="value(status.traffic[?(@.tag=='sha-${GITHUB_SHA::7}')].url)")
+          curl -fsS --retry 3 --retry-delay 3 "${REV_URL}/health"
+
+      # 4. Shift 100% traffic to the verified revision
+      - name: Shift Traffic to Latest
+        run: |
+          gcloud run services update-traffic ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --to-latest

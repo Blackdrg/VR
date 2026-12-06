@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Gimik AI Widget — Local Demo</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 720px;
+        margin: 40px auto;
+        padding: 0 20px;
+        color: #111827;
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 20px;
+      }
+      input {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      button {
+        padding: 8px 14px;
+        background: #111827;
+        color: #fff;
+        border: 0;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Gimik AI Widget — Local Demo</h1>
+    <p>
+      Paste your <code>pk_live_...</code> key from <a href="/connect">/connect</a>
+      to test the Shadow DOM widget against this local server.
+    </p>
+
+    <form class="bar" id="key-form">
+      <input id="key-input" type="text" placeholder="pk_live_..." required />
+      <input id="product-input" type="text" value="1" style="max-width: 120px" placeholder="Product ID" />
+      <button type="submit">Load Widget</button>
+    </form>
+
+    <div id="mount"></div>
+
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var key = (params.get("key") || "").trim();
+        var productId = (params.get("productId") || "1").trim();
+
+        var keyInput = document.getElementById("key-input");
+        var productInput = document.getElementById("product-input");
+        var mount = document.getElementById("mount");
+
+        keyInput.value = key;
+        productInput.value = productId;
+
+        document
+          .getElementById("key-form")
+          .addEventListener("submit", function (e) {
+            e.preventDefault();
+            var nextKey = keyInput.value.trim();
+            var nextProd = productInput.value.trim() || "1";
+            window.location.search =
+              "?key=" +
+              encodeURIComponent(nextKey) +
+              "&productId=" +
+              encodeURIComponent(nextProd);
+          });
+
+        if (key) {
+          var host = document.createElement("div");
+          host.dataset.gimikKey = key;
+          host.dataset.productId = productId;
+          host.dataset.apiBase = window.location.origin;
+          host.dataset.mode = "chat";
+          mount.appendChild(host);
+
+          var script = document.createElement("script");
+          script.src = "/sdk/gimik-sdk.js";
+          document.body.appendChild(script);
+        }
+      })();
+    </script>
+  </body>
+</html>

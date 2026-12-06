@@ -1,0 +1,171 @@
+import { expect, test } from "@playwright/test";
+
+const MOCK_CONFIG = {
+  isEnabled: true,
+  headingText: "Ask about this product",
+  accentColor: "#111827",
+  quickChips: ["Is it waterproof?", "What is the return policy?"],
+};
+
+test.describe("gimik-sdk.js Storefront Widget E2E", () => {
+  test("isolates styles inside Shadow DOM and answers via keyboard", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_CONFIG),
+      }),
+    );
+    await page.route("**/api/v1/widget/init", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ token: "tok_test", expiresIn: 1800 }),
+      }),
+    );
+    await page.route("**/api/v1/widget/ask", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          answer: "Yes, it has a 20,000mm waterproof shell.",
+          cached: true,
+        }),
+      }),
+    );
+
+    await page.setContent(`
+      <!doctype html>
+      <html lang="en">
+        <head>
+          <style>
+            button { background: rgb(255, 0, 0) !important; font-size: 48px !important; }
+            input { border: 10px solid rgb(0, 255, 0) !important; }
+          </style>
+        </head>
+        <body>
+          <main><a href="#start" id="before-widget">Skip to widget</a></main>
+          <div
+            data-gimik-key="pk_live_test123"
+            data-product-id="1"
+            data-mode="faq"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+        </body>
+      </html>
+    `);
+
+    const widget = page.locator("[data-gimik-mounted='true']");
+    await expect(widget).toBeVisible();
+
+    const submitBtn = widget.getByRole("button", { name: "Ask" });
+    const input = widget.getByRole("textbox", {
+      name: "Ask a product question",
+    });
+
+    const btnBg = await submitBtn.evaluate(
+      (el) => getComputedStyle(el).backgroundColor,
+    );
+    expect(btnBg).not.toBe("rgb(255, 0, 0)");
+
+    // Tabbing from outside enters Shadow DOM (2 quick chips -> textbox)
+    await page.locator("#before-widget").focus();
+    await page.keyboard.press("Tab");
+    await expect(
+      widget.getByRole("button", { name: "Is it waterproof?" }),
+    ).toBeFocused();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    await expect(input).toBeFocused();
+
+    await input.fill("Is it waterproof?");
+    await page.keyboard.press("Enter");
+
+    const statusRegion = widget.getByRole("status");
+    await expect(statusRegion).toHaveAttribute("aria-live", "polite");
+    await expect(statusRegion).toContainText("20,000mm waterproof shell");
+  });
+
+  test("switches to RTL layout automatically for Arabic locale", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_CONFIG),
+      }),
+    );
+
+    await page.setContent(`
+      <!doctype html>
+      <html lang="ar">
+        <body>
+          <div
+            data-gimik-key="pk_live_test123"
+            data-product-id="1"
+            data-locale="ar"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+        </body>
+      </html>
+    `);
+
+    const region = page.locator("[data-gimik-mounted='true']").getByRole("region");
+    await expect(region).toHaveAttribute("dir", "rtl");
+  });
+
+  test("renders pre-filled checkout CTA link in multi-turn chat mode", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_CONFIG),
+      }),
+    );
+    await page.route("**/api/v1/agent/chat", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          reply: "Olive / Large is in stock for ₹4,999. Ready to check out?",
+          checkoutUrl: "https://demo-store.myshopify.com/cart/449102938:1",
+        }),
+      }),
+    );
+
+    await page.setContent(`
+      <!doctype html>
+      <html lang="en">
+        <body>
+          <div
+            data-gimik-key="pk_live_test123"
+            data-product-id="1"
+            data-mode="chat"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+        </body>
+      </html>
+    `);
+
+    const widget = page.locator("[data-gimik-mounted='true']");
+    await widget
+      .getByRole("textbox", { name: "Ask a product question" })
+      .fill("Buy Olive Large");
+    await widget.getByRole("button", { name: "Ask" }).click();
+
+    const ctaLink = widget.getByRole("link", { name: /Complete Checkout/i });
+    await expect(ctaLink).toBeVisible();
+    await expect(ctaLink).toHaveAttribute(
+      "href",
+      "https://demo-store.myshopify.com/cart/449102938:1",
+    );
+  });
+});

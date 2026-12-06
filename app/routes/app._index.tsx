@@ -13,8 +13,23 @@ import {
   getPlanEntitlements,
   syncShopSubscription,
 } from "../services/billing.server";
-import { syncShopAndCatalog } from "../services/sync.server";
+import {
+  startBackgroundSync,
+  syncPoliciesIfStale,
+} from "../services/sync.server";
 import { authenticate } from "../shopify.server";
+
+function formatRelativeTime(isoDate: string | null): string {
+  if (!isoDate) return "Not synced yet";
+  const diffMs = Math.max(0, Date.now() - new Date(isoDate).getTime());
+  const mins = Math.floor(diffMs / 60_000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  return `${days}d ago`;
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { admin, session } = await authenticate.admin(request);
@@ -23,6 +38,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   } catch (err) {
     console.warn("Subscription sync skipped:", err);
   }
+  syncPoliciesIfStale(admin, session.shop).catch((err) => {
+    console.warn("Policy reconciliation skipped:", err);
+  });
   const shop = await ensureShopRecord(session.shop);
 
   const url = new URL(request.url);
@@ -72,6 +90,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const reviewUrl = `https://apps.shopify.com/${appHandle}#modal-show=WriteReviewModal`;
   const showReviewBanner = !shop.reviewDismissed && totalQuestionsCount >= 15;
 
+  const hasPolicies = Boolean(
+    shop.policyContext?.shippingPolicy?.trim() ||
+      shop.policyContext?.refundPolicy?.trim(),
+  );
+
   return {
     shopDomain: session.shop,
     planTier: shop.planTier,
@@ -79,7 +102,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     supportEmail: shop.supportEmail || "",
     monthlyQuestionsUsed: shop.monthlyQuestionsUsed,
     monthlyQuestionCap: shop.monthlyQuestionCap,
+    syncStatus: shop.syncStatus,
     lastSyncedAt: shop.lastSyncedAt?.toISOString() ?? null,
+    hasPolicies,
     productCount,
     totalQuestionsCount,
     page,
@@ -119,8 +144,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { emailSaved: true };
   }
 
-  const result = await syncShopAndCatalog(admin, session.shop);
-  return { synced: true, syncedCount: result.syncedCount };
+  const result = await startBackgroundSync(admin, session.shop);
+  return { synced: true, started: result.started };
 };
 
 export default function Dashboard() {
@@ -138,7 +163,9 @@ export default function Dashboard() {
   useEffect(() => {
     if (fetcher.data?.synced) {
       shopify.toast.show(
-        `Synced ${fetcher.data.syncedCount} products & store policies`,
+        fetcher.data.started
+          ? "Catalog & policy sync started in background"
+          : "Sync is already in progress",
       );
     }
   }, [fetcher.data, shopify]);
@@ -205,6 +232,20 @@ export default function Dashboard() {
               </s-button>
             </s-stack>
           </s-stack>
+        </s-banner>
+      )}
+
+      {data.lastSyncedAt && !data.hasPolicies && (
+        <s-banner tone="warning" heading="Store shipping &amp; return policies are empty">
+          Your Shopify store has no Shipping or Refund policy text configured yet.
+          Add your policies in{" "}
+          <s-link
+            href={`https://${data.shopDomain}/admin/settings/legal`}
+            target="_blank"
+          >
+            Shopify Settings → Policies
+          </s-link>{" "}
+          and click <strong>Sync Products &amp; Policies</strong> to avoid fallback answers.
         </s-banner>
       )}
 
@@ -302,11 +343,28 @@ export default function Dashboard() {
             background="subdued"
           >
             <s-stack direction="block" gap="small">
-              <s-text tone="neutral">Indexed Products</s-text>
-              <s-heading>{data.productCount}</s-heading>
+              <s-stack direction="inline" gap="small">
+                <s-text tone="neutral">Sync Status</s-text>
+                <s-badge
+                  tone={
+                    data.syncStatus === "FAILED"
+                      ? "critical"
+                      : data.syncStatus === "SYNCING"
+                        ? "info"
+                        : "success"
+                  }
+                >
+                  {data.syncStatus === "SYNCING"
+                    ? "Syncing..."
+                    : data.syncStatus === "FAILED"
+                      ? "Failed"
+                      : "Synced"}
+                </s-badge>
+              </s-stack>
+              <s-heading>{data.productCount} products</s-heading>
               <s-text tone="neutral">
                 {data.lastSyncedAt
-                  ? `Synced ${new Date(data.lastSyncedAt).toLocaleDateString()}`
+                  ? `Synced ${data.productCount} products • ${formatRelativeTime(data.lastSyncedAt)}`
                   : "Not synced yet"}
               </s-text>
             </s-stack>

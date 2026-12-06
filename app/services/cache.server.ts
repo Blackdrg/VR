@@ -1,5 +1,26 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
+import {
+  generateEmbedding,
+  saveFaqCacheEmbedding,
+  toPgVectorLiteral,
+} from "./embeddings.server";
+
+export const FUZZY_SIMILARITY_THRESHOLD = 0.82;
+export const SEMANTIC_PRODUCT_THRESHOLD = 0.94;
+export const SEMANTIC_POLICY_THRESHOLD = 0.96;
+
+/**
+ * Returns true if the question contains numbers, dimensions, or standalone
+ * apparel/product size tokens (e.g., 5'10, 220V, XL, M), where fuzzy cache
+ * matching could dangerously serve an answer for the wrong spec/size.
+ */
+export function shouldSkipFuzzyMatch(question: string): boolean {
+  if (/\d/.test(question)) {
+    return true;
+  }
+  return /\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question);
+}
 
 /**
  * Lowercases, trims, strips punctuation, and collapses whitespace so equivalent
@@ -17,14 +38,39 @@ export function hashQuestion(normalizedQuestion: string): string {
   return crypto.createHash("sha256").update(normalizedQuestion).digest("hex");
 }
 
+export function buildScopedQuestionKey(
+  normalizedQuestion: string,
+  variantId?: string | null,
+): string {
+  return variantId ? `${normalizedQuestion}::variant:${variantId}` : normalizedQuestion;
+}
+
+const DYNAMIC_QUERY_PATTERN =
+  /\b(in\s+stock|out\s+of\s+stock|available|availability|how\s+many\s+left|price|cost|discount|promo\s*code|coupon|delivery\s+date|arrive\s+by|shipping\s+time\s+to)\b/i;
+
+/**
+ * Volatility classifier (< 2ms): returns true for live-state queries
+ * (stock, price, discounts, delivery dates) that must bypass FaqCache.
+ */
+export function isDynamicQuery(question: string): boolean {
+  if (!question) return false;
+  return DYNAMIC_QUERY_PATTERN.test(question);
+}
+
 export async function lookupCachedAnswer(
   shopId: string,
   shopifyProductId: string,
   rawQuestion: string,
+  variantId?: string | null,
 ) {
   const normalized = normalizeQuestion(rawQuestion);
-  const questionHash = hashQuestion(normalized);
+  const questionHash = hashQuestion(buildScopedQuestionKey(normalized, variantId));
 
+  if (isDynamicQuery(rawQuestion)) {
+    return { hit: false as const, questionHash, bypassedDynamic: true };
+  }
+
+  const now = new Date();
   const cached = await prisma.faqCache.findUnique({
     where: {
       shopId_shopifyProductId_questionHash: {
@@ -35,7 +81,11 @@ export async function lookupCachedAnswer(
     },
   });
 
-  if (cached) {
+  if (
+    cached &&
+    !cached.invalidatedAt &&
+    (!cached.expiresAt || cached.expiresAt > now)
+  ) {
     await prisma.faqCache.update({
       where: { id: cached.id },
       data: { hitCount: { increment: 1 } },
@@ -49,35 +99,87 @@ export async function lookupCachedAnswer(
     };
   }
 
-  // Fuzzy fallback via PostgreSQL pg_trgm (matches e.g. "Does this ship to UK?" vs "Do you ship to the UK?")
-  try {
-    const fuzzyMatches = await prisma.$queryRaw<
-      Array<{ id: string; answerText: string; isMerchantEdited: boolean }>
-    >`
-      SELECT id, "answerText", "isMerchantEdited"
-      FROM "FaqCache"
-      WHERE "shopId" = ${shopId}
-        AND "shopifyProductId" = ${shopifyProductId}
-        AND similarity(lower("originalQuestion"), ${normalized}) >= 0.6
-      ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
-      LIMIT 1
-    `;
-    const match = fuzzyMatches[0];
-    if (match) {
-      await prisma.faqCache.update({
-        where: { id: match.id },
-        data: { hitCount: { increment: 1 } },
-      });
-      return {
-        hit: true as const,
-        questionHash,
-        answerText: match.answerText,
-        isMerchantEdited: match.isMerchantEdited,
-        cacheId: match.id,
-      };
+  // L2: pgvector semantic lookup (cosine >= 0.94 PRODUCT, >= 0.96 POLICY) + pg_trgm fallback
+  if (!variantId && !shouldSkipFuzzyMatch(rawQuestion)) {
+    try {
+      const vec = await generateEmbedding(normalized);
+      if (vec) {
+        const literal = toPgVectorLiteral(vec);
+        const semanticMatches = await prisma.$transaction(async (tx) => {
+          await tx.$executeRaw`SET LOCAL hnsw.iterative_scan = strict_order`;
+          return tx.$queryRaw<
+            Array<{
+              id: string;
+              answerText: string;
+              isMerchantEdited: boolean;
+              scope: string;
+              similarity: number;
+            }>
+          >`
+            SELECT id, "answerText", "isMerchantEdited", scope,
+                   1 - (embedding <=> ${literal}::vector) AS similarity
+            FROM "FaqCache"
+            WHERE "shopId" = ${shopId}
+              AND "shopifyProductId" = ${shopifyProductId}
+              AND "invalidatedAt" IS NULL
+              AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
+              AND embedding IS NOT NULL
+            ORDER BY embedding <=> ${literal}::vector
+            LIMIT 1
+          `;
+        });
+        const sem = semanticMatches[0];
+        const minSim =
+          sem?.scope === "POLICY"
+            ? SEMANTIC_POLICY_THRESHOLD
+            : SEMANTIC_PRODUCT_THRESHOLD;
+        if (sem && Number(sem.similarity) >= minSim) {
+          await prisma.faqCache.update({
+            where: { id: sem.id },
+            data: { hitCount: { increment: 1 } },
+          });
+          return {
+            hit: true as const,
+            questionHash,
+            answerText: sem.answerText,
+            isMerchantEdited: sem.isMerchantEdited,
+            cacheId: sem.id,
+          };
+        }
+      }
+    } catch {
+      // pgvector unavailable locally or query skipped; fall back to pg_trgm
     }
-  } catch {
-    // pg_trgm extension may not be enabled yet; fall through to cache miss
+
+    try {
+      const fuzzyMatches = await prisma.$queryRaw<
+        Array<{ id: string; answerText: string; isMerchantEdited: boolean }>
+      >`
+        SELECT id, "answerText", "isMerchantEdited"
+        FROM "FaqCache"
+        WHERE "shopId" = ${shopId}
+          AND "shopifyProductId" = ${shopifyProductId}
+          AND similarity(lower("originalQuestion"), ${normalized}) >= ${FUZZY_SIMILARITY_THRESHOLD}
+        ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
+        LIMIT 1
+      `;
+      const match = fuzzyMatches[0];
+      if (match) {
+        await prisma.faqCache.update({
+          where: { id: match.id },
+          data: { hitCount: { increment: 1 } },
+        });
+        return {
+          hit: true as const,
+          questionHash,
+          answerText: match.answerText,
+          isMerchantEdited: match.isMerchantEdited,
+          cacheId: match.id,
+        };
+      }
+    } catch {
+      // pg_trgm extension may not be enabled yet; fall through to cache miss
+    }
   }
 
   return {
@@ -93,6 +195,7 @@ export async function saveCachedAnswer(params: {
   questionHash: string;
   originalQuestion: string;
   answerText: string;
+  scope?: "PRODUCT" | "POLICY" | "GLOBAL";
 }) {
   const existing = await prisma.faqCache.findUnique({
     where: {
@@ -104,11 +207,15 @@ export async function saveCachedAnswer(params: {
     },
   });
 
-  if (existing?.isMerchantEdited) {
+  if (existing?.isMerchantEdited || existing?.isPinned) {
     return existing;
   }
 
-  return prisma.faqCache.upsert({
+  const scope = params.scope ?? "PRODUCT";
+  const ttlDays = scope === "POLICY" ? 30 : 14;
+  const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
+
+  const saved = await prisma.faqCache.upsert({
     where: {
       shopId_shopifyProductId_questionHash: {
         shopId: params.shopId,
@@ -119,6 +226,9 @@ export async function saveCachedAnswer(params: {
     update: {
       answerText: params.answerText,
       originalQuestion: params.originalQuestion,
+      scope,
+      invalidatedAt: null,
+      expiresAt,
     },
     create: {
       shopId: params.shopId,
@@ -126,22 +236,75 @@ export async function saveCachedAnswer(params: {
       questionHash: params.questionHash,
       originalQuestion: params.originalQuestion,
       answerText: params.answerText,
+      scope,
+      expiresAt,
     },
   });
+
+  saveFaqCacheEmbedding(saved.id, normalizeQuestion(params.originalQuestion)).catch(
+    () => {},
+  );
+  return saved;
 }
 
 /**
- * Invalidates non-merchant-edited cached answers when a product is updated.
+ * Invalidates unpinned cached answers when a product is updated, and flags
+ * merchant-pinned rows with `needsReview: true`.
  */
 export async function invalidateProductCache(
   shopId: string,
   shopifyProductId: string,
 ) {
+  await prisma.faqCache.updateMany({
+    where: {
+      shopId,
+      shopifyProductId,
+      OR: [{ isPinned: true }, { isMerchantEdited: true }],
+    },
+    data: { needsReview: true },
+  });
+
   return prisma.faqCache.deleteMany({
     where: {
       shopId,
       shopifyProductId,
+      isPinned: false,
       isMerchantEdited: false,
+    },
+  });
+}
+
+/**
+ * Invalidates unpinned cached answers for a shop (e.g. when policies change),
+ * and flags pinned rows with `needsReview: true`.
+ */
+export async function invalidateShopCache(shopId: string) {
+  await prisma.faqCache.updateMany({
+    where: {
+      shopId,
+      OR: [{ isPinned: true }, { isMerchantEdited: true }],
+    },
+    data: { needsReview: true },
+  });
+
+  return prisma.faqCache.deleteMany({
+    where: {
+      shopId,
+      isPinned: false,
+      isMerchantEdited: false,
+    },
+  });
+}
+
+/**
+ * Nightly TTL sweep: purges expired unpinned cache rows while preserving pinned rows.
+ */
+export async function purgeExpiredCache() {
+  return prisma.faqCache.deleteMany({
+    where: {
+      isPinned: false,
+      isMerchantEdited: false,
+      expiresAt: { lt: new Date() },
     },
   });
 }

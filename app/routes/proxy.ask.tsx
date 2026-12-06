@@ -9,7 +9,38 @@ import {
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
+import { redactPii } from "../utils/pii-redact.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
+
+function normalizeVariantNumericId(raw: unknown): string | null {
+  if (raw === null || raw === undefined) return null;
+  const digits = String(raw).replace(/\D/g, "");
+  return digits || null;
+}
+
+function findSelectedVariantSummary(
+  variantsJson: string | null | undefined,
+  variantId: string | null,
+): string | null {
+  if (!variantsJson || !variantId) return null;
+  try {
+    const parsed = JSON.parse(variantsJson) as Array<{
+      id?: string;
+      title?: string;
+      price?: string;
+      availableForSale?: boolean;
+    }>;
+    if (!Array.isArray(parsed)) return null;
+    const match = parsed.find(
+      (v) => normalizeVariantNumericId(v.id) === variantId,
+    );
+    if (!match) return null;
+    const stockLabel = match.availableForSale ? "In stock" : "Out of stock";
+    return `${match.title || "Selected variant"} — Price: ${match.price || "N/A"} (${stockLabel})`;
+  } catch {
+    return null;
+  }
+}
 
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -138,12 +169,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const shop = quota.shop;
   const shopifyProductId = normalizeProductGid(String(rawProductId));
+  const selectedVariantId = normalizeVariantNumericId(body.variantId);
 
   // 1. Check Normalized Q&A Cache
   const cacheLookup = await lookupCachedAnswer(
     shop.id,
     shopifyProductId,
     rawQuestion,
+    selectedVariantId,
   );
 
   const product = await prisma.productContext.findUnique({
@@ -162,7 +195,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         shopId: shop.id,
         shopifyProductId,
         productTitle: product?.title ?? null,
-        questionText: rawQuestion,
+        questionText: redactPii(rawQuestion),
         answerText: cacheLookup.answerText,
         wasCacheHit: true,
         wasFallback: false,
@@ -179,11 +212,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   // 2. Cache Miss: Assemble context and invoke Gemini Flash-Lite
   const entitlements = getPlanEntitlements(shop.planTier);
+  const selectedVariantSummary = findSelectedVariantSummary(
+    product?.variantsJson,
+    selectedVariantId,
+  );
   const aiResult = await generateGroundedAnswer({
     question: rawQuestion,
     productTitle: product?.title ?? "This product",
     productDescription: product?.descriptionText ?? "",
     variantsSummary: product?.variantsSummary ?? "",
+    selectedVariantSummary,
     tags: product?.tags,
     metafieldsSummary: entitlements.canMetafieldsAndPages
       ? product?.metafieldsSummary
@@ -200,12 +238,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     supportEmail: quota.fallbackEmail,
   });
 
+  const safeQuestion = redactPii(rawQuestion);
   if (!aiResult.wasFallback) {
     await saveCachedAnswer({
       shopId: shop.id,
       shopifyProductId,
       questionHash: cacheLookup.questionHash,
-      originalQuestion: rawQuestion,
+      originalQuestion: safeQuestion,
       answerText: aiResult.answer,
     });
     await incrementShopUsage(shop.id);
@@ -217,10 +256,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       shopId: shop.id,
       shopifyProductId,
       productTitle: product?.title ?? null,
-      questionText: rawQuestion,
+      questionText: safeQuestion,
       answerText: aiResult.answer,
       wasCacheHit: false,
       wasFallback: aiResult.wasFallback,
+      inputTokens: aiResult.inputTokens ?? null,
+      outputTokens: aiResult.outputTokens ?? null,
+      model: aiResult.model ?? null,
       latencyMs,
     },
   });

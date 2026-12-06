@@ -5,14 +5,18 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   void request;
   return {
     appName: process.env.APP_NAME || "Gimik AI Product FAQ",
+    legalName: process.env.PRIVACY_LEGAL_NAME || "Gimik AI Product FAQ",
     supportEmail:
       process.env.SUPPORT_EMAIL || "support@faq-objection-buster.app",
-    updatedAt: "2026-12-01",
+    registeredAddress:
+      process.env.PRIVACY_ADDRESS || "Punjab, India",
+    updatedAt: "2026-12-06",
   };
 };
 
 export default function PrivacyPolicy() {
-  const { appName, supportEmail, updatedAt } = useLoaderData<typeof loader>();
+  const { appName, legalName, supportEmail, registeredAddress, updatedAt } =
+    useLoaderData<typeof loader>();
 
   return (
     <main
@@ -26,45 +30,125 @@ export default function PrivacyPolicy() {
       }}
     >
       <h1>Privacy Policy — {appName}</h1>
-      <p style={{ color: "#6b7280" }}>Last updated: {updatedAt}</p>
-
-      <h2>1. Data We Collect</h2>
+      <p style={{ color: "#6b7280" }}>
+        Effective Date: {updatedAt} · Last Updated: {updatedAt}
+      </p>
       <p>
-        When a merchant installs {appName}, we access only the Shopify scopes
-        required to operate the widget (<code>read_products</code> and{" "}
-        <code>read_legal_policies</code>). We store your shop domain, product
-        titles/descriptions/variants/metafields, store shipping and refund
-        policies, widget appearance settings, and anonymized shopper Q&amp;A
-        logs.
+        {legalName} (&ldquo;Gimik&rdquo;, &ldquo;we&rdquo;, &ldquo;us&rdquo;)
+        provides AI-powered product Q&amp;A, shopping assistant widgets, and
+        omnichannel commerce tools for online merchants on Shopify, WooCommerce,
+        BigCommerce, and custom storefronts. This Privacy Policy explains how we
+        collect, process, retain, and protect personal data in compliance with
+        the EU/UK GDPR, India&apos;s Digital Personal Data Protection Act, 2023
+        (DPDP Act), and Shopify&apos;s API Terms.
       </p>
 
-      <h2>2. Shopper Privacy (No PII)</h2>
-      <p>
-        Shopper questions are asked anonymously without collecting names, emails,
-        or customer account identifiers. IP addresses are used solely in-memory
-        (or ephemeral rate-limit counters) to prevent abuse and are not stored
-        in question logs.
-      </p>
+      <h2>1. Roles Under Data Protection Law</h2>
+      <ul>
+        <li>
+          <strong>For Merchants (Store Owners &amp; Team Members):</strong>{" "}
+          Gimik acts as a <strong>Data Controller / Data Fiduciary</strong> for
+          account, billing, and dashboard usage data.
+        </li>
+        <li>
+          <strong>For Storefront Shoppers:</strong> Gimik acts as a{" "}
+          <strong>Data Processor</strong> on behalf of the Merchant.
+        </li>
+      </ul>
 
-      <h2>3. Third-Party Processing</h2>
-      <p>
-        Uncached shopper questions and grounded product/policy context are sent
-        to Google Gemini solely to generate pre-purchase product answers.
-      </p>
+      <h2>2. Information We Collect</h2>
+      <ul>
+        <li>
+          <strong>Merchant Data:</strong> Store domain, catalog metadata
+          (products, variants, policies, pages, uploaded PDFs, synced reviews),
+          merchant email, billing identifiers (Shopify Managed Pricing, Stripe,
+          or Razorpay), encrypted store credentials, and GSTIN/tax details where
+          applicable.
+        </li>
+        <li>
+          <strong>Shopper Interaction Data:</strong> Questions submitted in the
+          Q&amp;A or chat widget, selected product/variant context, helpfulness
+          votes, anonymized Add-to-Cart/order attribution events, and—when a
+          shopper initiates WhatsApp or verified order lookup—their WhatsApp ID
+          and order verification inputs.
+        </li>
+        <li>
+          <strong>Technical &amp; Security Data:</strong> Hashed IP addresses
+          (for rate limiting and Cloudflare Turnstile bot prevention) and
+          browser locale/origin headers.
+        </li>
+      </ul>
 
-      <h2>4. GDPR &amp; Data Deletion</h2>
+      <h2>3. Automated PII Redaction &amp; AI Processing</h2>
+      <ul>
+        <li>
+          <strong>PII Redaction:</strong> Before shopper questions or
+          conversation logs are persisted, our automated <code>redactPii()</code>{" "}
+          pipeline strips email addresses, phone numbers, and order identifiers.
+        </li>
+        <li>
+          <strong>AI Sub-Processor:</strong> Grounded product answers and
+          embeddings are generated via <strong>Google Gemini API</strong> over
+          TLS; merchant and shopper data is not used to train public foundation
+          models.
+        </li>
+        <li>
+          <strong>Sub-Processors:</strong> Google Cloud Platform (hosting,
+          Postgres/pgvector, Cloud Tasks), Upstash Redis, Resend, Cloudflare,
+          and Stripe/Razorpay.
+        </li>
+      </ul>
+
+      <h2>4. Data Retention &amp; Automated Deletion</h2>
+      <ul>
+        <li>
+          <strong>Shopper Conversation &amp; Attribution Logs:</strong> Retained
+          for <strong>90 days</strong> by default and permanently deleted
+          thereafter via our automated nightly retention job.
+        </li>
+        <li>
+          <strong>Cached Product FAQs:</strong> Anonymized Q&amp;A pairs expire
+          automatically after 14–30 days unless pinned by the merchant.
+        </li>
+        <li>
+          <strong>Store Uninstall / Redaction:</strong> On{" "}
+          <code>app/uninstalled</code>, OAuth tokens and active sessions are
+          revoked immediately. On <code>shop/redact</code> (or direct deletion
+          request), all tenant data is permanently erased within 30 days, except
+          statutory tax/invoicing records.
+        </li>
+      </ul>
+
+      <h2>5. GDPR, Shopify Compliance &amp; India DPDP Act Rights</h2>
       <p>
         We implement Shopify&apos;s mandatory compliance webhooks (
         <code>customers/data_request</code>, <code>customers/redact</code>, and{" "}
-        <code>shop/redact</code>) as well as <code>app/uninstalled</code>. On
-        app uninstallation, active sessions are deleted immediately; on{" "}
-        <code>shop/redact</code>, all store data is permanently deleted.
+        <code>shop/redact</code>). Under GDPR and the India DPDP Act 2023,
+        individuals have the right to access, correct, erase, or export their
+        data, withdraw consent (including replying <code>STOP</code> on
+        WhatsApp), and raise a grievance.
       </p>
 
-      <h2>5. Contact</h2>
+      <h2>6. Security Measures</h2>
       <p>
-        For privacy inquiries, contact{" "}
-        <a href={`mailto:${supportEmail}`}>{supportEmail}</a>.
+        Stored credentials and helpdesk tokens are encrypted at rest using{" "}
+        <strong>AES-256-GCM</strong>. Webhook, proxy, and internal task traffic
+        is verified with timing-safe HMAC signatures or OIDC tokens, and public
+        SDK keys are restricted via per-tenant origin allowlists.
+      </p>
+
+      <h2>7. Grievance Officer &amp; Contact</h2>
+      <p>
+        <strong>Grievance Officer / Privacy Lead:</strong> {legalName} Privacy
+        Team
+        <br />
+        <strong>Email:</strong>{" "}
+        <a href={`mailto:${supportEmail}`}>{supportEmail}</a>
+        <br />
+        <strong>Address:</strong> {registeredAddress}
+        <br />
+        <strong>Response SLA:</strong> We acknowledge all requests within 48
+        hours and resolve verified deletion requests within 30 days.
       </p>
     </main>
   );

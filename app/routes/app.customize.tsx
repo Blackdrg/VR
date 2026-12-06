@@ -10,6 +10,7 @@ import { boundary } from "@shopify/shopify-app-react-router/server";
 import prisma from "../db.server";
 import { ensureShopRecord } from "../services/billing.server";
 import { authenticate } from "../shopify.server";
+import { recordAuditLog } from "../utils/audit.server";
 
 function parseChips(raw: string | null | undefined): [string, string, string] {
   const defaults: [string, string, string] = [
@@ -99,6 +100,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       quickChips: JSON.stringify(chips),
       customInstructions: customInstructions || null,
     },
+  });
+
+  await recordAuditLog({
+    shopId: shop.id,
+    actor: session.shop,
+    action: "WIDGET_CONFIG_UPDATED",
+    resource: `WidgetConfig:${shop.id}`,
+    metadata: { isEnabled, accentColor, borderRadiusPx },
   });
 
   return { saved: true };

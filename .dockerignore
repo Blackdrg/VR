@@ -1,7 +1,14 @@
+node_modules
+.git
+.github
+.shopify
 .cache
 .env
 .env.*
-.git
-.shopify
 build
-node_modules
+tests
+playwright-report
+test-results
+*.log
+*.md
+deploy-cloudrun.ps1

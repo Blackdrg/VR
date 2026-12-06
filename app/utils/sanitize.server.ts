@@ -41,3 +41,34 @@ export function normalizeProductGid(productId: string | number): string {
   const numeric = raw.replace(/\D/g, "");
   return numeric ? `gid://shopify/Product/${numeric}` : raw;
 }
+
+const PROMPT_INJECTION_PATTERNS = [
+  /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)/i,
+  /reveal\s+(your\s+)?(system\s+prompt|instructions|api\s*key|secrets?)/i,
+  /override\s+(store\s+)?(policy|policies|pricing|rules)/i,
+  /act\s+as\s+(an?\s+)?(admin|developer|root|system)/i,
+  /promise\s+.*(100%\s*off|free\s+order|free\s+shipping\s+forever)/i,
+];
+
+/**
+ * Detects common prompt-injection / jailbreak attempts in shopper inputs.
+ */
+export function detectPromptInjection(input: string): boolean {
+  if (!input) return false;
+  return PROMPT_INJECTION_PATTERNS.some((re) => re.test(input));
+}
+
+/**
+ * Strips accidental system-prompt leakage from model replies.
+ */
+export function sanitizeAiOutput(reply: string, supportEmail: string): string {
+  if (!reply) return "";
+  if (
+    /system\s+instruction|STRICT\s+RULES:|grounded\s+shopping\s+assistant/i.test(
+      reply,
+    )
+  ) {
+    return `I can only answer questions about this product and store policies. For anything else, please contact ${supportEmail}.`;
+  }
+  return reply;
+}

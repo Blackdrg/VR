@@ -31,14 +31,18 @@ model Session {
 
 model Shop {
   id                   String    @id @default(cuid())
+  tenantId             String?   @unique
+  tenant               Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   shopDomain           String    @unique
-  planTier             String    @default("FREE") // "FREE" | "PRO"
+  planTier             String    @default("FREE") // "FREE" | "PRO" | "GROWTH"
   monthlyQuestionCap   Int       @default(50)
   monthlyQuestionsUsed Int       @default(0)
   billingCycleStart    DateTime  @default(now())
   supportEmail         String?
   reviewDismissed      Boolean   @default(false)
+  syncStatus           String    @default("IDLE") // "IDLE" | "SYNCING" | "FAILED"
   lastSyncedAt         DateTime?
+  policiesSyncedAt     DateTime?
   createdAt            DateTime  @default(now())
   updatedAt            DateTime  @updatedAt
 
@@ -46,8 +50,155 @@ model Shop {
   policyContext   PolicyContext?
   productContexts ProductContext[]
   faqCaches       FaqCache[]
-  questionLogs    QuestionLog[]
-  atcEvents       AtcEvent[]
+  questionLogs     QuestionLog[]
+  atcEvents        AtcEvent[]
+  orderAttributions OrderAttribution[]
+}
+
+model Tenant {
+  id                     String   @id @default(cuid())
+  name                   String
+  planTier               String   @default("FREE") // "FREE" | "PRO" | "GROWTH" | "ENTERPRISE"
+  monthlyQuestionCap     Int      @default(50)
+  monthlyQuestionsUsed   Int      @default(0)
+  billingCycleStart      DateTime @default(now())
+  supportEmail           String?
+  publishableKey         String   @unique
+  allowedOrigins         String?  // JSON array of allowed origins for Shadow DOM SDK
+  paymentProvider        String?   // "STRIPE" | "RAZORPAY" | "SHOPIFY"
+  externalCustomerId     String?
+  externalSubscriptionId String?
+  subscriptionStatus     String    @default("ACTIVE") // "TRIALING" | "ACTIVE" | "PAST_DUE" | "CACHE_ONLY" | "CANCELED"
+  graceEndsAt            DateTime?
+  overageEnabled         Boolean   @default(false)
+  retentionDays          Int       @default(90)
+  hasTestedSandbox       Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime @updatedAt
+
+  shop             Shop?
+  storeConnections StoreConnection[]
+  conversations    Conversation[]
+  members            TenantMember[]
+  authSessions       AuthSession[]
+  usageDaily         TenantUsageDaily[]
+  helpdeskConnection HelpdeskConnection?
+  whatsAppContacts   WhatsAppContact[]
+  knowledgeChunks    KnowledgeChunk[]
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String?
+  createdAt    DateTime @default(now())
+
+  memberships  TenantMember[]
+  authSessions AuthSession[]
+}
+
+model TenantMember {
+  id        String   @id @default(cuid())
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("OWNER") // "OWNER" | "ADMIN" | "VIEWER"
+  createdAt DateTime @default(now())
+
+  @@unique([tenantId, userId])
+  @@index([userId])
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenantId  String
+  tenant    Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model MagicLinkToken {
+  id        String   @id @default(cuid())
+  email     String
+  tenantId  String?
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([email])
+  @@index([expiresAt])
+}
+
+model TenantUsageDaily {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  day              String   // YYYY-MM-DD UTC
+  inputTokens      Int      @default(0)
+  outputTokens     Int      @default(0)
+  embeddingTokens  Int      @default(0)
+  aiCreditsUsed    Int      @default(0)
+  estimatedCostUsd Float    @default(0)
+  updatedAt        DateTime @updatedAt
+
+  @@unique([tenantId, day])
+  @@index([tenantId, day])
+}
+
+model StoreConnection {
+  id               String    @id @default(cuid())
+  tenantId         String
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  platform         String    // "SHOPIFY" | "WOOCOMMERCE" | "BIGCOMMERCE" | "CUSTOM_API"
+  externalStoreId  String
+  storeUrl         String
+  credentialsEnc   String?
+  webhookSecret    String?
+  syncStatus       String    @default("IDLE")
+  lastSyncedAt     DateTime?
+  policiesSyncedAt DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@unique([platform, externalStoreId])
+  @@index([tenantId])
+}
+
+model Conversation {
+  id               String   @id @default(cuid())
+  tenantId         String
+  tenant           Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  channel          String   @default("WEB") // "WEB" | "WHATSAPP" | "VOICE" | "MCP"
+  externalUserId   String?
+  productId        String?
+  status           String   @default("ACTIVE") // "ACTIVE" | "HANDED_OFF"
+  externalTicketId String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  messages ConversationMessage[]
+
+  @@index([tenantId, createdAt])
+}
+
+model ConversationMessage {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String       // "USER" | "ASSISTANT" | "TOOL"
+  content        String
+  toolCallsJson  String?
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
 }
 
 model WidgetConfig {
@@ -82,9 +233,11 @@ model ProductContext {
   shopifyProductId String
   title            String
   descriptionText  String
-  variantsSummary   String
+  variantsSummary  String
+  variantsJson     String?
   tags              String?
   metafieldsSummary String?
+  embedding         Unsupported("vector(768)")?
   updatedAt         DateTime @updatedAt
 
   @@unique([shopId, shopifyProductId])
@@ -92,20 +245,27 @@ model ProductContext {
 }
 
 model FaqCache {
-  id               String   @id @default(cuid())
+  id               String                       @id @default(cuid())
   shopId           String
-  shop             Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  shop             Shop                         @relation(fields: [shopId], references: [id], onDelete: Cascade)
   shopifyProductId String
-  questionHash     String   // SHA-256 of normalized question
+  questionHash     String                       // SHA-256 of normalized question
   originalQuestion String
   answerText       String
-  isMerchantEdited Boolean  @default(false)
-  hitCount         Int      @default(1)
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  embedding        Unsupported("vector(768)")?
+  scope            String                       @default("PRODUCT") // "PRODUCT" | "POLICY" | "GLOBAL"
+  isMerchantEdited Boolean   @default(false)
+  isPinned         Boolean   @default(false)
+  needsReview      Boolean   @default(false)
+  hitCount         Int       @default(1)
+  invalidatedAt    DateTime?
+  expiresAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   @@unique([shopId, shopifyProductId, questionHash])
   @@index([shopId, shopifyProductId])
+  @@index([shopId, scope, invalidatedAt])
 }
 
 model QuestionLog {
@@ -119,6 +279,9 @@ model QuestionLog {
   wasCacheHit      Boolean  @default(false)
   wasFallback      Boolean  @default(false)
   helpfulVote      Int?     // 1 = thumbs up, -1 = thumbs down, null = unrated
+  inputTokens      Int?
+  outputTokens     Int?
+  model            String?
   latencyMs        Int
   createdAt        DateTime @default(now())
 
@@ -133,4 +296,95 @@ model AtcEvent {
   createdAt        DateTime @default(now())
 
   @@index([shopId, createdAt])
+}
+
+model OrderAttribution {
+  id                   String   @id @default(cuid())
+  shopId               String
+  shop                 Shop     @relation(fields: [shopId], references: [id], onDelete: Cascade)
+  externalOrderId      String
+  orderNumber          String?
+  totalPrice           Float
+  currencyCode         String   @default("USD")
+  channel              String   @default("WEB") // "WEB" | "WHATSAPP" | "VOICE"
+  attributedProductIds String   // JSON array of matched product IDs
+  createdAt            DateTime @default(now())
+
+  @@unique([shopId, externalOrderId])
+  @@index([shopId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  shopId       String?
+  tenantId     String?
+  actor        String
+  action       String
+  resource     String
+  metadataJson String?
+  createdAt    DateTime @default(now())
+
+  @@index([shopId, createdAt])
+  @@index([tenantId, createdAt])
+}
+
+model ProcessedWebhook {
+  id         String   @id
+  topic      String
+  shopDomain String
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model DeadLetterJob {
+  id         String    @id @default(cuid())
+  queueName  String
+  taskName   String    @unique
+  tenantId   String?
+  payload    Json
+  error      String
+  attempts   Int
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([resolvedAt, createdAt])
+}
+
+model HelpdeskConnection {
+  id                   String   @id @default(cuid())
+  tenantId             String   @unique
+  tenant               Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  provider             String   // "GORGIAS" | "ZENDESK" | "FRESHDESK"
+  baseUrl              String
+  encryptedCredentials String
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
+
+model WhatsAppContact {
+  id            String   @id @default(cuid())
+  tenantId      String
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  waId          String
+  optedOut      Boolean  @default(false)
+  lastInboundAt DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@unique([tenantId, waId])
+}
+
+model KnowledgeChunk {
+  id        String                       @id @default(cuid())
+  tenantId  String
+  tenant    Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  productId String?
+  source    String                       // "JUDGEME_REVIEW" | "LOOX_REVIEW" | "PDF_MANUAL" | "SIZE_CHART"
+  sourceRef String
+  content   String
+  embedding Unsupported("vector(768)")?
+  createdAt DateTime                     @default(now())
+
+  @@index([tenantId, productId, source])
 }

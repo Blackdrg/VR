@@ -14,6 +14,7 @@ import {
 } from "../services/billing.server";
 import { hashQuestion, normalizeQuestion } from "../services/cache.server";
 import { authenticate } from "../shopify.server";
+import { recordAuditLog } from "../utils/audit.server";
 
 const PAGE_SIZE = 20;
 
@@ -190,6 +191,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         isMerchantEdited: true,
       },
     });
+    await recordAuditLog({
+      shopId: shop.id,
+      actor: session.shop,
+      action: "FAQ_UNPINNED",
+      resource: shopifyProductId,
+      metadata: { questionText },
+    });
     return { unpinned: true };
   }
 
@@ -237,6 +245,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       create: { shopId: shop.id, customInstructions: merged },
     });
   }
+
+  await recordAuditLog({
+    shopId: shop.id,
+    actor: session.shop,
+    action: "FAQ_PINNED",
+    resource: shopifyProductId,
+    metadata: { questionText },
+  });
 
   return { saved: true };
 };
@@ -297,6 +313,13 @@ export default function QuestionsPage() {
     <s-page heading="Q&A Manager">
       <s-button slot="secondary-actions" href="/app" variant="tertiary">
         ← Back to Dashboard
+      </s-button>
+      <s-button
+        slot="secondary-actions"
+        href="/app/export/questions?format=csv&days=30"
+        variant="tertiary"
+      >
+        Export CSV (30d)
       </s-button>
       {canPinAnswers && products.length > 0 && (
         <s-button

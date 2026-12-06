@@ -7,7 +7,7 @@ import {
 import { PrismaSessionStorage } from "@shopify/shopify-app-session-storage-prisma";
 import prisma from "./db.server";
 import { ensureShopRecord } from "./services/billing.server";
-import { syncShopAndCatalog } from "./services/sync.server";
+import { startBackgroundSync } from "./services/sync.server";
 import { logError } from "./utils/logger.server";
 
 const shopify = shopifyApp({
@@ -26,7 +26,7 @@ const shopify = shopifyApp({
     afterAuth: async ({ session, admin }) => {
       const shop = await ensureShopRecord(session.shop);
       if (!shop.lastSyncedAt) {
-        syncShopAndCatalog(admin, session.shop).catch((err) => {
+        startBackgroundSync(admin, session.shop).catch((err) => {
           logError("after_auth_sync_failed", err, { shop: session.shop });
         });
       }
