@@ -52,6 +52,9 @@ updates:
         versions: ['>7.18.2']
       - dependency-name: '@react-router/serve'
         versions: ['>7.18.2']
+      # eslint-plugin-jsx-a11y@6.10.2 only supports eslint <= 9.x
+      - dependency-name: 'eslint'
+        versions: ['>=10.0.0']
 
     groups:
 
