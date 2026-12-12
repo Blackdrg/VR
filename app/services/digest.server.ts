@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { isStressMockExternal } from "../utils/stress-mock.server";
 
 export interface ShopDigest {
   shopDomain: string;
@@ -65,6 +66,10 @@ export async function runWeeklyDigests(): Promise<{
     });
 
     if (resendKey && shop.supportEmail) {
+      if (isStressMockExternal()) {
+        sent += 1;
+        continue;
+      }
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {

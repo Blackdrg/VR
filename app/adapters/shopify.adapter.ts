@@ -18,6 +18,8 @@ interface ShopifyAdminClient {
   ) => Promise<Response>;
 }
 
+export const SHOPIFY_STOREFRONT_API_VERSION = "2026-10";
+
 export class ShopifyAdapter implements CommerceAdapter {
   readonly platform = "SHOPIFY" as const;
 
@@ -128,12 +130,76 @@ export class ShopifyAdapter implements CommerceAdapter {
     lines: CartLineInput[],
   ): Promise<CartCheckoutResult> {
     const baseUrl = ctx.storeUrl.replace(/\/$/, "");
-    const pairs = lines
-      .map((l) => `${l.externalVariantId.replace(/\D/g, "")}:${Math.max(1, l.quantity)}`)
-      .filter((p) => !p.startsWith(":"));
+    const items = lines
+      .map((l) => ({
+        id: Number(l.externalVariantId.replace(/\D/g, "")),
+        quantity: Math.max(1, l.quantity),
+      }))
+      .filter((item) => Number.isFinite(item.id) && item.id > 0);
+    const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
+
+    // Optional Storefront API cartCreate when a Storefront access token is available
+    const storefrontToken =
+      typeof ctx.credentials?.storefrontAccessToken === "string"
+        ? ctx.credentials.storefrontAccessToken
+        : null;
+    if (storefrontToken && items.length > 0) {
+      try {
+        const res = await fetch(`${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "X-Shopify-Storefront-Access-Token": storefrontToken,
+          },
+          body: JSON.stringify({
+            query: `mutation cartCreate($input: CartInput!) {
+              cartCreate(input: $input) {
+                cart { checkoutUrl }
+              }
+            }`,
+            variables: {
+              input: {
+                lines: items.map((i) => ({
+                  merchandiseId: `gid://shopify/ProductVariant/${i.id}`,
+                  quantity: i.quantity,
+                })),
+              },
+            },
+          }),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as {
+            data?: { cartCreate?: { cart?: { checkoutUrl?: string } } };
+          };
+          const sfCheckoutUrl = data.data?.cartCreate?.cart?.checkoutUrl;
+          if (sfCheckoutUrl) {
+            return {
+              checkoutUrl: sfCheckoutUrl,
+              itemCount,
+              ajaxAdd: { endpoint: "/cart/add.js", items },
+            };
+          }
+        }
+      } catch {
+        // Fall through to non-destructive /cart/add URL
+      }
+    }
+
+    // Use /cart/add rather than /cart/{variantId}:{qty} permalink so existing cart items are preserved.
+    let checkoutUrl = `${baseUrl}/cart`;
+    if (items.length === 1) {
+      checkoutUrl = `${baseUrl}/cart/add?id=${items[0].id}&quantity=${items[0].quantity}`;
+    } else if (items.length > 1) {
+      const qs = items
+        .map((i) => `items[][id]=${i.id}&items[][quantity]=${i.quantity}`)
+        .join("&");
+      checkoutUrl = `${baseUrl}/cart/add?${qs}`;
+    }
+
     return {
-      checkoutUrl: `${baseUrl}/cart/${pairs.join(",")}`,
-      itemCount: lines.reduce((sum, l) => sum + Math.max(1, l.quantity), 0),
+      checkoutUrl,
+      itemCount,
+      ajaxAdd: { endpoint: "/cart/add.js", items },
     };
   }
 }

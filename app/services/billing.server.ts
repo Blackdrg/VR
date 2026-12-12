@@ -453,3 +453,155 @@ export async function syncShopSubscription(
 
   return targetTier;
 }
+
+export interface BillingMaintenanceSummary {
+  tenantsReset: number;
+  shopsReset: number;
+  graceDowngraded: number;
+  overagesReported: number;
+}
+
+/**
+ * Daily billing maintenance:
+ * 1) Reports metered overages for overageEnabled tenants rolling over a 30-day cycle.
+ * 2) Resets monthlyQuestionsUsed to 0 for Tenants & Shops past their 30-day cycle.
+ * 3) Downgrades PAST_DUE tenants whose graceEndsAt window has expired to CACHE_ONLY.
+ */
+export async function runBillingMaintenance(
+  now = new Date(),
+): Promise<BillingMaintenanceSummary> {
+  const cycleCutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const dayKey = now.toISOString().slice(0, 10);
+  let overagesReported = 0;
+
+  // 1. Report metered overage for rolled-over tenants before resetting usage (idempotent per tenant/day)
+  const overageTenants = await prisma.tenant.findMany({
+    where: {
+      overageEnabled: true,
+      billingCycleStart: { lte: cycleCutoff },
+    },
+    select: {
+      id: true,
+      paymentProvider: true,
+      externalCustomerId: true,
+      monthlyQuestionsUsed: true,
+      monthlyQuestionCap: true,
+    },
+  });
+
+  for (const t of overageTenants) {
+    const overageUnits = Math.max(0, t.monthlyQuestionsUsed - t.monthlyQuestionCap);
+    if (overageUnits <= 0) continue;
+
+    const idempotencyResource = `${t.id}:${dayKey}`;
+    if (typeof prisma.auditLog?.findFirst === "function") {
+      const alreadyReported = await prisma.auditLog.findFirst({
+        where: {
+          tenantId: t.id,
+          action: "OVERAGE_REPORTED",
+          resource: idempotencyResource,
+        },
+        select: { id: true },
+      });
+      if (alreadyReported) continue;
+    }
+
+    if (
+      t.paymentProvider === "STRIPE" &&
+      t.externalCustomerId &&
+      process.env.STRIPE_SECRET_KEY &&
+      process.env.STRIPE_OVERAGE_METER_EVENT
+    ) {
+      const params = new URLSearchParams({
+        event_name: process.env.STRIPE_OVERAGE_METER_EVENT,
+        "payload[stripe_customer_id]": t.externalCustomerId,
+        "payload[value]": String(overageUnits),
+        identifier: `overage_${t.id}_${dayKey}`,
+      });
+      await fetch("https://api.stripe.com/v1/billing/meter_events", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: params.toString(),
+      }).catch(() => {});
+    }
+
+    await prisma.auditLog
+      .create({
+        data: {
+          tenantId: t.id,
+          actor: "cron:billing-maintenance",
+          action: "OVERAGE_REPORTED",
+          resource: idempotencyResource,
+          metadataJson: JSON.stringify({
+            overageUnits,
+            dayKey,
+            paymentProvider: t.paymentProvider,
+          }),
+        },
+      })
+      .catch(() => {});
+    overagesReported += 1;
+  }
+
+  // 2. Reset 30-day rolling billing cycles
+  const [tenantReset, shopReset] = await Promise.all([
+    prisma.tenant.updateMany({
+      where: { billingCycleStart: { lte: cycleCutoff } },
+      data: { monthlyQuestionsUsed: 0, billingCycleStart: now },
+    }),
+    prisma.shop.updateMany({
+      where: { billingCycleStart: { lte: cycleCutoff } },
+      data: { monthlyQuestionsUsed: 0, billingCycleStart: now },
+    }),
+  ]);
+
+  // 3. Enforce expired dunning grace windows
+  const expiredGraceTenants = await prisma.tenant.findMany({
+    where: {
+      subscriptionStatus: "PAST_DUE",
+      graceEndsAt: { lte: now },
+    },
+    select: { id: true },
+  });
+
+  let graceDowngraded = 0;
+  if (expiredGraceTenants.length > 0) {
+    const res = await prisma.tenant.updateMany({
+      where: {
+        id: { in: expiredGraceTenants.map((t) => t.id) },
+        subscriptionStatus: "PAST_DUE",
+      },
+      data: {
+        subscriptionStatus: "CACHE_ONLY",
+        graceEndsAt: null,
+      },
+    });
+    graceDowngraded = res.count;
+
+    await Promise.all(
+      expiredGraceTenants.map((t) =>
+        prisma.auditLog
+          .create({
+            data: {
+              tenantId: t.id,
+              actor: "cron:billing-maintenance",
+              action: "BILLING_GRACE_EXPIRED",
+              resource: t.id,
+              metadataJson: JSON.stringify({ newStatus: "CACHE_ONLY" }),
+            },
+          })
+          .catch(() => {}),
+      ),
+    );
+  }
+
+  return {
+    tenantsReset: tenantReset.count,
+    shopsReset: shopReset.count,
+    graceDowngraded,
+    overagesReported,
+  };
+}

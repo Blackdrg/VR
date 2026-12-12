@@ -14,9 +14,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return new Response(result.error, { status: 401 });
   }
 
-  const target = result.publishableKey
-    ? `/pricing?key=${encodeURIComponent(result.publishableKey)}`
-    : "/connect";
+  const target = result.publishableKey ? "/app" : "/connect";
 
   return redirect(target, {
     headers: {

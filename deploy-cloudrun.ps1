@@ -2,11 +2,12 @@
 .SYNOPSIS
   2-Pass Cloud Run + Supabase deployment script for Gimik Omnichannel Commerce AI.
   Reads secrets from .env, runs Prisma migrations, deploys Dockerfile to Cloud Run
-  (--min-instances 0 --cpu-boost in us-central1), and updates SHOPIFY_APP_URL.
+  (--port 8080 --min-instances 1 in asia-south1, aligned with Terraform & deploy.yml),
+  and updates SHOPIFY_APP_URL.
 #>
 param(
-  [string]$ServiceName = "gimik-ai-faq",
-  [string]$Region = "us-central1",
+  [string]$ServiceName = "gimik-api",
+  [string]$Region = "asia-south1",
   [string]$ProjectId = (gcloud config get-value project 2>$null)
 )
 
@@ -47,8 +48,13 @@ gcloud run deploy $ServiceName `
   --source . `
   --project $ProjectId `
   --region $Region `
-  --port 3000 `
-  --min-instances 0 `
+  --port 8080 `
+  --min-instances 1 `
+  --max-instances 20 `
+  --concurrency 80 `
+  --cpu 2 `
+  --memory 1Gi `
+  --timeout 60 `
   --no-cpu-throttling `
   --cpu-boost `
   --allow-unauthenticated `
@@ -66,4 +72,7 @@ gcloud run services update $ServiceName `
   --update-env-vars "SHOPIFY_APP_URL=$serviceUrl"
 
 Write-Host "4/4 Live URL: $serviceUrl" -ForegroundColor Green
+if (Select-String -Path "shopify.app.toml" -Pattern "your-app-domain\.com" -Quiet) {
+  Write-Warning "shopify.app.toml still contains placeholder 'your-app-domain.com' in [app_proxy]. Update it to $serviceUrl/proxy before running 'npx shopify app deploy'."
+}
 Write-Host "Next: Update application_url, [app_proxy].url, and redirect_urls in shopify.app.toml to $serviceUrl and run 'npx shopify app deploy'."

@@ -9,15 +9,37 @@ export function hashToken(rawToken: string): string {
   return crypto.createHash("sha256").update(rawToken, "utf8").digest("hex");
 }
 
+function safeDecodeCookieComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 function parseCookies(cookieHeader: string | null): Record<string, string> {
   if (!cookieHeader) return {};
   return Object.fromEntries(
     cookieHeader.split(";").map((part) => {
       const idx = part.indexOf("=");
       if (idx < 0) return ["", ""];
-      return [part.slice(0, idx).trim(), decodeURIComponent(part.slice(idx + 1).trim())];
+      return [
+        part.slice(0, idx).trim(),
+        safeDecodeCookieComponent(part.slice(idx + 1).trim()),
+      ];
     }),
   );
+}
+
+export function getTrustedOrigin(request: Request): string {
+  const url = new URL(request.url);
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
+  if (forwardedHost) {
+    const proto = forwardedProto === "http" || forwardedProto === "https" ? forwardedProto : url.protocol.replace(":", "");
+    return `${proto}://${forwardedHost}`;
+  }
+  return url.origin;
 }
 
 export function buildSessionCookieHeader(
@@ -103,10 +125,25 @@ export async function verifyMagicLinkAndCreateSession(rawToken: string): Promise
     return { ok: false, error: "Magic link is invalid or expired." };
   }
 
-  await prisma.magicLinkToken.update({
-    where: { id: record.id },
-    data: { usedAt: new Date() },
-  });
+  // Atomically claim the single-use token so concurrent requests cannot redeem it twice
+  if (typeof prisma.magicLinkToken.updateMany === "function") {
+    const claimed = await prisma.magicLinkToken.updateMany({
+      where: {
+        id: record.id,
+        usedAt: null,
+        expiresAt: { gt: new Date() },
+      },
+      data: { usedAt: new Date() },
+    });
+    if (claimed.count === 0) {
+      return { ok: false, error: "Magic link is invalid or expired." };
+    }
+  } else {
+    await prisma.magicLinkToken.update({
+      where: { id: record.id },
+      data: { usedAt: new Date() },
+    });
+  }
 
   const user = await prisma.user.upsert({
     where: { email: record.email },

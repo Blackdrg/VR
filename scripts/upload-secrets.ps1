@@ -1,15 +1,22 @@
 # scripts/upload-secrets.ps1
-# Usage: .\scripts\upload-secrets.ps1 -ProjectId "your-gcp-project-id" -EnvFile ".env.production" [-DryRun]
+# Usage: .\scripts\upload-secrets.ps1 [-ProjectId "your-gcp-project-id"] [-EnvFile ".env.production"] [-DryRun]
 
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$ProjectId,
+    [Parameter(Mandatory = $false)]
+    [string]$ProjectId = "",
     [string]$EnvFile = ".env.production",
     [switch]$DryRun
 )
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
+
+if ([string]::IsNullOrWhiteSpace($ProjectId)) {
+    $ProjectId = (gcloud config get-value project 2>$null | Out-String).Trim()
+}
+if ([string]::IsNullOrWhiteSpace($ProjectId)) {
+    throw "ProjectId not provided and no default gcloud project is configured."
+}
 
 if (-not (Test-Path $EnvFile)) {
     throw "Env file not found: $EnvFile"
@@ -75,6 +82,10 @@ foreach ($envKey in $SecretMap.Keys) {
     $tmpFile = [System.IO.Path]::GetTempFileName()
     try {
         [System.IO.File]::WriteAllText($tmpFile, $EnvValues[$envKey], $Utf8NoBom)
+        gcloud secrets describe $secretId --project=$ProjectId --quiet 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) {
+            gcloud secrets create $secretId --project=$ProjectId --replication-policy="automatic" --quiet | Out-Null
+        }
         gcloud secrets versions add $secretId --project=$ProjectId --data-file=$tmpFile --quiet | Out-Null
         Write-Host "OK: $envKey -> $secretId" -ForegroundColor Green
         $Uploaded++

@@ -5,20 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Gimik AI Widget — Local Demo</title>
     <style>
+      * {
+        box-sizing: border-box;
+      }
       body {
         font-family: system-ui, -apple-system, sans-serif;
         max-width: 720px;
-        margin: 40px auto;
-        padding: 0 20px;
+        margin: 24px auto;
+        padding: 0 16px;
         color: #111827;
       }
       .bar {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
         margin-bottom: 20px;
       }
       input {
-        flex: 1;
+        flex: 1 1 180px;
+        min-width: 0;
         padding: 8px 10px;
         border: 1px solid #d1d5db;
         border-radius: 6px;

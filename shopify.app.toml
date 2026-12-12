@@ -6,10 +6,11 @@ application_url = "https://shopify.dev/apps/default-app-home"
 embedded = true
 
 [access_scopes]
-# Least-privilege scopes required by Shopify App Store review
-scopes = "read_products,read_legal_policies,read_content"
+# Least-privilege scopes required by Shopify App Store review (read_orders requires Protected Customer Data approval)
+scopes = "read_products,write_products,read_orders,read_legal_policies,read_content"
 
 [app_proxy]
+# Replace your-app-domain.com with your live Cloud Run / custom domain before `shopify app deploy`
 url = "https://your-app-domain.com/proxy"
 subpath = "faq-buster"
 prefix = "apps"
@@ -34,8 +35,16 @@ api_version = "2026-10"
   topics = [ "products/delete" ]
 
   [[webhooks.subscriptions]]
+  uri = "/webhooks/shop/update"
+  topics = [ "shop/update" ]
+
+  [[webhooks.subscriptions]]
   uri = "/webhooks/app_subscriptions/update"
   topics = [ "app_subscriptions/update" ]
+
+  [[webhooks.subscriptions]]
+  uri = "/webhooks/orders/create"
+  topics = [ "orders/create" ]
 
   [[webhooks.subscriptions]]
   uri = "/webhooks/compliance"

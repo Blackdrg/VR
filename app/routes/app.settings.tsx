@@ -1,0 +1,716 @@
+import { useState } from "react";
+import type {
+  ActionFunctionArgs,
+  HeadersFunction,
+  LoaderFunctionArgs,
+} from "react-router";
+import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+import { boundary } from "@shopify/shopify-app-react-router/server";
+import {
+  CheckCircle2,
+  CreditCard,
+  Download,
+  FileCheck,
+  History,
+  Mail,
+  Receipt,
+  ShieldAlert,
+  Trash2,
+  UserPlus,
+  Users,
+} from "lucide-react";
+import prisma from "../db.server";
+import {
+  PLAN_DETAILS,
+  type PlanTier,
+  getManagedPricingUrl,
+  syncShopSubscription,
+} from "../services/billing.server";
+import {
+  calculateIndianGst,
+  validateGstin,
+} from "../services/tax-invoicing.server";
+import { resolveAdminContext } from "../utils/admin-session.server";
+import { recordAuditLog } from "../utils/audit.server";
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const ctx = await resolveAdminContext(request);
+  const { shop, tenantId, platform, admin } = ctx;
+
+  if (admin) {
+    try {
+      await syncShopSubscription(admin, ctx.shopDomain);
+    } catch (err) {
+      console.warn("Subscription sync skipped:", err);
+    }
+  }
+
+  const [tenant, members, auditLogs, lastTaxAudit] = await Promise.all([
+    prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: {
+        planTier: true,
+        monthlyQuestionsUsed: true,
+        monthlyQuestionCap: true,
+        subscriptionStatus: true,
+        supportEmail: true,
+        retentionDays: true,
+      },
+    }),
+    prisma.tenantMember.findMany({
+      where: { tenantId },
+      include: { user: { select: { id: true, email: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+    prisma.auditLog.findMany({
+      where: { tenantId },
+      orderBy: { createdAt: "desc" },
+      take: 30,
+    }),
+    prisma.auditLog.findFirst({
+      where: { tenantId, action: "TAX_PROFILE_UPDATED" },
+      orderBy: { createdAt: "desc" },
+    }),
+  ]);
+
+  let taxProfile = {
+    gstin: "",
+    businessName: "",
+    businessAddress: "",
+    billingCountry: "IN",
+    billingStateCode: "27",
+    lutArn: "",
+  };
+  if (lastTaxAudit?.metadataJson) {
+    try {
+      taxProfile = { ...taxProfile, ...JSON.parse(lastTaxAudit.metadataJson) };
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    platform,
+    currentUserId: ctx.userId,
+    planTier: (tenant?.planTier || shop.planTier || "FREE") as PlanTier,
+    monthlyQuestionsUsed: tenant?.monthlyQuestionsUsed ?? shop.monthlyQuestionsUsed,
+    monthlyQuestionCap: tenant?.monthlyQuestionCap ?? shop.monthlyQuestionCap,
+    subscriptionStatus: tenant?.subscriptionStatus ?? "ACTIVE",
+    supportEmail: tenant?.supportEmail || shop.supportEmail || "",
+    retentionDays: tenant?.retentionDays ?? 90,
+    managedPricingUrl: platform === "SHOPIFY" ? getManagedPricingUrl(ctx.shopDomain) : null,
+    plans: PLAN_DETAILS,
+    members: members.map((m) => ({
+      id: m.id,
+      userId: m.userId,
+      role: m.role,
+      email: m.user.email,
+    })),
+    taxProfile,
+    auditLogs: auditLogs.map((a) => ({
+      id: a.id,
+      action: a.action,
+      resource: a.resource,
+      createdAt: a.createdAt.toISOString(),
+    })),
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const ctx = await resolveAdminContext(request);
+  const { shop, tenantId } = ctx;
+  const formData = await request.formData();
+  const intent = String(formData.get("intent") || "");
+
+  if (intent === "saveGeneral") {
+    const supportEmail = String(formData.get("supportEmail") || "").trim();
+    const retentionDays = Math.min(365, Math.max(7, Number(formData.get("retentionDays") || 90)));
+    if (supportEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail)) {
+      return { ok: false, message: "Please enter a valid support email." };
+    }
+    await Promise.all([
+      prisma.tenant.update({
+        where: { id: tenantId },
+        data: { supportEmail: supportEmail || null, retentionDays },
+      }),
+      prisma.shop.update({
+        where: { id: shop.id },
+        data: { supportEmail: supportEmail || null },
+      }),
+    ]);
+    await recordAuditLog({
+      shopId: shop.id,
+      tenantId,
+      actor: ctx.userId ?? "merchant",
+      action: "SETTINGS_UPDATED",
+      resource: tenantId,
+      metadata: { retentionDays },
+    });
+    return { ok: true, message: "Support email and retention policy saved." };
+  }
+
+  if (intent === "inviteMember") {
+    const email = String(formData.get("email") || "").trim().toLowerCase();
+    const role = String(formData.get("role") || "VIEWER");
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return { ok: false, message: "Valid team member email is required." };
+    }
+    const user = await prisma.user.upsert({
+      where: { email },
+      update: {},
+      create: { email },
+    });
+    await prisma.tenantMember.upsert({
+      where: { tenantId_userId: { tenantId, userId: user.id } },
+      update: { role },
+      create: { tenantId, userId: user.id, role },
+    });
+    await recordAuditLog({
+      shopId: shop.id,
+      tenantId,
+      actor: ctx.userId ?? "merchant",
+      action: "TEAM_MEMBER_INVITED",
+      resource: user.id,
+      metadata: { email, role },
+    });
+    return { ok: true, message: `Added ${email} as ${role}.` };
+  }
+
+  if (intent === "removeMember") {
+    const memberId = String(formData.get("memberId") || "");
+    const target = await prisma.tenantMember.findFirst({
+      where: { id: memberId, tenantId },
+    });
+    if (!target) {
+      return { ok: false, message: "Team member not found." };
+    }
+    if (ctx.userId && target.userId === ctx.userId) {
+      return { ok: false, message: "You cannot remove yourself." };
+    }
+    if (target.role === "OWNER" || target.role === "ADMIN") {
+      const adminCount = await prisma.tenantMember.count({
+        where: { tenantId, role: { in: ["OWNER", "ADMIN"] } },
+      });
+      if (adminCount <= 1) {
+        return { ok: false, message: "At least one Owner or Admin is required." };
+      }
+    }
+    await prisma.tenantMember.delete({ where: { id: target.id } });
+    await recordAuditLog({
+      shopId: shop.id,
+      tenantId,
+      actor: ctx.userId ?? "merchant",
+      action: "TEAM_MEMBER_REMOVED",
+      resource: memberId,
+    });
+    return { ok: true, message: "Team member removed." };
+  }
+
+  if (intent === "saveTaxProfile") {
+    const gstinRaw = String(formData.get("gstin") || "").trim();
+    const businessName = String(formData.get("businessName") || "").trim();
+    const businessAddress = String(formData.get("businessAddress") || "").trim();
+    const billingCountry = String(formData.get("billingCountry") || "IN").trim().toUpperCase();
+    const billingStateCode = String(formData.get("billingStateCode") || "27").trim();
+    const lutArn = String(formData.get("lutArn") || "").trim();
+
+    try {
+      const validGstin = validateGstin(gstinRaw || null);
+      const preview = calculateIndianGst({
+        baseAmountInr: 2499,
+        billingCountry,
+        billingStateCode,
+        buyerGstin: validGstin,
+      });
+      await recordAuditLog({
+        shopId: shop.id,
+        tenantId,
+        actor: ctx.userId ?? "merchant",
+        action: "TAX_PROFILE_UPDATED",
+        resource: tenantId,
+        metadata: {
+          gstin: validGstin ?? "",
+          businessName,
+          businessAddress,
+          billingCountry,
+          billingStateCode,
+          lutArn,
+        },
+      });
+      return {
+        ok: true,
+        message: `Tax profile saved (${preview.taxType}, SAC ${preview.sacCode}).`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        message: err instanceof Error ? err.message : "Invalid tax profile.",
+      };
+    }
+  }
+
+  if (intent === "hardDeleteTenant") {
+    if (String(formData.get("confirmDelete") || "").trim() !== "DELETE") {
+      return { ok: false, message: 'Type "DELETE" to confirm permanent deletion.' };
+    }
+    await prisma.tenant.delete({ where: { id: tenantId } });
+    return redirect("/login");
+  }
+
+  return { ok: false, message: "Unknown action" };
+};
+
+const cardStyle: React.CSSProperties = {
+  background: "#ffffff",
+  border: "1px solid #e2e8f0",
+  borderRadius: "10px",
+  padding: "18px",
+};
+
+export default function SettingsAndBillingPage() {
+  const data = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  const [confirmText, setConfirmText] = useState("");
+  const usagePct = Math.min(
+    100,
+    Math.round(
+      (data.monthlyQuestionsUsed / Math.max(1, data.monthlyQuestionCap)) * 100,
+    ),
+  );
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+          Settings &amp; Billing
+        </h1>
+        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and audit logs.
+        </p>
+      </div>
+
+      {fetcher.data?.message && (
+        <div
+          style={{
+            padding: "10px 14px",
+            borderRadius: "8px",
+            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
+            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
+            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            fontSize: "13px",
+            display: "flex",
+            alignItems: "center",
+            gap: "8px",
+          }}
+        >
+          <CheckCircle2 size={15} />
+          <span>{fetcher.data.message}</span>
+        </div>
+      )}
+
+      {/* Plan & Credit Usage Meter */}
+      <section style={cardStyle}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <CreditCard size={16} />
+            <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
+              Plan: {data.planTier} ({data.subscriptionStatus})
+            </h2>
+          </div>
+          {data.managedPricingUrl ? (
+            <a
+              href={data.managedPricingUrl}
+              target="_top"
+              rel="noopener noreferrer"
+              style={{
+                padding: "8px 14px",
+                borderRadius: "8px",
+                background: "#0f172a",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Manage Plan
+            </a>
+          ) : (
+            <Link
+              to="/pricing"
+              style={{
+                padding: "8px 14px",
+                borderRadius: "8px",
+                background: "#0f172a",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              Upgrade Plan
+            </Link>
+          )}
+        </div>
+        <div style={{ marginTop: "12px", fontSize: "13px", color: "#475569" }}>
+          AI Credits Used This Cycle: <strong>{data.monthlyQuestionsUsed.toLocaleString()}</strong> /{" "}
+          <strong>{data.monthlyQuestionCap.toLocaleString()}</strong> ({usagePct}%)
+        </div>
+        <div style={{ height: "8px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden", marginTop: "8px" }}>
+          <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#d97706" : "#059669" }} />
+        </div>
+      </section>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px" }}>
+        {/* Support Email & Retention */}
+        <section style={cardStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <Mail size={16} />
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+              Support Email &amp; Data Retention
+            </h2>
+          </div>
+          <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <input type="hidden" name="intent" value="saveGeneral" />
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              Fallback Support Email
+              <input
+                type="email"
+                name="supportEmail"
+                defaultValue={data.supportEmail}
+                placeholder="support@yourstore.com"
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              Question &amp; Chat Retention (days)
+              <input
+                type="number"
+                name="retentionDays"
+                min={7}
+                max={365}
+                defaultValue={data.retentionDays}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <button
+              type="submit"
+              style={{
+                padding: "9px 14px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#0f172a",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              Save General Settings
+            </button>
+          </fetcher.Form>
+        </section>
+
+        {/* GSTIN & Tax Profile */}
+        <section style={cardStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <Receipt size={16} />
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+              GSTIN / Tax &amp; Billing Profile
+            </h2>
+          </div>
+          <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+            <input type="hidden" name="intent" value="saveTaxProfile" />
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              GSTIN (15-char, optional for India B2B)
+              <input
+                type="text"
+                name="gstin"
+                defaultValue={data.taxProfile.gstin}
+                placeholder="27ABCDE1234F1Z5"
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              Legal Business Name
+              <input
+                type="text"
+                name="businessName"
+                defaultValue={data.taxProfile.businessName}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <div className="gimik-2col-fields" style={{ gap: "8px" }}>
+              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                Country (ISO)
+                <input
+                  type="text"
+                  name="billingCountry"
+                  maxLength={2}
+                  defaultValue={data.taxProfile.billingCountry}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                />
+              </label>
+              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                State Code
+                <input
+                  type="text"
+                  name="billingStateCode"
+                  maxLength={2}
+                  defaultValue={data.taxProfile.billingStateCode}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                />
+              </label>
+            </div>
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              Business Address
+              <input
+                type="text"
+                name="businessAddress"
+                defaultValue={data.taxProfile.businessAddress}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              Export LUT ARN (optional — 0% tax exports)
+              <input
+                type="text"
+                name="lutArn"
+                defaultValue={data.taxProfile.lutArn}
+                placeholder="AD270426001234X"
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+              />
+            </label>
+            <button
+              type="submit"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: "6px",
+                padding: "9px 14px",
+                borderRadius: "8px",
+                border: "none",
+                background: "#0f172a",
+                color: "#ffffff",
+                fontSize: "13px",
+                fontWeight: 600,
+                cursor: "pointer",
+              }}
+            >
+              <FileCheck size={14} />
+              Save Tax Profile
+            </button>
+          </fetcher.Form>
+        </section>
+      </div>
+
+      {/* Team Members */}
+      <section style={cardStyle}>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+          <Users size={16} />
+          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            Team Members ({data.members.length})
+          </h2>
+        </div>
+        <fetcher.Form method="post" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+          <input type="hidden" name="intent" value="inviteMember" />
+          <input
+            type="email"
+            name="email"
+            placeholder="teammate@yourstore.com"
+            required
+            style={{ flex: 1, minWidth: "200px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}
+          />
+          <select name="role" defaultValue="ADMIN" style={{ padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}>
+            <option value="ADMIN">ADMIN</option>
+            <option value="VIEWER">VIEWER</option>
+            <option value="OWNER">OWNER</option>
+          </select>
+          <button
+            type="submit"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              border: "none",
+              background: "#0f172a",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            <UserPlus size={14} />
+            Add Member
+          </button>
+        </fetcher.Form>
+
+        {data.members.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            {data.members.map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  padding: "8px 10px",
+                  borderRadius: "6px",
+                  background: "#f8fafc",
+                }}
+              >
+                <div style={{ fontSize: "13px" }}>
+                  <strong>{m.email}</strong> · <span style={{ color: "#64748b" }}>{m.role}</span>
+                </div>
+                {m.userId !== data.currentUserId && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      fetcher.submit(
+                        { intent: "removeMember", memberId: m.id },
+                        { method: "POST" },
+                      )
+                    }
+                    style={{
+                      padding: "4px 8px",
+                      borderRadius: "6px",
+                      border: "1px solid #e2e8f0",
+                      background: "#ffffff",
+                      fontSize: "12px",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Self-Service Data Export & Hard Delete + Audit Log */}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px" }}>
+        <section style={cardStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <ShieldAlert size={16} color="#dc2626" />
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+              Data Export &amp; Hard Delete
+            </h2>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+            <a
+              href="/app/export/questions"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <Download size={13} />
+              Export Q&amp;A CSV
+            </a>
+            <a
+              href="/app/export/tenant"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <Download size={13} />
+              Export Full Tenant JSON
+            </a>
+          </div>
+          <fetcher.Form method="post" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+            <input type="hidden" name="intent" value="hardDeleteTenant" />
+            <input
+              type="text"
+              name="confirmDelete"
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder='Type "DELETE" to purge all store data'
+              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #fecaca", fontSize: "12.5px" }}
+            />
+            <button
+              type="submit"
+              disabled={confirmText !== "DELETE"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                padding: "8px 12px",
+                borderRadius: "8px",
+                border: "none",
+                background: confirmText === "DELETE" ? "#dc2626" : "#e2e8f0",
+                color: confirmText === "DELETE" ? "#ffffff" : "#94a3b8",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                cursor: confirmText === "DELETE" ? "pointer" : "not-allowed",
+              }}
+            >
+              <Trash2 size={13} />
+              Hard Delete
+            </button>
+          </fetcher.Form>
+        </section>
+
+        <section style={cardStyle}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+            <History size={16} />
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+              Recent Audit Log
+            </h2>
+          </div>
+          {data.auditLogs.length === 0 ? (
+            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              No audit events recorded yet.
+            </p>
+          ) : (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "220px", overflowY: "auto", fontSize: "12.5px" }}>
+              {data.auditLogs.map((a) => (
+                <li
+                  key={a.id}
+                  style={{
+                    padding: "6px 0",
+                    borderBottom: "1px solid #f1f5f9",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    gap: "8px",
+                  }}
+                >
+                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{a.action}</span>
+                  <span style={{ color: "#64748b" }}>
+                    {new Date(a.createdAt).toLocaleString()}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+export const headers: HeadersFunction = (headersArgs) => {
+  return boundary.headers(headersArgs);
+};

@@ -86,10 +86,12 @@ export async function lookupCachedAnswer(
     !cached.invalidatedAt &&
     (!cached.expiresAt || cached.expiresAt > now)
   ) {
-    await prisma.faqCache.update({
-      where: { id: cached.id },
-      data: { hitCount: { increment: 1 } },
-    });
+    prisma.faqCache
+      .update({
+        where: { id: cached.id },
+        data: { hitCount: { increment: 1 } },
+      })
+      .catch(() => {});
     return {
       hit: true as const,
       questionHash,
@@ -134,10 +136,12 @@ export async function lookupCachedAnswer(
             ? SEMANTIC_POLICY_THRESHOLD
             : SEMANTIC_PRODUCT_THRESHOLD;
         if (sem && Number(sem.similarity) >= minSim) {
-          await prisma.faqCache.update({
-            where: { id: sem.id },
-            data: { hitCount: { increment: 1 } },
-          });
+          prisma.faqCache
+            .update({
+              where: { id: sem.id },
+              data: { hitCount: { increment: 1 } },
+            })
+            .catch(() => {});
           return {
             hit: true as const,
             questionHash,
@@ -165,10 +169,12 @@ export async function lookupCachedAnswer(
       `;
       const match = fuzzyMatches[0];
       if (match) {
-        await prisma.faqCache.update({
-          where: { id: match.id },
-          data: { hitCount: { increment: 1 } },
-        });
+        prisma.faqCache
+          .update({
+            where: { id: match.id },
+            data: { hitCount: { increment: 1 } },
+          })
+          .catch(() => {});
         return {
           hit: true as const,
           questionHash,

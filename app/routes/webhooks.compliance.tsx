@@ -9,15 +9,35 @@ import { authenticate } from "../shopify.server";
  * - shop/redact
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
-  const { shop, topic, payload } = await authenticate.webhook(request);
+  let shop: string;
+  let topic: string;
+  let payload: unknown;
+  try {
+    ({ shop, topic, payload } = await authenticate.webhook(request));
+  } catch (err) {
+    if (err instanceof Response) {
+      return new Response("Unauthorized", { status: 401 });
+    }
+    return new Response("Unauthorized", { status: 401 });
+  }
 
   console.log(`Received compliance webhook ${topic} for ${shop}`);
 
   if (topic === "SHOP_REDACT") {
     const shopRecord = await db.shop.findUnique({
       where: { shopDomain: shop },
-      select: { tenantId: true },
+      select: { id: true, tenantId: true },
     });
+    if (shopRecord) {
+      await db.auditLog.deleteMany({
+        where: {
+          OR: [
+            { shopId: shopRecord.id },
+            ...(shopRecord.tenantId ? [{ tenantId: shopRecord.tenantId }] : []),
+          ],
+        },
+      });
+    }
     await db.shop.deleteMany({ where: { shopDomain: shop } });
     await db.session.deleteMany({ where: { shop } });
     if (shopRecord?.tenantId) {

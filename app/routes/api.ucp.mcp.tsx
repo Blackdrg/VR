@@ -52,7 +52,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
 
-  const auth = await authenticateSdkTenant(request);
+  const auth = await authenticateSdkTenant(request, { skipWidgetTokenCheck: true });
   if (!auth.ok) {
     return rpcError(null, -32001, auth.error, corsHeaders, auth.status);
   }

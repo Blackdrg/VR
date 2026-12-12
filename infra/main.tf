@@ -16,6 +16,10 @@ variable "cloud_run_url" {
   type    = string
   default = ""
 }
+variable "sentry_dsn" {
+  type    = string
+  default = ""
+}
 
 provider "google" {
   project = var.project_id
@@ -101,16 +105,70 @@ resource "google_cloud_run_v2_service" "api" {
         }
       }
 
-      env { name = "NODE_ENV" value = "production" }
-      env { name = "CLOUD_TASKS_PROJECT" value = var.project_id }
-      env { name = "CLOUD_TASKS_LOCATION" value = var.region }
-      env { name = "SHOPIFY_API_KEY" value = var.shopify_api_key }
-      env { name = "TASKS_SA_EMAIL" value = google_service_account.tasks_invoker.email }
-      env { name = "CLOUD_TASKS_INVOKER_SA" value = google_service_account.tasks_invoker.email }
-      env { name = "REQUIRE_WIDGET_SESSION_TOKEN" value = "true" }
-      env { name = "STRIPE_AUTOMATIC_TAX" value = "true" }
-      env { name = "SELLER_GST_STATE_CODE" value = "03" }
-      env { name = "CLOUD_RUN_URL" value = var.cloud_run_url }
+      env {
+        name  = "NODE_ENV"
+        value = "production"
+      }
+      env {
+        name  = "CLOUD_TASKS_PROJECT"
+        value = var.project_id
+      }
+      env {
+        name  = "CLOUD_TASKS_LOCATION"
+        value = var.region
+      }
+      env {
+        name  = "SHOPIFY_API_KEY"
+        value = var.shopify_api_key
+      }
+      env {
+        name  = "TASKS_SA_EMAIL"
+        value = google_service_account.tasks_invoker.email
+      }
+      env {
+        name  = "CLOUD_TASKS_INVOKER_SA"
+        value = google_service_account.tasks_invoker.email
+      }
+      env {
+        name  = "REQUIRE_WIDGET_SESSION_TOKEN"
+        value = "true"
+      }
+      env {
+        name  = "STRIPE_AUTOMATIC_TAX"
+        value = "true"
+      }
+      env {
+        name  = "SELLER_GST_STATE_CODE"
+        value = "03"
+      }
+      env {
+        name  = "GEMINI_PRIMARY_MODEL"
+        value = "gemini-2.5-flash-lite"
+      }
+      env {
+        name  = "GEMINI_FALLBACK_MODEL"
+        value = "gemini-2.5-flash"
+      }
+      env {
+        name  = "GEMINI_AGENT_MODEL"
+        value = "gemini-2.5-flash-lite"
+      }
+      env {
+        name  = "GEMINI_EMBEDDING_MODEL"
+        value = "gemini-embedding-2"
+      }
+      env {
+        name  = "META_GRAPH_API_VERSION"
+        value = "v27.0"
+      }
+      env {
+        name  = "CLOUD_RUN_URL"
+        value = var.cloud_run_url
+      }
+      env {
+        name  = "SENTRY_DSN"
+        value = var.sentry_dsn
+      }
 
       dynamic "env" {
         for_each = local.runtime_secrets
@@ -183,8 +241,8 @@ resource "google_cloud_run_v2_job" "migrate" {
 locals {
   queues = {
     webhooks-realtime = { dispatches = 20, concurrent = 25, attempts = 8, min_bo = "5s", max_bo = "300s" }
-    catalog-sync      = { dispatches = 2,  concurrent = 5,  attempts = 5, min_bo = "30s", max_bo = "600s" }
-    digests-and-crons = { dispatches = 1,  concurrent = 3,  attempts = 4, min_bo = "60s", max_bo = "600s" }
+    catalog-sync      = { dispatches = 2, concurrent = 5, attempts = 5, min_bo = "30s", max_bo = "600s" }
+    digests-and-crons = { dispatches = 1, concurrent = 3, attempts = 4, min_bo = "60s", max_bo = "600s" }
   }
 }
 
@@ -223,11 +281,13 @@ resource "google_service_account_iam_member" "runtime_act_as_invoker" {
 # ── Cloud Scheduler Cron Jobs (IST = Asia/Kolkata) ──────────────────────────
 locals {
   crons = {
-    retention-purge   = { schedule = "0 2 * * *",   path = "/cron/retention-purge" }
-    margin-watchdog   = { schedule = "0 8 * * *",   path = "/cron/margin-watchdog" }
-    objection-digest  = { schedule = "30 3 * * *",  path = "/cron/objection-digest" }
-    onboarding-emails = { schedule = "0 10 * * *",  path = "/cron/onboarding-emails" }
-    weekly-digest     = { schedule = "0 9 * * MON", path = "/cron/weekly-digest" }
+    billing-maintenance = { schedule = "0 1 * * *", path = "/cron/billing-maintenance" }
+    retention-purge     = { schedule = "0 2 * * *", path = "/cron/retention-purge" }
+    margin-watchdog     = { schedule = "0 8 * * *", path = "/cron/margin-watchdog" }
+    objection-digest    = { schedule = "30 3 * * *", path = "/cron/objection-digest" }
+    onboarding-emails   = { schedule = "0 10 * * *", path = "/cron/onboarding-emails" }
+    weekly-digest       = { schedule = "0 9 * * MON", path = "/cron/weekly-digest" }
+    catalog-sync        = { schedule = "0 */6 * * *", path = "/cron/catalog-sync" }
   }
 }
 

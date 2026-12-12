@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   incrementTenantUsage: vi.fn(),
   recordTenantUsageDaily: vi.fn(),
   resolveExecutionMode: vi.fn(),
+  retrieveKnowledgeContext: vi.fn(),
   prisma: {
     faqCache: { findMany: vi.fn() },
     productContext: { findUnique: vi.fn() },
@@ -56,6 +57,9 @@ vi.mock("../../services/billing.server", async (importOriginal) => {
 });
 vi.mock("../../services/quota.server", () => ({
   resolveExecutionMode: mocks.resolveExecutionMode,
+}));
+vi.mock("../../services/knowledge-ingest.server", () => ({
+  retrieveKnowledgeContext: mocks.retrieveKnowledgeContext,
 }));
 vi.mock("../../db.server", () => ({ default: mocks.prisma }));
 
@@ -141,6 +145,57 @@ describe("api.v1.widget.config", () => {
     expect(body.headingText).toBe("Ask AI");
     expect(body.quickChips).toEqual(["Fit?", "Shipping?"]);
     expect(body.topFaqs).toHaveLength(1);
+  });
+
+  it("bypasses Upstash Redis for oversized or malformed productId inputs", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://redis.example.com";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "tok_test";
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    mocks.authenticateSdkTenant.mockResolvedValue({
+      ok: true,
+      origin: "https://store.example.com",
+      tenant: {
+        id: "t1",
+        shop: { id: "s1", widgetConfig: null },
+      },
+    });
+    mocks.prisma.faqCache.findMany.mockResolvedValue([]);
+    mocks.prisma.productContext.findUnique.mockResolvedValue(null);
+
+    try {
+      const oversized = "a".repeat(65);
+      const reqOversized = new Request(
+        `https://app.example.com/api/v1/widget/config?productId=${oversized}`,
+        { headers: { origin: "https://store.example.com" } },
+      );
+      const resOversized = await configLoader({
+        request: reqOversized,
+        params: {},
+        context: {},
+        url: new URL(reqOversized.url),
+        pattern: "/api/v1/widget/config",
+      });
+      expect(resOversized.status).toBe(200);
+
+      const reqMalformed = new Request(
+        "https://app.example.com/api/v1/widget/config?productId=bad%3Cscript%3E",
+        { headers: { origin: "https://store.example.com" } },
+      );
+      const resMalformed = await configLoader({
+        request: reqMalformed,
+        params: {},
+        context: {},
+        url: new URL(reqMalformed.url),
+        pattern: "/api/v1/widget/config",
+      });
+      expect(resMalformed.status).toBe(200);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+      delete process.env.UPSTASH_REDIS_REST_URL;
+      delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    }
   });
 });
 
@@ -273,11 +328,19 @@ describe("api.v1.widget.ask", () => {
       outputTokens: 20,
       model: "gemini-2.5-flash-lite",
     });
+    mocks.retrieveKnowledgeContext.mockResolvedValue([
+      { content: "Size M fits 38-40 inch chest.", sourceRef: "size-chart.pdf" },
+    ]);
     mocks.prisma.questionLog.create.mockResolvedValue({ id: "log_2" });
 
     const req = new Request("https://app.example.com/api/v1/widget/ask", {
       method: "POST",
-      body: JSON.stringify({ productId: "456", question: "Is it waterproof?" }),
+      body: JSON.stringify({
+        productId: "456",
+        variantId: "999",
+        question: "Is it waterproof?",
+        locale: "fr",
+      }),
     });
     const res = await askAction({
       request: req,
@@ -291,5 +354,16 @@ describe("api.v1.widget.ask", () => {
     expect(body.cached).toBe(false);
     expect(body.answer).toBe("Yes, it is waterproof.");
     expect(mocks.saveCachedAnswer).toHaveBeenCalledTimes(1);
+    expect(mocks.retrieveKnowledgeContext).toHaveBeenCalledWith(
+      "t1",
+      "gid://shopify/Product/456",
+      "Is it waterproof?",
+    );
+    expect(mocks.generateGroundedAnswer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        locale: "fr",
+        storePagesContext: expect.stringContaining("Size M fits 38-40 inch chest."),
+      }),
+    );
   });
 });

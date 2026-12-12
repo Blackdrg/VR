@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gimik AI Product FAQ — Acquisition Pitch Deck</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --surface: #131a26;
+      --surface-2: #1a2333;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.14);
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 15, 23, 0.9);
+      font-size: 13px;
+      color: var(--muted);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    button {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button:hover { background: #232f44; border-color: rgba(255,255,255,0.2); }
+    button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+
+    .progress-track {
+      height: 3px;
+      background: var(--surface);
+      width: 100%;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), var(--blue));
+      transition: width 0.25s ease;
+    }
+
+    .stage {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .slides-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px 56px;
+    }
+
+    .slide {
+      display: none;
+      width: 100%;
+      max-width: 1060px;
+      animation: fadeIn 0.22s ease;
+    }
+
+    .slide.active { display: block; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .kicker {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 5px 11px;
+      border-radius: 999px;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 4.5vw, 54px);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+      margin-bottom: 18px;
+    }
+
+    h2 {
+      font-size: clamp(26px, 3.2vw, 38px);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      margin-bottom: 14px;
+    }
+
+    .lead {
+      font-size: clamp(16px, 1.8vw, 21px);
+      color: var(--muted);
+      line-height: 1.5;
+      max-width: 780px;
+      margin-bottom: 28px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .card h3 {
+      font-size: 16px;
+      margin-bottom: 8px;
+      color: var(--text);
+    }
+
+    .card p, .card li {
+      font-size: 14px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    .card ul { padding-left: 18px; }
+    .card li + li { margin-top: 6px; }
+
+    .metric-val {
+      font-size: 32px;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 4px;
+    }
+
+    .metric-val.blue { color: var(--blue); }
+    .metric-val.amber { color: var(--amber); }
+
+    .flow {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+
+    .flow-box {
+      flex: 1;
+      min-width: 180px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .flow-arrow {
+      color: var(--accent);
+      font-weight: 700;
+      font-size: 20px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: var(--surface-2);
+      color: var(--blue);
+      margin-bottom: 8px;
+    }
+
+    .notes-drawer {
+      width: 360px;
+      border-left: 1px solid var(--border);
+      background: var(--surface);
+      padding: 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .notes-drawer.hidden { display: none; }
+
+    .notes-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .notes-text {
+      font-size: 15px;
+      line-height: 1.65;
+      color: #e2e8f0;
+      white-space: pre-line;
+    }
+
+    .notes-tip {
+      margin-top: auto;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    th, td {
+      text-align: left;
+      padding: 12px 14px;
+      font-size: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      color: var(--text);
+      background: var(--surface-2);
+      font-weight: 600;
+    }
+
+    td { color: var(--muted); }
+    tr:last-child td { border-bottom: none; }
+
+    @media (max-width: 960px) {
+      .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .grid-3 { grid-template-columns: 1fr; }
+      .notes-drawer { width: 290px; }
+      .slides-wrap { padding: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>Gimik AI Product FAQ — Acquisition Pitch Deck</span>
+    </div>
+    <div class="controls">
+      <span id="slideCounter">1 / 10</span>
+      <button id="prevBtn" title="Previous (Left Arrow)">← Prev</button>
+      <button id="nextBtn" title="Next (Right Arrow / Space)">Next →</button>
+      <button id="notesBtn" class="active" title="Toggle Speaker Script (N)">Script (N)</button>
+    </div>
+  </div>
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width: 10%;"></div>
+  </div>
+
+  <div class="stage">
+    <div class="slides-wrap">
+
+      <!-- Slide 1 -->
+      <section class="slide active" data-notes="Hi, I'm [Your Name], creator of Gimik AI Product FAQ. I'm presenting a turnkey, production-hardened Shopify and omnichannel AI micro-SaaS built from day one for high gross margins, low operational overhead, and a clean technical handover on Acquire.com or Flippa.">
+        <span class="kicker">Acquisition Opportunity • Micro-SaaS</span>
+        <h1>Gimik AI Product FAQ</h1>
+        <p class="lead">Profitable Shopify &amp; Omnichannel AI Product FAQ Micro-SaaS with 85%+ gross margin architecture, zero-dependency storefront SDK, and <span style="color:var(--accent);font-weight:600;">&lt;2 hrs/week</span> ops overhead.</p>
+        <div class="grid-3">
+          <div class="card">
+            <div class="metric-val">85%+</div>
+            <p>Target gross margin protected by two-tier caching &amp; hard credit caps</p>
+          </div>
+          <div class="card">
+            <div class="metric-val blue">&lt;100ms</div>
+            <p>Cached FAQ resolution at $0 LLM cost via SHA-256 + pgvector</p>
+          </div>
+          <div class="card">
+            <div class="metric-val amber">129+</div>
+            <p>Automated tests, AI grounding evals &amp; Playwright E2E coverage</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 2 -->
+      <section class="slide" data-notes="Every e-commerce store pays to drive traffic to product pages, only to lose shoppers right before checkout due to unanswered questions—sizing, materials, compatibility, or shipping. Generic chat widgets bloat Lighthouse scores, hallucinate specs, and burn merchant margins on repeat questions.">
+        <span class="kicker">The Market Pain</span>
+        <h2>Product-Page Doubt Kills Conversions</h2>
+        <p class="lead">Shoppers abandon carts when they can't get instant, trustworthy answers right next to the Add to Cart button.</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Why Static FAQs Fail</h3>
+            <ul>
+              <li>Buried at the bottom of pages or in separate help centers</li>
+              <li>Manual to maintain across hundreds of SKUs and variants</li>
+              <li>No attribution to Add-to-Cart conversions</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Why Generic AI Chatbots Fail</h3>
+            <ul>
+              <li>Heavy scripts hurt Shopify Lighthouse scores</li>
+              <li>Unbounded LLM calls destroy unit economics on high-traffic stores</li>
+              <li>Hallucinate specs instead of grounding in catalog &amp; metafields</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 3 -->
+      <section class="slide" data-notes="Gimik embeds directly below the Add to Cart button on Shopify Online Store 2.0 product pages. The Theme App Extension is zero-dependency Vanilla JS, lazy-loaded via IntersectionObserver, and hides cleanly after a 4-second timeout if unreachable—zero risk to merchant Lighthouse scores.">
+        <span class="kicker">The Product</span>
+        <h2>Inline, Grounded, Zero-Bloat Storefront AI</h2>
+        <p class="lead">Answers shopper objections right below the Add to Cart button—grounded strictly in the store's live catalog and policies.</p>
+        <div class="grid-3">
+          <div class="card">
+            <span class="badge">Storefront UX</span>
+            <h3>Zero-Dependency Widget</h3>
+            <p>Vanilla JS Theme App Extension, lazy-loaded via <code>IntersectionObserver</code> with 4s fail-safe hide.</p>
+          </div>
+          <div class="card">
+            <span class="badge">Grounded AI</span>
+            <h3>Catalog &amp; Policy Sync</h3>
+            <p>Auto-syncs products, variants, metafields, and store policies with manual Q&amp;A pinning and overrides.</p>
+          </div>
+          <div class="card">
+            <span class="badge">Conversion</span>
+            <h3>Attribution &amp; Insights</h3>
+            <p>Tracks Add-to-Cart attribution, clusters objection themes, and sends weekly merchant digests.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 4 -->
+      <section class="slide" data-notes="Buyers always ask: what happens if a high-traffic store blows up my Gemini API bill? By design, it's impossible. Over half of shopper queries hit our two-tier SHA-256 and pgvector HNSW semantic cache in under 100ms at $0 cost. Uncached queries use gemini-2.5-flash-lite with atomic PostgreSQL credit caps that degrade gracefully to Cache-Only Mode at 100%—plus a daily Slack margin watchdog if any tenant exceeds 25% LLM-to-MRR.">
+        <span class="kicker">Margin Moat</span>
+        <h2>Two-Tier Cache + Hard Margin Guardrails</h2>
+        <p class="lead">Built to make runaway LLM bills impossible while keeping answers fast and accurate.</p>
+        <div class="flow">
+          <div class="flow-box">
+            <span class="badge">Tier 1 • Exact</span>
+            <h3>SHA-256 Cache</h3>
+            <p>Instant normalized Q&amp;A lookup at $0 LLM cost.</p>
+          </div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-box">
+            <span class="badge">Tier 2 • Semantic</span>
+            <h3>pgvector HNSW</h3>
+            <p>Resolves 50%+ of queries in &lt;100ms at $0 LLM cost.</p>
+          </div>
+          <span class="flow-arrow">→</span>
+          <div class="flow-box">
+            <span class="badge">Tier 3 • Grounded</span>
+            <h3>Gemini Flash-Lite</h3>
+            <p>Atomic credit caps → auto Cache-Only Mode + Slack 25% LLM/MRR alert.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 5 -->
+      <section class="slide" data-notes="While Shopify is the primary distribution channel, Gimik is platform-agnostic. We already built adapters for WooCommerce, BigCommerce, and custom JSON feeds powered by a portable Shadow DOM SDK (gimik-sdk.js), plus a WhatsApp Cloud API channel and a JSON-RPC 2.0 MCP server for AI shopping agents.">
+        <span class="kicker">Omnichannel Architecture</span>
+        <h2>Shopify-Native, Platform-Agnostic</h2>
+        <p class="lead">One grounded catalog brain powering storefronts, messaging, and agentic commerce.</p>
+        <div class="grid-4">
+          <div class="card">
+            <h3>Shopify OS 2.0</h3>
+            <p>App Bridge, Managed Pricing, App Proxy + HMAC-SHA256, Theme Extension.</p>
+          </div>
+          <div class="card">
+            <h3>Shadow DOM SDK</h3>
+            <p>Portable <code>gimik-sdk.js</code> for WooCommerce, BigCommerce &amp; headless feeds.</p>
+          </div>
+          <div class="card">
+            <h3>WhatsApp API</h3>
+            <p>Meta Cloud API webhook channel for conversational shopping support.</p>
+          </div>
+          <div class="card">
+            <h3>MCP Agent Server</h3>
+            <p>JSON-RPC 2.0 endpoint (<code>/api/ucp/mcp</code>) for external AI shopping agents.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 6 -->
+      <section class="slide" data-notes="Pricing is clean and built for expansion: Free at $0 with 50 AI credits, Pro at $29/month, Growth at $49/month with multi-language auto-translation and Add-to-Cart attribution, and Enterprise at $149/month unlocking WhatsApp and MCP APIs. Billing runs through Shopify Managed Pricing (0% rev-share under $1M ARR) plus Stripe Tax and Razorpay for non-Shopify stores.">
+        <span class="kicker">Monetization</span>
+        <h2>4-Tier SaaS Pricing &amp; Native Billing</h2>
+        <p class="lead">Shopify Managed Pricing (0% rev-share &lt;$1M ARR) + Stripe Tax &amp; Razorpay (GST/UPI) for non-Shopify stores.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Plan</th>
+              <th>Price</th>
+              <th>Monthly AI Credits</th>
+              <th>Key Entitlements</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Free</strong></td>
+              <td>$0 / mo</td>
+              <td>50 (+ unlimited cached hits)</td>
+              <td>Theme Extension, Shadow DOM SDK, Product &amp; Policy auto-sync</td>
+            </tr>
+            <tr>
+              <td><strong>Pro</strong></td>
+              <td>$29 / mo (7d trial)</td>
+              <td>3,000 (+ unlimited cached)</td>
+              <td>Custom tone, manual answer pinning &amp; Q&amp;A override, full analytics</td>
+            </tr>
+            <tr>
+              <td><strong>Growth</strong></td>
+              <td>$49 / mo (7d trial)</td>
+              <td>8,000 (+ unlimited cached)</td>
+              <td>Metafields &amp; pages sync, multi-language replies, ATC attribution</td>
+            </tr>
+            <tr>
+              <td><strong>Enterprise</strong></td>
+              <td>$149 / mo</td>
+              <td>25,000 (+ unlimited cached)</td>
+              <td>Omnichannel WhatsApp + MCP Agent APIs, Stripe/Razorpay invoicing</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- Slide 7 -->
+      <section class="slide" data-notes="For a buyer, technical debt is the #1 hidden risk. Gimik was engineered for a 30-minute infrastructure migration: React Router v7, TypeScript, Prisma + PostgreSQL with pgvector, Upstash Redis rate limiting, and declarative Terraform for GCP Cloud Run, Cloud Tasks, Cloud Scheduler, and Secret Manager. It ships with 129+ tests, Playwright E2E, HANDOVER.md, and INCIDENT_RUNBOOK.md.">
+        <span class="kicker">Turnkey Asset</span>
+        <h2>Clean Engineering &amp; 30-Minute Infra Handover</h2>
+        <p class="lead">Built with declarative Terraform IaC, automated compliance, and zero-guesswork documentation.</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>Production Stack</h3>
+            <ul>
+              <li>React Router v7 + TypeScript + Prisma + Postgres (<code>pgvector</code>)</li>
+              <li>Upstash Redis sliding-window rate limiting + AES-256-GCM encryption</li>
+              <li>Terraform GCP IaC: Cloud Run, 3 Cloud Tasks queues, 5 cron jobs</li>
+              <li>Automated GDPR/DPDP retention purges &amp; mandatory Shopify webhooks</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Verification &amp; Handover Docs</h3>
+            <ul>
+              <li>129+ automated tests + Gemini AI grounding evals + k6 load tests</li>
+              <li>Playwright E2E suite for onboarding, admin &amp; widget flows</li>
+              <li>Complete <code>HANDOVER.md</code>, <code>INCIDENT_RUNBOOK.md</code> &amp; <code>DEPLOYMENT.md</code></li>
+              <li><code>scripts/rotate-encryption-key.ts</code> for clean credential rotation</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 8 -->
+      <section class="slide" data-notes="Here is a quick snapshot of current traction and financials. [Replace the placeholders below with your live Acquire.com / Shopify Partner dashboard numbers before sending to buyers.]">
+        <span class="kicker">Traction &amp; Financials</span>
+        <h2>Asset Snapshot <span style="font-size:16px;color:var(--muted);font-weight:400;">(Fill Before Sending)</span></h2>
+        <p class="lead">Insert verified metrics from your Shopify Partner Dashboard, Stripe/Razorpay, and GCP Billing.</p>
+        <div class="grid-4">
+          <div class="card">
+            <div class="metric-val">$[X]</div>
+            <p>Current MRR / Net Revenue</p>
+          </div>
+          <div class="card">
+            <div class="metric-val blue">[X]</div>
+            <p>Active Installed Stores (Free / Paid)</p>
+          </div>
+          <div class="card">
+            <div class="metric-val">[X]%</div>
+            <p>Measured Cache Hit Rate ($0 LLM)</p>
+          </div>
+          <div class="card">
+            <div class="metric-val amber">$[X]</div>
+            <p>Monthly GCP + Gemini Infra Cost</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 9 -->
+      <section class="slide" data-notes="Why is this an attractive acquisition for a growth-focused operator or agency? Three immediate, unexecuted growth levers are already built into the codebase: turning on Shopify App Store Ads for 'Product FAQ' and 'AI Q&A', launching on WooCommerce and BigCommerce marketplaces using the existing adapters, and upselling WhatsApp plus Gorgias/Zendesk handoff on the $149 Enterprise tier.">
+        <span class="kicker">Post-Acquisition Upside</span>
+        <h2>3 Untapped Growth Levers Ready to Pull</h2>
+        <p class="lead">The engineering foundation is complete—a buyer can focus 100% on distribution and upsells.</p>
+        <div class="grid-3">
+          <div class="card">
+            <span class="badge">Lever 1 • Immediate</span>
+            <h3>Shopify App Store Ads</h3>
+            <p>Bid on high-intent keywords like <em>"Product FAQ"</em> and <em>"AI Q&amp;A"</em> with a free tier funnel.</p>
+          </div>
+          <div class="card">
+            <span class="badge">Lever 2 • Built-In</span>
+            <h3>Woo &amp; BigCommerce</h3>
+            <p>Publish to WooCommerce &amp; BigCommerce marketplaces using the already-built adapters &amp; Shadow DOM SDK.</p>
+          </div>
+          <div class="card">
+            <span class="badge">Lever 3 • ARPU Expansion</span>
+            <h3>$149/mo Enterprise Tier</h3>
+            <p>Upsell mid-market brands on WhatsApp Cloud API, MCP agent endpoints &amp; helpdesk handoff.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Slide 10 -->
+      <section class="slide" data-notes="I built Gimik specifically as a clean, automated micro-SaaS asset from day one so I could hand it off to a growth-focused operator or agency while I move on to my next engineering build. Full code walkthrough, live demo, and Terraform handover are ready. Let's schedule a buyer call.">
+        <span class="kicker">Next Steps</span>
+        <h2>Ready for Immediate Transfer</h2>
+        <p class="lead">Built as a clean, automated micro-SaaS asset from day one—ready for a growth-focused operator or agency.</p>
+        <div class="grid-2">
+          <div class="card">
+            <h3>What's Included in the Sale</h3>
+            <ul>
+              <li>Full GitHub repository, Terraform IaC &amp; CI/CD pipelines</li>
+              <li>Shopify Partner App transfer + domain &amp; brand assets</li>
+              <li>Complete handover documentation &amp; post-close transition support</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Asking Price &amp; Contact</h3>
+            <ul>
+              <li><strong>Asking Price:</strong> $[Insert Price / Multiple]</li>
+              <li><strong>Listing:</strong> [Acquire.com / Flippa URL]</li>
+              <li><strong>Contact:</strong> [Your Email / Calendar Link]</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="notes-drawer" id="notesDrawer">
+      <div class="notes-title">Speaker Script (Buyer Pitch)</div>
+      <div class="notes-text" id="notesText"></div>
+      <div class="notes-tip">
+        Shortcuts: <strong>← / →</strong> or <strong>Space</strong> to navigate slides • <strong>N</strong> to toggle script
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const counter = document.getElementById('slideCounter');
+    const progressFill = document.getElementById('progressFill');
+    const notesText = document.getElementById('notesText');
+    const notesDrawer = document.getElementById('notesDrawer');
+    const notesBtn = document.getElementById('notesBtn');
+    let current = 0;
+
+    function render() {
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      counter.textContent = `${current + 1} / ${slides.length}`;
+      progressFill.style.width = `${((current + 1) / slides.length) * 100}%`;
+      notesText.textContent = slides[current].dataset.notes || '';
+    }
+
+    function next() { if (current < slides.length - 1) { current++; render(); } }
+    function prev() { if (current > 0) { current--; render(); } }
+    function toggleNotes() {
+      notesDrawer.classList.toggle('hidden');
+      notesBtn.classList.toggle('active', !notesDrawer.classList.contains('hidden'));
+    }
+
+    document.getElementById('nextBtn').addEventListener('click', next);
+    document.getElementById('prevBtn').addEventListener('click', prev);
+    notesBtn.addEventListener('click', toggleNotes);
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); next(); }
+      else if (e.key === 'ArrowLeft') { e.preventDefault(); prev(); }
+      else if (e.key.toLowerCase() === 'n') { toggleNotes(); }
+    });
+
+    render();
+  </script>
+</body>
+</html>

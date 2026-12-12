@@ -1,9 +1,14 @@
 import { GoogleGenAI, Type, type FunctionDeclaration } from "@google/genai";
 import { getCommerceAdapter } from "../adapters/registry";
-import type { AdapterContext, PlatformType } from "../adapters/commerce.types";
+import type {
+  AdapterContext,
+  CartCheckoutResult,
+  PlatformType,
+} from "../adapters/commerce.types";
 import prisma from "../db.server";
 import { logError } from "../utils/logger.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { getGeminiAgentModel } from "./ai.server";
 import { searchCatalogProducts } from "./catalog-search.server";
 import {
   assertOrderLookupVerified,
@@ -30,12 +35,16 @@ export interface AgentTurnResult {
   reply: string;
   toolsUsed: string[];
   checkoutUrl: string | null;
+  ajaxAdd?: {
+    endpoint: string;
+    items: Array<{ id: number; quantity: number }>;
+  } | null;
+  products?: unknown[];
   inputTokens: number;
   outputTokens: number;
   model: string;
 }
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
 const MAX_TOOL_ROUNDS = 4;
 
 const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
@@ -115,7 +124,12 @@ async function executeAgentTool(
   name: string,
   args: Record<string, unknown>,
   input: AgentTurnInput,
-): Promise<{ result: unknown; checkoutUrl?: string }> {
+): Promise<{
+  result: unknown;
+  checkoutUrl?: string;
+  ajaxAdd?: CartCheckoutResult["ajaxAdd"];
+  products?: unknown[];
+}> {
   const adapter = getCommerceAdapter(input.platform);
 
   if (name === "search_catalog") {
@@ -126,7 +140,7 @@ async function executeAgentTool(
       inStockOnly: Boolean(args.inStockOnly),
       limit: 5,
     });
-    return { result: { items } };
+    return { result: { items }, products: items };
   }
 
   if (name === "check_variant_availability") {
@@ -149,7 +163,7 @@ async function executeAgentTool(
         quantity: typeof i.quantity === "number" ? i.quantity : 1,
       }));
     const cart = await adapter.createCartLink(input.adapterContext, lines);
-    return { result: cart, checkoutUrl: cart.checkoutUrl };
+    return { result: cart, checkoutUrl: cart.checkoutUrl, ajaxAdd: cart.ajaxAdd };
   }
 
   if (name === "get_order_status") {
@@ -196,6 +210,7 @@ async function executeAgentTool(
 export async function runAgentTurn(
   input: AgentTurnInput,
 ): Promise<AgentTurnResult> {
+  const agentModel = getGeminiAgentModel();
   const conversation = input.conversationId
     ? await prisma.conversation.findFirst({
         where: { id: input.conversationId, tenantId: input.tenantId },
@@ -228,7 +243,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -252,7 +267,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -270,7 +285,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -284,7 +299,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -302,7 +317,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -323,6 +338,8 @@ export async function runAgentTurn(
 
   const toolsUsed: string[] = [];
   let checkoutUrl: string | null = null;
+  let ajaxAdd: AgentTurnResult["ajaxAdd"] = null;
+  let products: unknown[] | undefined;
   let inputTokens = 0;
   let outputTokens = 0;
   let finalReply = "";
@@ -343,7 +360,7 @@ export async function runAgentTurn(
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       const response = await ai.models.generateContent({
-        model: DEFAULT_MODEL,
+        model: agentModel,
         contents: contents as never,
         config: {
           systemInstruction,
@@ -377,6 +394,12 @@ export async function runAgentTurn(
         );
         if (exec.checkoutUrl) {
           checkoutUrl = exec.checkoutUrl;
+        }
+        if (exec.ajaxAdd) {
+          ajaxAdd = exec.ajaxAdd;
+        }
+        if (exec.products && exec.products.length > 0) {
+          products = exec.products;
         }
         functionResponses.push({
           functionResponse: {
@@ -414,7 +437,7 @@ export async function runAgentTurn(
       checkoutUrl: null,
       inputTokens: 0,
       outputTokens: 0,
-      model: DEFAULT_MODEL,
+      model: agentModel,
     };
   }
 
@@ -432,8 +455,10 @@ export async function runAgentTurn(
     reply: finalReply,
     toolsUsed,
     checkoutUrl,
+    ajaxAdd,
+    ...(products ? { products } : {}),
     inputTokens,
     outputTokens,
-    model: DEFAULT_MODEL,
+    model: agentModel,
   };
 }

@@ -5,6 +5,13 @@ import { createReadableStreamFromReadable } from "@react-router/node";
 import { type EntryContext } from "react-router";
 import { isbot } from "isbot";
 import { addDocumentResponseHeaders } from "./shopify.server";
+import { validateProductionEnv } from "./utils/env.server";
+import { isStressMockExternal } from "./utils/stress-mock.server";
+
+isStressMockExternal();
+if (process.env.NODE_ENV === "production") {
+  validateProductionEnv();
+}
 
 export const streamTimeout = 5000;
 

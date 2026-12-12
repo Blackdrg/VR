@@ -12,7 +12,7 @@
     class="faq-buster-card"
     data-product-id="{{ product.id }}"
     data-proxy-base="/apps/faq-buster"
-    style="--faq-accent: {{ block.settings.accent_color | default: '#111827' }}; --faq-radius: {{ block.settings.border_radius | default: 8 }}px;"
+    style="min-height: 132px; --faq-accent: {{ block.settings.accent_color | default: '#111827' }}; --faq-radius: {{ block.settings.border_radius | default: 8 }}px;"
     {{ block.shopify_attributes }}
   >
     <div class="faq-buster-header">
@@ -33,7 +33,7 @@
         type="text"
         class="faq-buster-input"
         data-faq-input
-        maxlength="200"
+        maxlength="500"
         placeholder="{{ block.settings.placeholder_text | default: 'Ask about sizing, shipping, returns...' }}"
         aria-label="Ask a product question"
         required

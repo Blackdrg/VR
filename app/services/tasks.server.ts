@@ -1,5 +1,6 @@
 import prisma from "../db.server";
 import { logError } from "../utils/logger.server";
+import { isStressMockExternal } from "../utils/stress-mock.server";
 
 export type CloudTaskQueueName =
   | "webhooks-realtime"
@@ -23,6 +24,10 @@ export async function enqueueCloudTask(
   input: EnqueueTaskInput,
   inlineFallback?: () => Promise<void>,
 ): Promise<{ queued: boolean; mode: "cloud_tasks" | "inline" }> {
+  if (isStressMockExternal()) {
+    return { queued: true, mode: "inline" };
+  }
+
   const project = process.env.CLOUD_TASKS_PROJECT;
   const location = process.env.CLOUD_TASKS_LOCATION || "us-central1";
   const baseUrl = (

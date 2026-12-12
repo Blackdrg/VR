@@ -3,21 +3,24 @@ import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import {
   createMagicLink,
+  getTrustedOrigin,
   resolveStandaloneSession,
 } from "../utils/auth-context.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const url = new URL(request.url);
+  const allowSwitch = url.searchParams.get("switch") === "1";
   const session = await resolveStandaloneSession(request);
-  if (session) {
+  if (session && !allowSwitch) {
     const tenant = await prisma.tenant.findUnique({
       where: { id: session.tenantId },
       select: { publishableKey: true },
     });
     if (tenant) {
-      throw redirect(`/pricing?key=${encodeURIComponent(tenant.publishableKey)}`);
+      throw redirect("/app");
     }
   }
-  return { ok: true };
+  return { ok: true, switching: allowSwitch };
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -33,15 +36,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (publishableKey) {
     const tenant = await prisma.tenant.findUnique({
       where: { publishableKey },
-      select: { id: true },
+      select: {
+        id: true,
+        _count: { select: { members: true } },
+        members: {
+          where: { user: { email } },
+          select: { id: true },
+          take: 1,
+        },
+      },
     });
     if (!tenant) {
       return { error: "Unknown publishable key (pk_live_...)." };
     }
+    // Prevent unauthenticated tenant takeover using a public pk_live_ key:
+    // only allow claiming if the workspace has no members yet or this email is already a member.
+    if (tenant._count.members > 0 && tenant.members.length === 0) {
+      return {
+        error:
+          "This email is not a member of that store workspace. Ask the store owner to invite you from Settings.",
+      };
+    }
     tenantId = tenant.id;
   }
 
-  const origin = new URL(request.url).origin;
+  const origin = getTrustedOrigin(request);
   const result = await createMagicLink({ email, origin, tenantId });
 
   return {

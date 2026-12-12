@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { ensureShopRecord } from "../services/billing.server";
+import { recordAuditLog } from "../utils/audit.server";
 import { verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 
@@ -27,6 +28,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const shop = await ensureShopRecord(shopDomain);
   const config = shop.widgetConfig;
+
+  // Fire-and-forget live storefront ping marker for onboarding checklist verification
+  if (typeof prisma.auditLog?.findFirst === "function") {
+    prisma.auditLog
+      .findFirst({
+        where: { shopId: shop.id, action: "STOREFRONT_PING_VERIFIED" },
+        select: { id: true },
+      })
+      .then((existing) => {
+        if (!existing) {
+          return recordAuditLog({
+            shopId: shop.id,
+            tenantId: shop.tenantId ?? undefined,
+            actor: "storefront_proxy",
+            action: "STOREFRONT_PING_VERIFIED",
+            resource: shopDomain,
+          });
+        }
+      })
+      .catch(() => {});
+  }
 
   let quickChips: string[] = ["Shipping time?", "Return policy?", "Size & fit?"];
   if (config?.quickChips) {

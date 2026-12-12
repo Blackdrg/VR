@@ -100,16 +100,46 @@ jobs:
             --no-traffic \
             --tag="sha-${GITHUB_SHA::7}"
 
-      # 3. Smoke-test /health DB probe on the tagged revision URL
+      # 3. Smoke-test /health, /api/v1/widget/config, and /proxy/config on the tagged revision URL
       - name: Smoke Test New Revision
         run: |
           REV_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} \
             --region=${{ env.GCP_REGION }} \
             --format="value(status.traffic[?(@.tag=='sha-${GITHUB_SHA::7}')].url)")
           curl -fsS --retry 3 --retry-delay 3 "${REV_URL}/health"
+          # Verify SDK & App Proxy endpoints respond with expected auth statuses (401 without credentials, never 5xx)
+          WIDGET_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${REV_URL}/api/v1/widget/config")
+          PROXY_CODE=$(curl -s -o /dev/null -w "%{http_code}" "${REV_URL}/proxy/config")
+          echo "Smoke check status codes: widget=$WIDGET_CODE proxy=$PROXY_CODE"
+          test "$WIDGET_CODE" = "401" -o "$WIDGET_CODE" = "200"
+          test "$PROXY_CODE" = "401" -o "$PROXY_CODE" = "200"
 
-      # 4. Shift 100% traffic to the verified revision
-      - name: Shift Traffic to Latest
+      # 4. Canary shift: route 10% traffic to the new revision first (aligned with INCIDENT_RUNBOOK.md)
+      - name: Shift 10% Canary Traffic & Soak
+        run: |
+          gcloud run services update-traffic ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --to-tags="sha-${GITHUB_SHA::7}=10"
+          CANARY_SOAK_SECONDS="${{ vars.CANARY_SOAK_SECONDS || '120' }}"
+          echo "Soaking 10% canary for ${CANARY_SOAK_SECONDS}s..."
+          sleep "$CANARY_SOAK_SECONDS"
+          REV_URL=$(gcloud run services describe ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --format="value(status.traffic[?(@.tag=='sha-${GITHUB_SHA::7}')].url)")
+          curl -fsS --retry 2 --retry-delay 2 "${REV_URL}/health"
+          # Verify zero 5xx responses on the canary revision in Cloud Logging before promoting to 100%
+          REV_NAME=$(gcloud run services describe ${{ env.SERVICE_NAME }} \
+            --region=${{ env.GCP_REGION }} \
+            --format="value(status.traffic[?(@.tag=='sha-${GITHUB_SHA::7}')].revisionName)")
+          FIVE_XX_COUNT=$(gcloud logging read \
+            "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"${{ env.SERVICE_NAME }}\" AND resource.labels.revision_name=\"${REV_NAME}\" AND httpRequest.status>=500" \
+            --freshness=10m \
+            --format="value(httpRequest.status)" | wc -l)
+          echo "Canary 5xx count on ${REV_NAME}: ${FIVE_XX_COUNT}"
+          test "${FIVE_XX_COUNT}" -eq 0
+
+      # 5. Promote 100% traffic to the verified revision
+      - name: Promote 100% Traffic to Latest
         run: |
           gcloud run services update-traffic ${{ env.SERVICE_NAME }} \
             --region=${{ env.GCP_REGION }} \

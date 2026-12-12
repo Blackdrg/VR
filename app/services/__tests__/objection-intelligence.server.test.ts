@@ -39,4 +39,31 @@ describe("objection-intelligence.server", () => {
     expect(report.clusters[1].theme).toBe("compatibility_specs");
     expect(report.clusters[1].negativeVoteCount).toBe(1);
   });
+
+  it("clusters non-English shopper questions into matching themes", async () => {
+    mocks.findMany.mockResolvedValue([
+      {
+        questionText: "Wie fällt die Größe aus?",
+        wasFallback: false,
+        helpfulVote: null,
+      },
+      {
+        questionText: "क्या यह वाटरप्रूफ है?",
+        wasFallback: false,
+        helpfulVote: null,
+      },
+      {
+        questionText: "配送に何日かかりますか？",
+        wasFallback: false,
+        helpfulVote: null,
+      },
+    ]);
+
+    const report = await buildObjectionReport("shop1");
+    const themes = report.clusters.map((c) => c.theme);
+    expect(themes).toContain("sizing_fit");
+    expect(themes).toContain("durability_care");
+    expect(themes).toContain("shipping_delivery");
+    expect(themes).not.toContain("general");
+  });
 });

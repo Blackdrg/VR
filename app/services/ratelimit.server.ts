@@ -1,4 +1,5 @@
 import { logWarn } from "../utils/logger.server";
+import { isStressMockExternal } from "../utils/stress-mock.server";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -10,6 +11,26 @@ const DEFAULT_LIMIT = 10;
 const DEFAULT_WINDOW_MS = 60_000;
 const PRUNE_AGE_MS = 120_000;
 const SWEEP_INTERVAL_MS = 60_000;
+const MAX_BUCKETS = 10_000;
+const REDIS_ALERT_COOLDOWN_MS = 5 * 60_000;
+let lastRedisAlertAt = 0;
+
+function notifyRedisFallback(reason: string, status?: number) {
+  logWarn("ratelimit_redis_fallback", { reason, ...(status ? { status } : {}) });
+  if (isStressMockExternal()) return;
+  const slackUrl =
+    process.env.ERROR_WEBHOOK_URL || process.env.SLACK_ALERTS_WEBHOOK_URL;
+  const now = Date.now();
+  if (!slackUrl || now - lastRedisAlertAt < REDIS_ALERT_COOLDOWN_MS) return;
+  lastRedisAlertAt = now;
+  fetch(slackUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      text: `:warning: *Gimik Rate Limiter Redis Fallback* — Upstash Redis failed (${reason}${status ? ` HTTP ${status}` : ""}); instance fell back to in-memory sliding window.`,
+    }),
+  }).catch(() => {});
+}
 
 const ipBuckets = new Map<string, number[]>();
 
@@ -60,12 +81,17 @@ export function checkRateLimit(
   recent.push(now);
   ipBuckets.set(ip, recent);
 
-  // Opportunistic cleanup to keep memory bounded
-  if (ipBuckets.size > 5000) {
+  // Bound map size to prevent memory exhaustion under spoofed-IP floods
+  if (ipBuckets.size >= MAX_BUCKETS) {
     for (const [key, timestamps] of ipBuckets.entries()) {
       if (timestamps.every((ts) => ts <= cutoff)) {
         ipBuckets.delete(key);
       }
+    }
+    while (ipBuckets.size >= MAX_BUCKETS) {
+      const oldestKey = ipBuckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      ipBuckets.delete(oldestKey);
     }
   }
 
@@ -86,6 +112,13 @@ export async function checkRateLimitAsync(
   limit = DEFAULT_LIMIT,
   windowMs = DEFAULT_WINDOW_MS,
 ): Promise<RateLimitResult> {
+  if (isStressMockExternal()) {
+    if (process.env.STRESS_DISABLE_IP_RATELIMIT === "1") {
+      return { allowed: true, remaining: limit, resetMs: windowMs };
+    }
+    return checkRateLimit(ip, limit, windowMs);
+  }
+
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
   if (!redisUrl || !redisToken) {
@@ -108,7 +141,7 @@ export async function checkRateLimitAsync(
       signal: AbortSignal.timeout(1500),
     });
     if (!res.ok) {
-      logWarn("ratelimit_redis_fallback", { status: res.status });
+      notifyRedisFallback("http_error", res.status);
       return checkRateLimit(ip, limit, windowMs);
     }
     const json = (await res.json()) as Array<{ result?: number }>;
@@ -119,9 +152,7 @@ export async function checkRateLimitAsync(
       resetMs: windowMs - (Date.now() % windowMs),
     };
   } catch (err) {
-    logWarn("ratelimit_redis_fallback", {
-      message: err instanceof Error ? err.message : String(err),
-    });
+    notifyRedisFallback(err instanceof Error ? err.message : String(err));
     return checkRateLimit(ip, limit, windowMs);
   }
 }

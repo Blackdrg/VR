@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
+import { generateProductQuickChips } from "../services/quick-chips.server";
 import {
   authenticateSdkTenant,
   buildSdkCorsHeaders,
@@ -15,7 +16,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
   }
 
-  const auth = await authenticateSdkTenant(request);
+  const auth = await authenticateSdkTenant(request, { skipWidgetTokenCheck: true });
   if (!auth.ok) {
     return new Response(JSON.stringify({ error: auth.error }), {
       status: auth.status,
@@ -26,7 +27,45 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { tenant } = auth;
   const config = tenant.shop?.widgetConfig;
   const url = new URL(request.url);
-  const rawProductId = url.searchParams.get("productId");
+  const rawProductId = url.searchParams.get("productId")?.trim() ?? "";
+  const isValidProductId =
+    rawProductId.length > 0 &&
+    rawProductId.length <= 64 &&
+    /^[a-zA-Z0-9:_/-]+$/.test(rawProductId);
+  const safeProductKey = isValidProductId ? rawProductId : "all";
+  const canUseRedisCache = !rawProductId || isValidProductId;
+
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  const cacheKey = `faq:cfg:${tenant.id}:${safeProductKey}`;
+  const responseHeaders = {
+    ...buildSdkCorsHeaders(origin),
+    "Cache-Control": "private, max-age=15",
+    Vary: "Origin, X-Gimik-Key",
+  };
+
+  if (redisUrl && redisToken && canUseRedisCache) {
+    try {
+      const hit = await fetch(
+        `${redisUrl.replace(/\/$/, "")}/get/${encodeURIComponent(cacheKey)}`,
+        {
+          headers: { Authorization: `Bearer ${redisToken}` },
+          signal: AbortSignal.timeout(1500),
+        },
+      );
+      if (hit.ok) {
+        const parsed = (await hit.json()) as { result?: string | null };
+        if (parsed.result) {
+          return new Response(parsed.result, {
+            status: 200,
+            headers: responseHeaders,
+          });
+        }
+      }
+    } catch {
+      // Fall back to Postgres on Redis timeout/error
+    }
+  }
 
   let quickChips: string[] = ["Shipping time?", "Return policy?", "Size & fit?"];
   if (config?.quickChips) {
@@ -40,39 +79,74 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
-  const topFaqs =
-    rawProductId && tenant.shop
-      ? await prisma.faqCache.findMany({
-          where: {
-            shopId: tenant.shop.id,
-            shopifyProductId: normalizeProductGid(rawProductId),
-          },
-          orderBy: { hitCount: "desc" },
-          take: 3,
-          select: {
-            originalQuestion: true,
-            answerText: true,
-          },
-        })
-      : [];
+  const isDefaultChips =
+    quickChips.length === 3 &&
+    quickChips[0] === "Shipping time?" &&
+    quickChips[1] === "Return policy?" &&
+    quickChips[2] === "Size & fit?";
 
-  return new Response(
-    JSON.stringify({
-      isEnabled: config?.isEnabled ?? true,
-      headingText: config?.headingText ?? "Have a question about this product?",
-      placeholderText:
-        config?.placeholderText ?? "Ask about sizing, shipping, returns...",
-      accentColor: config?.accentColor ?? "#111827",
-      borderRadiusPx: config?.borderRadiusPx ?? 8,
-      quickChips,
-      topFaqs,
-    }),
-    {
-      status: 200,
+  const [topFaqs, product] =
+    rawProductId && tenant.shop
+      ? await Promise.all([
+          prisma.faqCache.findMany({
+            where: {
+              shopId: tenant.shop.id,
+              shopifyProductId: normalizeProductGid(rawProductId),
+            },
+            orderBy: { hitCount: "desc" },
+            take: 3,
+            select: {
+              originalQuestion: true,
+              answerText: true,
+            },
+          }),
+          isDefaultChips
+            ? prisma.productContext.findUnique({
+                where: {
+                  shopId_shopifyProductId: {
+                    shopId: tenant.shop.id,
+                    shopifyProductId: normalizeProductGid(rawProductId),
+                  },
+                },
+                select: { title: true, tags: true, descriptionText: true },
+              })
+            : Promise.resolve(null),
+        ])
+      : [[], null];
+
+  if (isDefaultChips && product) {
+    quickChips = generateProductQuickChips(product);
+  }
+
+  const bodyJson = JSON.stringify({
+    isEnabled: config?.isEnabled ?? true,
+    headingText: config?.headingText ?? "Have a question about this product?",
+    placeholderText:
+      config?.placeholderText ?? "Ask about sizing, shipping, returns...",
+    accentColor: config?.accentColor ?? "#111827",
+    borderRadiusPx: config?.borderRadiusPx ?? 8,
+    quickChips,
+    topFaqs,
+  });
+
+  const canCacheInRedis =
+    !rawProductId ||
+    (isValidProductId && (Boolean(product) || topFaqs.length > 0));
+
+  if (redisUrl && redisToken && canCacheInRedis) {
+    fetch(`${redisUrl.replace(/\/$/, "")}/pipeline`, {
+      method: "POST",
       headers: {
-        ...buildSdkCorsHeaders(origin),
-        "Cache-Control": "public, max-age=15, stale-while-revalidate=30",
+        Authorization: `Bearer ${redisToken}`,
+        "Content-Type": "application/json",
       },
-    },
-  );
+      body: JSON.stringify([["SET", cacheKey, bodyJson, "EX", "20"]]),
+      signal: AbortSignal.timeout(1500),
+    }).catch(() => {});
+  }
+
+  return new Response(bodyJson, {
+    status: 200,
+    headers: responseHeaders,
+  });
 };

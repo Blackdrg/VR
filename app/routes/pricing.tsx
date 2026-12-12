@@ -4,6 +4,7 @@ import prisma from "../db.server";
 import {
   type BillingPlanTier,
   SAAS_PLAN_DETAILS,
+  getManagedPricingUrl,
 } from "../services/billing.server";
 import {
   createRazorpaySubscription,
@@ -30,14 +31,26 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           paymentProvider: true,
           externalCustomerId: true,
           subscriptionStatus: true,
+          shop: { select: { shopDomain: true } },
+          storeConnections: { select: { platform: true } },
         },
       })
     : null;
+
+  const isShopifyOnlyTenant = Boolean(
+    tenant?.shop &&
+      !tenant.storeConnections.some((c) => c.platform !== "SHOPIFY"),
+  );
 
   return {
     key,
     status,
     tenant,
+    isShopifyOnlyTenant,
+    shopifyManagedPricingUrl:
+      isShopifyOnlyTenant && tenant?.shop
+        ? getManagedPricingUrl(tenant.shop.shopDomain)
+        : null,
     plans: SAAS_PLAN_DETAILS,
     gateways: getGatewayCapabilities(),
   };
@@ -63,10 +76,20 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       supportEmail: true,
       externalCustomerId: true,
       paymentProvider: true,
+      shop: { select: { shopDomain: true } },
+      storeConnections: { select: { platform: true } },
     },
   });
   if (!tenant) {
     return { error: "Unknown publishable key." };
+  }
+
+  const isShopifyOnlyTenant = Boolean(
+    tenant.shop &&
+      !tenant.storeConnections.some((c) => c.platform !== "SHOPIFY"),
+  );
+  if (isShopifyOnlyTenant && tenant.shop) {
+    return redirect(getManagedPricingUrl(tenant.shop.shopDomain));
   }
 
   if (intent === "portal") {
@@ -118,9 +141,51 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function PricingPage() {
-  const { key, status, tenant, plans, gateways } =
-    useLoaderData<typeof loader>();
+  const {
+    key,
+    status,
+    tenant,
+    isShopifyOnlyTenant,
+    shopifyManagedPricingUrl,
+    plans,
+    gateways,
+  } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
+
+  if (isShopifyOnlyTenant && shopifyManagedPricingUrl) {
+    return (
+      <main
+        style={{
+          maxWidth: "720px",
+          margin: "48px auto",
+          padding: "24px",
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          color: "#111827",
+          border: "1px solid #e5e7eb",
+          borderRadius: "12px",
+        }}
+      >
+        <h1 style={{ margin: "0 0 8px" }}>Shopify Managed Pricing</h1>
+        <p style={{ color: "#4b5563", margin: "0 0 16px" }}>
+          Shopify stores manage their subscription exclusively inside Shopify Admin.
+        </p>
+        <a
+          href={shopifyManagedPricingUrl}
+          style={{
+            display: "inline-block",
+            padding: "10px 16px",
+            background: "#111827",
+            color: "#ffffff",
+            borderRadius: "8px",
+            textDecoration: "none",
+            fontWeight: 600,
+          }}
+        >
+          Manage Plan in Shopify Admin →
+        </a>
+      </main>
+    );
+  }
 
   return (
     <main

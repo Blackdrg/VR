@@ -61,13 +61,30 @@ describe("CommerceAdapter registry and implementations", () => {
     expect(cart.itemCount).toBe(2);
   });
 
-  it("builds Shopify permalink cart URLs", async () => {
+  it("builds non-destructive Shopify /cart/add URLs and ajaxAdd payload", async () => {
     const adapter = getCommerceAdapter("SHOPIFY");
     const cart = await adapter.createCartLink(
       { storeUrl: "https://demo.myshopify.com", externalStoreId: "demo.myshopify.com" },
       [{ externalVariantId: "gid://shopify/ProductVariant/111", quantity: 2 }],
     );
-    expect(cart.checkoutUrl).toBe("https://demo.myshopify.com/cart/111:2");
+    expect(cart.checkoutUrl).toBe(
+      "https://demo.myshopify.com/cart/add?id=111&quantity=2",
+    );
+    expect(cart.ajaxAdd).toEqual({
+      endpoint: "/cart/add.js",
+      items: [{ id: 111, quantity: 2 }],
+    });
+
+    const multi = await adapter.createCartLink(
+      { storeUrl: "https://demo.myshopify.com", externalStoreId: "demo.myshopify.com" },
+      [
+        { externalVariantId: "gid://shopify/ProductVariant/111", quantity: 1 },
+        { externalVariantId: "gid://shopify/ProductVariant/222", quantity: 3 },
+      ],
+    );
+    expect(multi.checkoutUrl).toBe(
+      "https://demo.myshopify.com/cart/add?items[][id]=111&items[][quantity]=1&items[][id]=222&items[][quantity]=3",
+    );
   });
 
   it("parses BigCommerce webhook payloads and builds cart links", async () => {

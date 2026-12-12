@@ -5,8 +5,10 @@ import {
   checkShopQuota,
   getPlanEntitlements,
   incrementShopUsage,
+  recordTenantUsageDaily,
 } from "../services/billing.server";
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
+import { retrieveKnowledgeContext } from "../services/knowledge-ingest.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
@@ -72,7 +74,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const raw = (await request.text()).trim();
+    body = JSON.parse(raw || "{}") as Record<string, unknown>;
   } catch {
     return jsonResponse({ error: "Invalid JSON body" }, 400);
   }
@@ -151,9 +154,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  if (rawQuestion.length > 200) {
+  if (rawQuestion.length > 500) {
     return jsonResponse(
-      { error: "Question must be 200 characters or fewer." },
+      { error: "Question must be 500 characters or fewer." },
       400,
     );
   }
@@ -216,6 +219,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     product?.variantsJson,
     selectedVariantId,
   );
+  const knowledgeChunks = shop.tenantId
+    ? await retrieveKnowledgeContext(
+        shop.tenantId,
+        shopifyProductId,
+        rawQuestion,
+      ).catch(() => [])
+    : [];
+  const combinedStorePages = [
+    entitlements.canMetafieldsAndPages
+      ? shop.policyContext?.storePagesContext
+      : null,
+    knowledgeChunks.map((c) => c.content).join("\n\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
   const aiResult = await generateGroundedAnswer({
     question: rawQuestion,
     productTitle: product?.title ?? "This product",
@@ -228,9 +247,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       : null,
     shippingPolicy: shop.policyContext?.shippingPolicy,
     refundPolicy: shop.policyContext?.refundPolicy,
-    storePagesContext: entitlements.canMetafieldsAndPages
-      ? shop.policyContext?.storePagesContext
-      : null,
+    storePagesContext: combinedStorePages || null,
     customInstructions: entitlements.canCustomInstructions
       ? shop.widgetConfig?.customInstructions
       : null,
@@ -248,6 +265,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       answerText: aiResult.answer,
     });
     await incrementShopUsage(shop.id);
+    if (shop.tenantId) {
+      await recordTenantUsageDaily({
+        tenantId: shop.tenantId,
+        inputTokens: aiResult.inputTokens,
+        outputTokens: aiResult.outputTokens,
+        aiCredits: 1,
+      });
+    }
   }
 
   const latencyMs = Date.now() - startedAt;

@@ -123,11 +123,32 @@ async function* fetchExportBatches(
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const type = params.type ?? "";
-  if (!["questions", "objections", "attribution"].includes(type)) {
+  if (!["questions", "objections", "attribution", "tenant"].includes(type)) {
     return new Response("Invalid export type", { status: 400 });
   }
 
   const shopId = await resolveExportShopId(request);
+  if (type === "tenant") {
+    const [shop, products, faqs, questions, orders] = await Promise.all([
+      prisma.shop.findUnique({ where: { id: shopId } }),
+      prisma.productContext.findMany({ where: { shopId }, take: 500 }),
+      prisma.faqCache.findMany({ where: { shopId }, take: 1000 }),
+      prisma.questionLog.findMany({ where: { shopId }, take: 2000 }),
+      prisma.orderAttribution.findMany({ where: { shopId }, take: 1000 }),
+    ]);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    return new Response(
+      JSON.stringify({ exportedAt: new Date().toISOString(), shop, products, faqs, questions, orders }, null, 2),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="gimik-tenant-${dateStamp}.json"`,
+          "Cache-Control": "no-store",
+        },
+      },
+    );
+  }
   const url = new URL(request.url);
   const format = url.searchParams.get("format") === "json" ? "json" : "csv";
   const days = Math.min(

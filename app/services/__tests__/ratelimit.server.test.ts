@@ -6,6 +6,10 @@ describe("ratelimit.server", () => {
     vi.restoreAllMocks();
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.ERROR_WEBHOOK_URL;
+    delete process.env.SLACK_ALERTS_WEBHOOK_URL;
+    delete process.env.STRESS_MOCK_EXTERNAL;
+    delete process.env.K_SERVICE;
   });
   it("allows requests up to the limit and blocks excess requests", () => {
     const ip = `test-ip-${Date.now()}-1`;
@@ -46,5 +50,38 @@ describe("ratelimit.server", () => {
     expect(result.allowed).toBe(true);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls[0]?.[0]).toContain("ratelimit_redis_fallback");
+  });
+
+  it("sends Redis fallback alert to ERROR_WEBHOOK_URL when configured", async () => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://redis.invalid";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "test-token";
+    process.env.ERROR_WEBHOOK_URL = "https://hooks.slack.com/services/error-webhook";
+
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (input) => {
+        if (String(input).startsWith("https://redis.invalid")) {
+          throw new Error("Redis timeout");
+        }
+        return new Response("ok", { status: 200 });
+      });
+
+    const ip = `test-ip-${Date.now()}-alert`;
+    const result = await checkRateLimitAsync(ip, 5, 60_000);
+
+    expect(result.allowed).toBe(true);
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://hooks.slack.com/services/error-webhook",
+      expect.objectContaining({ method: "POST" }),
+    );
+  });
+
+  it("forbids STRESS_MOCK_EXTERNAL=1 when K_SERVICE is set", async () => {
+    process.env.STRESS_MOCK_EXTERNAL = "1";
+    process.env.K_SERVICE = "gimik-api";
+    await expect(checkRateLimitAsync("127.0.0.1", 10, 60_000)).rejects.toThrow(
+      /STRESS_MOCK_EXTERNAL=1 is strictly forbidden/,
+    );
   });
 });

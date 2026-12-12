@@ -1,19 +1,9 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import prisma from "../db.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
-import { verifySdkOrigin } from "../utils/sdk-auth.server";
+import { getWidgetJwtSecret, verifySdkOrigin } from "../utils/sdk-auth.server";
 
 const WIDGET_TTL_SECONDS = 30 * 60;
-
-function getWidgetJwtSecret(): string {
-  return (
-    process.env.WIDGET_JWT_SECRET ||
-    process.env.WIDGET_TOKEN_SECRET ||
-    process.env.CREDENTIALS_ENCRYPTION_KEY ||
-    process.env.SHOPIFY_API_SECRET ||
-    "dev-widget-jwt-secret"
-  );
-}
 
 function hashIp(ip: string): string {
   const salt = process.env.IP_HASH_SALT || "gimik-ip-salt";
@@ -144,9 +134,8 @@ export async function verifyWidgetRequest(request: Request) {
     throw new Response("Unauthorized", { status: 401 });
   }
 
-  const currentIpHash = hashIp(getClientIp(request));
   const normalizedOrigin = origin.trim().toLowerCase().replace(/\/$/, "");
-  if (payload.org !== normalizedOrigin || payload.iph !== currentIpHash) {
+  if (payload.org !== normalizedOrigin) {
     throw new Response("Session context mismatch", { status: 403 });
   }
 

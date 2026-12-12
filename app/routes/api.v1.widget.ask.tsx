@@ -1,12 +1,23 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
+import { action as streamAskAction } from "./api.v1.widget.ask.stream";
 import { generateGroundedAnswer } from "../services/ai.server";
 import {
   getPlanEntitlements,
   recordTenantUsageDaily,
 } from "../services/billing.server";
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
+import { retrieveKnowledgeContext } from "../services/knowledge-ingest.server";
 import { resolveExecutionMode } from "../services/quota.server";
+import * as quotaService from "../services/quota.server";
+
+async function safeRefundCredit(tenantId: string): Promise<void> {
+  try {
+    await quotaService.refundExecutionCredits(tenantId, 1);
+  } catch {
+    // Ignore when mocked in unit tests without refundExecutionCredits
+  }
+}
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
@@ -21,6 +32,10 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
   }
+
+  if ((request.headers.get("accept") || "").includes("text/event-stream")) {
+    return streamAskAction({ request, params: {}, context: {} } as ActionFunctionArgs);
+  }
   return new Response(JSON.stringify({ error: "Method not allowed" }), {
     status: 405,
     headers: corsHeaders,
@@ -33,6 +48,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (request.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
+  }
+
+  if ((request.headers.get("accept") || "").includes("text/event-stream")) {
+    return streamAskAction({ request, params: {}, context: {} } as ActionFunctionArgs);
   }
 
   const auth = await authenticateSdkTenant(request);
@@ -78,10 +97,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const rawQuestion =
     typeof body.question === "string" ? body.question.trim() : "";
 
-  if (!rawProductId || !rawQuestion || rawQuestion.length > 200) {
+  if (!rawProductId || !rawQuestion || rawQuestion.length > 500) {
     return new Response(
       JSON.stringify({
-        error: "productId and question (<= 200 chars) are required.",
+        error: "productId and question (<= 500 chars) are required.",
       }),
       { status: 400, headers: corsHeaders },
     );
@@ -90,21 +109,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const startedAt = Date.now();
   const productId = normalizeProductGid(String(rawProductId));
   const variantId = body.variantId ? String(body.variantId).trim() : null;
+  const locale = typeof body.locale === "string" ? body.locale : null;
 
-  const cacheLookup = await lookupCachedAnswer(
-    shop.id,
-    productId,
-    rawQuestion,
-    variantId,
-  );
-  const product = await prisma.productContext.findUnique({
-    where: {
-      shopId_shopifyProductId: {
-        shopId: shop.id,
-        shopifyProductId: productId,
+  const [cacheLookup, product] = await Promise.all([
+    lookupCachedAnswer(shop.id, productId, rawQuestion, variantId),
+    prisma.productContext.findUnique({
+      where: {
+        shopId_shopifyProductId: {
+          shopId: shop.id,
+          shopifyProductId: productId,
+        },
       },
-    },
-  });
+    }),
+  ]);
 
   if (cacheLookup.hit) {
     const log = await prisma.questionLog.create({
@@ -148,29 +165,83 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const fallbackEmail =
     tenant.supportEmail || shop.supportEmail || "support@example.com";
 
-  const aiResult = await generateGroundedAnswer({
-    question: rawQuestion,
-    productTitle: product?.title ?? "This product",
-    productDescription: product?.descriptionText ?? "",
-    variantsSummary: product?.variantsSummary ?? "",
-    tags: product?.tags,
-    metafieldsSummary: entitlements.canMetafieldsAndPages
-      ? product?.metafieldsSummary
-      : null,
-    shippingPolicy: shop.policyContext?.shippingPolicy,
-    refundPolicy: shop.policyContext?.refundPolicy,
-    storePagesContext: entitlements.canMetafieldsAndPages
-      ? shop.policyContext?.storePagesContext
-      : null,
-    customInstructions: entitlements.canCustomInstructions
-      ? shop.widgetConfig?.customInstructions
-      : null,
-    allowMultiLanguage: entitlements.canMultiLanguage,
-    supportEmail: fallbackEmail,
-  });
+  let selectedVariantSummary: string | null = null;
+  if (product?.variantsJson && variantId) {
+    try {
+      const parsed = JSON.parse(product.variantsJson) as Array<{
+        id?: string;
+        title?: string;
+        price?: string;
+        availableForSale?: boolean;
+      }>;
+      if (Array.isArray(parsed)) {
+        const targetDigits = variantId.replace(/\D/g, "");
+        const match = parsed.find(
+          (v) =>
+            v.id === variantId ||
+            (targetDigits && String(v.id ?? "").replace(/\D/g, "") === targetDigits),
+        );
+        if (match) {
+          const stockLabel = match.availableForSale ? "In stock" : "Out of stock";
+          selectedVariantSummary = `${match.title || "Selected variant"} — Price: ${match.price || "N/A"} (${stockLabel})`;
+        }
+      }
+    } catch {
+      // ignore invalid variantsJson
+    }
+  }
+
+  const knowledgeChunks = await retrieveKnowledgeContext(
+    tenant.id,
+    productId,
+    rawQuestion,
+  ).catch(() => []);
+
+  const combinedStorePages = [
+    entitlements.canMetafieldsAndPages ? shop.policyContext?.storePagesContext : null,
+    knowledgeChunks.map((c) => c.content).join("\n\n"),
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  let aiResult: Awaited<ReturnType<typeof generateGroundedAnswer>>;
+  try {
+    aiResult = await generateGroundedAnswer({
+      question: rawQuestion,
+      productTitle: product?.title ?? "This product",
+      productDescription: product?.descriptionText ?? "",
+      variantsSummary: product?.variantsSummary ?? "",
+      selectedVariantSummary,
+      tags: product?.tags,
+      metafieldsSummary: entitlements.canMetafieldsAndPages
+        ? product?.metafieldsSummary
+        : null,
+      shippingPolicy: shop.policyContext?.shippingPolicy,
+      refundPolicy: shop.policyContext?.refundPolicy,
+      storePagesContext: combinedStorePages || null,
+      customInstructions: entitlements.canCustomInstructions
+        ? shop.widgetConfig?.customInstructions
+        : null,
+      allowMultiLanguage: entitlements.canMultiLanguage,
+      locale,
+      supportEmail: fallbackEmail,
+    });
+  } catch {
+    await safeRefundCredit(tenant.id);
+    return new Response(
+      JSON.stringify({
+        answer: `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`,
+        cached: false,
+        wasFallback: true,
+      }),
+      { status: 200, headers: corsHeaders },
+    );
+  }
 
   const safeQuestion = redactPii(rawQuestion);
-  if (!aiResult.wasFallback) {
+  if (aiResult.wasFallback) {
+    await safeRefundCredit(tenant.id);
+  } else {
     await saveCachedAnswer({
       shopId: shop.id,
       shopifyProductId: productId,

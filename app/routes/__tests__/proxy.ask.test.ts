@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   checkRateLimitAsync: vi.fn(),
   checkShopQuota: vi.fn(),
   incrementShopUsage: vi.fn(),
+  recordTenantUsageDaily: vi.fn(),
+  retrieveKnowledgeContext: vi.fn(),
   lookupCachedAnswer: vi.fn(),
   saveCachedAnswer: vi.fn(),
   generateGroundedAnswer: vi.fn(),
@@ -35,8 +37,12 @@ vi.mock("../../services/billing.server", async (importOriginal) => {
     ...actual,
     checkShopQuota: mocks.checkShopQuota,
     incrementShopUsage: mocks.incrementShopUsage,
+    recordTenantUsageDaily: mocks.recordTenantUsageDaily,
   };
 });
+vi.mock("../../services/knowledge-ingest.server", () => ({
+  retrieveKnowledgeContext: mocks.retrieveKnowledgeContext,
+}));
 vi.mock("../../services/cache.server", () => ({
   lookupCachedAnswer: mocks.lookupCachedAnswer,
   saveCachedAnswer: mocks.saveCachedAnswer,
@@ -169,11 +175,15 @@ describe("proxy.ask action", () => {
       fallbackEmail: "help@test.com",
       shop: {
         id: "shop1",
+        tenantId: "tenant1",
         planTier: "PRO",
         policyContext: null,
         widgetConfig: null,
       },
     });
+    mocks.retrieveKnowledgeContext.mockResolvedValue([
+      { content: "Machine wash cold only.", sourceRef: "care-guide.pdf" },
+    ]);
     mocks.lookupCachedAnswer.mockResolvedValue({
       hit: false,
       questionHash: "hash-v2",
@@ -210,9 +220,21 @@ describe("proxy.ask action", () => {
     });
 
     expect(res.status).toBe(200);
+    expect(mocks.retrieveKnowledgeContext).toHaveBeenCalledWith(
+      "tenant1",
+      "gid://shopify/Product/123",
+      "Is this in stock?",
+    );
+    expect(mocks.recordTenantUsageDaily).toHaveBeenCalledWith({
+      tenantId: "tenant1",
+      inputTokens: 320,
+      outputTokens: 18,
+      aiCredits: 1,
+    });
     expect(mocks.generateGroundedAnswer).toHaveBeenCalledWith(
       expect.objectContaining({
         selectedVariantSummary: "M / Black — Price: 25.00 (In stock)",
+        storePagesContext: expect.stringContaining("Machine wash cold only."),
       }),
     );
     expect(mocks.prisma.questionLog.create).toHaveBeenCalledWith({

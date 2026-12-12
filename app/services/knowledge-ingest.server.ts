@@ -1,5 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 import prisma from "../db.server";
+import { getGeminiPrimaryModel } from "./ai.server";
 import { generateEmbedding, toPgVectorLiteral } from "./embeddings.server";
 
 export function chunkMarkdown(
@@ -61,7 +62,7 @@ export async function syncJudgeMeProductReviews(params: {
 
   const ai = new GoogleGenAI({ apiKey });
   const summaryRes = await ai.models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash-lite",
+    model: getGeminiPrimaryModel(),
     contents: `Summarize these ${published.length} verified customer reviews into a concise factual digest covering: 1) Fit & sizing feedback, 2) Material/durability feedback, 3) Common praise, 4) Common complaints. Quote no PII.\n\n${rawBlock}`,
   });
 
@@ -112,7 +113,7 @@ export async function ingestMerchantPdf(params: {
 
   const ai = new GoogleGenAI({ apiKey });
   const extracted = await ai.models.generateContent({
-    model: process.env.GEMINI_MODEL || "gemini-2.5-flash-lite",
+    model: getGeminiPrimaryModel(),
     contents: [
       {
         inlineData: {
@@ -153,6 +154,89 @@ export async function ingestMerchantPdf(params: {
   }
 
   return { chunksStored: chunks.length };
+}
+
+/**
+ * Ingests a product or storewide size chart (Markdown/CSV/plain text) into KnowledgeChunk (SIZE_CHART).
+ */
+export async function ingestSizeChart(params: {
+  tenantId: string;
+  productId?: string | null;
+  title: string;
+  content: string;
+}): Promise<{ chunksStored: number }> {
+  const chunks = chunkMarkdown(params.content.trim());
+  for (let i = 0; i < chunks.length; i++) {
+    const chunkText = chunks[i];
+    const vec = await generateEmbedding(chunkText);
+    const created = await prisma.knowledgeChunk.create({
+      data: {
+        tenantId: params.tenantId,
+        productId: params.productId ?? null,
+        source: "SIZE_CHART",
+        sourceRef: `${params.title} (Part ${i + 1})`,
+        content: chunkText,
+      },
+    });
+    if (vec) {
+      const literal = toPgVectorLiteral(vec);
+      await prisma
+        .$executeRaw`UPDATE "KnowledgeChunk" SET "embedding" = ${literal}::vector WHERE id = ${created.id}`
+        .catch(() => {});
+    }
+  }
+  return { chunksStored: chunks.length };
+}
+
+/**
+ * Summarizes and ingests pasted/exported Loox reviews into KnowledgeChunk (LOOX_REVIEW).
+ */
+export async function ingestLooxReviews(params: {
+  tenantId: string;
+  productId: string;
+  reviewsText: string;
+  sourceRef?: string;
+}): Promise<{ stored: boolean }> {
+  const cleaned = params.reviewsText.trim().slice(0, 12_000);
+  if (!cleaned) return { stored: false };
+
+  let summary = cleaned.slice(0, 1500);
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (apiKey && !apiKey.includes("your_gemini")) {
+    try {
+      const ai = new GoogleGenAI({ apiKey });
+      const res = await ai.models.generateContent({
+        model: getGeminiPrimaryModel(),
+        contents: `Summarize these Loox customer reviews into a concise, factual consensus covering sizing/fit, material quality, durability, and common complaints. Do not invent facts:\n\n${cleaned}`,
+        config: { temperature: 0.1, maxOutputTokens: 400 },
+      });
+      if (res.text?.trim()) {
+        summary = res.text.trim();
+      }
+    } catch {
+      // Fallback to truncated raw reviews
+    }
+  }
+
+  const vec = await generateEmbedding(summary);
+  const created = await prisma.knowledgeChunk.create({
+    data: {
+      tenantId: params.tenantId,
+      productId: params.productId,
+      source: "LOOX_REVIEW",
+      sourceRef: params.sourceRef || `loox:${params.productId}`,
+      content: summary,
+    },
+  });
+
+  if (vec) {
+    const literal = toPgVectorLiteral(vec);
+    await prisma
+      .$executeRaw`UPDATE "KnowledgeChunk" SET "embedding" = ${literal}::vector WHERE id = ${created.id}`
+      .catch(() => {});
+  }
+
+  return { stored: true };
 }
 
 /**

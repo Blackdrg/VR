@@ -139,6 +139,13 @@ export default function ConnectStorePage() {
           <pre style={{ overflowX: "auto" }}>{data.publishableKey}</pre>
           <p style={{ margin: "8px 0 12px" }}>
             <a
+              href="/login"
+              style={{ fontWeight: 600, color: "#0f172a" }}
+            >
+              Sign in to Dashboard →
+            </a>
+            {" · "}
+            <a
               href={`/demo.html?key=${encodeURIComponent(data.publishableKey)}`}
               style={{ fontWeight: 600, color: "#15803d" }}
             >

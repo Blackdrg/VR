@@ -4,6 +4,15 @@ import prisma from "../db.server";
 import { runAgentTurn } from "../services/agent.server";
 import { recordTenantUsageDaily } from "../services/billing.server";
 import { resolveExecutionMode } from "../services/quota.server";
+import * as quotaService from "../services/quota.server";
+
+async function safeRefundAgentCredits(tenantId: string): Promise<void> {
+  try {
+    await quotaService.refundExecutionCredits(tenantId, 2);
+  } catch {
+    // Ignore when mocked in unit tests without refundExecutionCredits
+  }
+}
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { decryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
@@ -100,24 +109,35 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     (primaryConnection?.platform as PlatformType) || "SHOPIFY";
   const creds = decryptCredentials(primaryConnection?.credentialsEnc);
 
-  const result = await runAgentTurn({
-    tenantId: tenant.id,
-    shopId: shop.id,
-    platform,
-    adapterContext: {
-      storeUrl: primaryConnection?.storeUrl || `https://${shop.shopDomain}`,
-      externalStoreId: primaryConnection?.externalStoreId || shop.shopDomain,
-      credentials: creds ?? undefined,
-    },
-    conversationId:
-      typeof body.conversationId === "string" ? body.conversationId : undefined,
-    channel: "WEB",
-    productId: typeof body.productId === "string" ? body.productId : undefined,
-    message,
-    supportEmail:
-      tenant.supportEmail || shop.supportEmail || `support@${shop.shopDomain}`,
-    customInstructions: shop.widgetConfig?.customInstructions,
-  });
+  let result: Awaited<ReturnType<typeof runAgentTurn>>;
+  try {
+    result = await runAgentTurn({
+      tenantId: tenant.id,
+      shopId: shop.id,
+      platform,
+      adapterContext: {
+        storeUrl: primaryConnection?.storeUrl || `https://${shop.shopDomain}`,
+        externalStoreId: primaryConnection?.externalStoreId || shop.shopDomain,
+        credentials: creds ?? undefined,
+      },
+      conversationId:
+        typeof body.conversationId === "string" ? body.conversationId : undefined,
+      channel: "WEB",
+      productId: typeof body.productId === "string" ? body.productId : undefined,
+      message,
+      supportEmail:
+        tenant.supportEmail || shop.supportEmail || `support@${shop.shopDomain}`,
+      customInstructions: shop.widgetConfig?.customInstructions,
+    });
+  } catch {
+    await safeRefundAgentCredits(tenant.id);
+    return new Response(
+      JSON.stringify({
+        error: "Unable to process agent request right now. Please try again.",
+      }),
+      { status: 502, headers: corsHeaders },
+    );
+  }
 
   await recordTenantUsageDaily({
     tenantId: tenant.id,

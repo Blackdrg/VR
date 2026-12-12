@@ -1,25 +1,82 @@
 (function () {
   "use strict";
 
+  function reportClientError(tag, err) {
+    try {
+      var dsn =
+        (typeof window !== "undefined" && window.__GIMIK_SENTRY_DSN__) || "";
+      if (!dsn) return;
+      var parsed = new URL(dsn);
+      var key = parsed.username;
+      var projectId = parsed.pathname.replace(/^\/+/, "");
+      if (!key || !projectId) return;
+      fetch(parsed.protocol + "//" + parsed.host + "/api/" + projectId + "/store/", {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Sentry-Auth":
+            "Sentry sentry_version=7, sentry_key=" + key + ", sentry_client=gimik-widget/1.0",
+        },
+        body: JSON.stringify({
+          platform: "javascript",
+          level: "error",
+          logger: tag,
+          message: tag + ": " + (err && err.message ? err.message : String(err || "unknown")),
+        }),
+      }).catch(function () {});
+    } catch (e) {
+      // Never throw from optional telemetry
+    }
+  }
+
   function initWidget(root) {
     if (!root || root.dataset.faqBound === "true") return;
     root.dataset.faqBound = "true";
 
     var productId = root.dataset.productId;
     var proxyBase = root.dataset.proxyBase || "/apps/faq-buster";
-    var headingEl = root.querySelector("[data-faq-heading]");
-    var chipsEl = root.querySelector("[data-faq-chips]");
-    var formEl = root.querySelector("[data-faq-form]");
-    var inputEl = root.querySelector("[data-faq-input]");
-    var submitEl = root.querySelector("[data-faq-submit]");
-    var loadingEl = root.querySelector("[data-faq-loading]");
-    var answerWrapEl = root.querySelector("[data-faq-answer-wrap]");
-    var answerEl = root.querySelector("[data-faq-answer]");
-    var feedbackEl = root.querySelector("[data-faq-feedback]");
-    var thanksEl = root.querySelector("[data-vote-thanks]");
-    var fallbackEl = root.querySelector("[data-faq-fallback]");
-    var popularEl = root.querySelector("[data-faq-popular]");
-    var popularListEl = root.querySelector("[data-faq-popular-list]");
+
+    // Encapsulate widget markup inside Shadow DOM when supported so merchant CSS cannot break styling
+    var domRoot = root;
+    if (root.attachShadow && !root.shadowRoot) {
+      try {
+        var shadow = root.attachShadow({ mode: "open" });
+        var sheetLink = document.querySelector('link[href*="faq-widget.css"]');
+        if (sheetLink) {
+          var clonedLink = document.createElement("link");
+          clonedLink.rel = "stylesheet";
+          clonedLink.href = sheetLink.href;
+          shadow.appendChild(clonedLink);
+        }
+        var wrapper = document.createElement("div");
+        wrapper.className = root.className;
+        if (root.getAttribute("style")) {
+          wrapper.setAttribute("style", root.getAttribute("style"));
+        }
+        while (root.firstChild) {
+          wrapper.appendChild(root.firstChild);
+        }
+        shadow.appendChild(wrapper);
+        domRoot = wrapper;
+      } catch (e) {
+        domRoot = root;
+      }
+    }
+
+    var headingEl = domRoot.querySelector("[data-faq-heading]");
+    var chipsEl = domRoot.querySelector("[data-faq-chips]");
+    var formEl = domRoot.querySelector("[data-faq-form]");
+    var inputEl = domRoot.querySelector("[data-faq-input]");
+    var submitEl = domRoot.querySelector("[data-faq-submit]");
+    var loadingEl = domRoot.querySelector("[data-faq-loading]");
+    var answerWrapEl = domRoot.querySelector("[data-faq-answer-wrap]");
+    var answerEl = domRoot.querySelector("[data-faq-answer]");
+    var feedbackEl = domRoot.querySelector("[data-faq-feedback]");
+    var thanksEl = domRoot.querySelector("[data-vote-thanks]");
+    var fallbackEl = domRoot.querySelector("[data-faq-fallback]");
+    var popularEl = domRoot.querySelector("[data-faq-popular]");
+    var popularListEl = domRoot.querySelector("[data-faq-popular-list]");
 
     var currentLogId = null;
 
@@ -40,6 +97,7 @@
     }
 
     function hydrateConfig() {
+      var isDesignMode = Boolean(window.Shopify && window.Shopify.designMode);
       var url =
         proxyBase + "/config?productId=" + encodeURIComponent(productId || "");
       var controller =
@@ -61,11 +119,15 @@
         })
         .then(function (cfg) {
           if (!cfg) {
-            root.style.display = "none";
+            if (!isDesignMode) {
+              root.style.display = "none";
+            }
             return;
           }
           if (cfg.isEnabled === false) {
-            root.style.display = "none";
+            if (!isDesignMode) {
+              root.style.display = "none";
+            }
             return;
           }
           if (cfg.headingText && headingEl) {
@@ -76,9 +138,11 @@
           }
           if (cfg.accentColor) {
             root.style.setProperty("--faq-accent", cfg.accentColor);
+            domRoot.style.setProperty("--faq-accent", cfg.accentColor);
           }
           if (typeof cfg.borderRadiusPx === "number") {
             root.style.setProperty("--faq-radius", cfg.borderRadiusPx + "px");
+            domRoot.style.setProperty("--faq-radius", cfg.borderRadiusPx + "px");
           }
           if (chipsEl && Array.isArray(cfg.quickChips)) {
             var cleanChips = cfg.quickChips
@@ -140,10 +204,13 @@
             }
           }
         })
-        .catch(function () {
+        .catch(function (err) {
+          reportClientError("gimik_widget_config_failed", err);
           if (timeoutId) clearTimeout(timeoutId);
-          // Graceful outage mode: hide widget cleanly if App Proxy times out or fails
-          root.style.display = "none";
+          // Graceful outage mode: hide widget cleanly if App Proxy times out or fails (never hide in Theme Editor)
+          if (!isDesignMode) {
+            root.style.display = "none";
+          }
         });
     }
 
@@ -221,7 +288,8 @@
             // ignore storage errors in private browsing
           }
         })
-        .catch(function () {
+        .catch(function (err) {
+          reportClientError("gimik_widget_ask_failed", err);
           if (loadingEl) loadingEl.hidden = true;
           if (submitEl) submitEl.disabled = false;
           if (fallbackEl) {
@@ -300,44 +368,54 @@
       }
     });
 
-    // Also intercept AJAX fetch('/cart/add.js') used by modern Shopify themes
-    if (window.fetch && !window.__faqBusterFetchPatched) {
-      window.__faqBusterFetchPatched = true;
-      var origFetch = window.fetch;
-      window.fetch = function (resource) {
-        try {
-          var urlStr =
-            typeof resource === "string"
-              ? resource
-              : resource && resource.url
-                ? resource.url
-                : resource && resource.href
-                  ? resource.href
-                  : "";
-          if (urlStr.indexOf("/cart/add") !== -1) {
-            recordAtcAttribution();
+    // Non-invasive fallback for AJAX/XHR cart apps (e.g. Rebuy, UpCart, Klaviyo) without monkeypatching window.fetch
+    if (typeof PerformanceObserver !== "undefined" && !root.__faqBusterPerfBound) {
+      root.__faqBusterPerfBound = true;
+      try {
+        var perfObserver = new PerformanceObserver(function (list) {
+          var entries = list.getEntries();
+          for (var i = 0; i < entries.length; i++) {
+            if (entries[i].name && entries[i].name.indexOf("/cart/add") !== -1) {
+              recordAtcAttribution();
+              break;
+            }
           }
-        } catch (e) {
-          // ignore
-        }
-        return origFetch.apply(this, arguments);
-      };
+        });
+        perfObserver.observe({ entryTypes: ["resource"] });
+      } catch (e) {
+        // Ignore PerformanceObserver errors in unsupported environments
+      }
     }
+
+    document.addEventListener("click", function (e) {
+      var target = e.target && e.target.closest
+        ? e.target.closest('button[name="add"], [type="submit"][name="add"], .product-form__submit, [data-add-to-cart]')
+        : null;
+      if (target) {
+        recordAtcAttribution();
+      }
+    });
 
     hydrateConfig();
   }
 
-  function boot() {
-    document
-      .querySelectorAll(".faq-buster-card")
-      .forEach(function (el) {
-        initWidget(el);
-      });
+  function mountFaqWidgets(root) {
+    var scope = root && root.querySelectorAll ? root : document;
+    scope.querySelectorAll(".faq-buster-card").forEach(function (el) {
+      if (el.shadowRoot || el.dataset.faqBound === "true") return;
+      initWidget(el);
+    });
   }
 
+  document.addEventListener("shopify:section:load", function (e) {
+    mountFaqWidgets((e && e.target) || document);
+  });
+
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", boot);
+    document.addEventListener("DOMContentLoaded", function () {
+      mountFaqWidgets(document);
+    });
   } else {
-    boot();
+    mountFaqWidgets(document);
   }
 })();

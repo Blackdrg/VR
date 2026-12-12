@@ -13,4 +13,12 @@ if (process.env.NODE_ENV !== "production") {
 
 const prisma = global.prismaGlobal ?? new PrismaClient();
 
+if (typeof process !== "undefined" && typeof process.once === "function") {
+  const shutdown = () => {
+    prisma.$disconnect().catch(() => {});
+  };
+  process.once("SIGTERM", shutdown);
+  process.once("SIGINT", shutdown);
+}
+
 export default prisma;

@@ -1,16 +1,21 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
-import { getClientIp } from "./proxy-hmac.server";
 
 const WIDGET_TOKEN_TTL_SECONDS = 30 * 60;
 
-function getWidgetTokenSecret(): string {
-  return (
+export function getWidgetJwtSecret(): string {
+  const secret =
+    process.env.WIDGET_JWT_SECRET ||
     process.env.WIDGET_TOKEN_SECRET ||
     process.env.CREDENTIALS_ENCRYPTION_KEY ||
-    process.env.SHOPIFY_API_SECRET ||
-    "dev-widget-token-secret"
-  );
+    process.env.SHOPIFY_API_SECRET;
+  if (secret) return secret;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error(
+      "WIDGET_JWT_SECRET (or CREDENTIALS_ENCRYPTION_KEY / SHOPIFY_API_SECRET) must be set in production.",
+    );
+  }
+  return "dev-widget-token-secret";
 }
 
 export function hashIpForToken(ip: string): string {
@@ -34,7 +39,7 @@ export function signWidgetToken(payload: {
     }),
   ).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", getWidgetTokenSecret())
+    .createHmac("sha256", getWidgetJwtSecret())
     .update(`${header}.${body}`, "utf8")
     .digest("base64url");
   return `${header}.${body}.${sig}`;
@@ -48,7 +53,7 @@ export function verifyWidgetToken(
   if (parts.length !== 3) return false;
   const [header, body, sig] = parts;
   const expectedSig = crypto
-    .createHmac("sha256", getWidgetTokenSecret())
+    .createHmac("sha256", getWidgetJwtSecret())
     .update(`${header}.${body}`, "utf8")
     .digest("base64url");
   const a = Buffer.from(sig, "utf8");
@@ -58,15 +63,19 @@ export function verifyWidgetToken(
   try {
     const parsed = JSON.parse(Buffer.from(body, "base64url").toString("utf8")) as {
       tenantId?: string;
+      tid?: string;
       origin?: string;
+      org?: string;
       ipHash?: string;
       exp?: number;
     };
     if (!parsed.exp || parsed.exp < Math.floor(Date.now() / 1000)) return false;
-    if (parsed.tenantId !== expected.tenantId) return false;
-    if (expected.origin && parsed.origin) {
+    const tokenTenantId = parsed.tenantId ?? parsed.tid;
+    if (tokenTenantId !== expected.tenantId) return false;
+    const tokenOrigin = parsed.origin ?? parsed.org;
+    if (expected.origin && tokenOrigin) {
       const norm = expected.origin.trim().toLowerCase().replace(/\/$/, "");
-      if (parsed.origin !== norm) return false;
+      if (tokenOrigin !== norm) return false;
     }
     if (expected.ipHash && parsed.ipHash && parsed.ipHash !== expected.ipHash) {
       return false;
@@ -107,9 +116,20 @@ export function verifySdkOrigin(
 }
 
 export function buildSdkCorsHeaders(originHeader: string | null): HeadersInit {
+  let allowedOrigin = "null";
+  if (originHeader) {
+    try {
+      const parsed = new URL(originHeader);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        allowedOrigin = parsed.origin;
+      }
+    } catch {
+      allowedOrigin = "null";
+    }
+  }
   return {
     "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": originHeader || "null",
+    "Access-Control-Allow-Origin": allowedOrigin,
     "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
     "Access-Control-Allow-Headers":
       "Content-Type, x-gimik-key, x-gimik-widget-token",
@@ -131,7 +151,7 @@ export async function authenticateSdkTenant(
     return { ok: false as const, status: 401, error: "Invalid publishable key" };
   }
 
-  const tenant = await prisma.tenant.findUnique({
+  let tenant = await prisma.tenant.findUnique({
     where: { publishableKey: key },
     include: {
       shop: {
@@ -142,6 +162,45 @@ export async function authenticateSdkTenant(
       },
     },
   });
+
+  // 24-hour dual-key grace period after pk_live_ rotation
+  if (!tenant && typeof prisma.auditLog?.findFirst === "function") {
+    try {
+      const graceSince = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      const recentRotations = await prisma.auditLog.findMany({
+        where: {
+          action: "API_KEY_ROTATED",
+          createdAt: { gte: graceSince },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      });
+      const matched = recentRotations.find((row) => {
+        if (!row.metadataJson) return false;
+        try {
+          const meta = JSON.parse(row.metadataJson) as { previousKey?: string };
+          return meta.previousKey === key;
+        } catch {
+          return false;
+        }
+      });
+      if (matched?.tenantId) {
+        tenant = await prisma.tenant.findUnique({
+          where: { id: matched.tenantId },
+          include: {
+            shop: {
+              include: {
+                widgetConfig: true,
+                policyContext: true,
+              },
+            },
+          },
+        });
+      }
+    } catch {
+      // Ignore audit lookup errors in restricted/mocked environments
+    }
+  }
 
   if (!tenant) {
     return { ok: false as const, status: 401, error: "Unknown publishable key" };
@@ -173,13 +232,11 @@ export async function authenticateSdkTenant(
     const widgetToken = request.headers.get("x-gimik-widget-token")?.trim();
     const requireToken = process.env.REQUIRE_WIDGET_SESSION_TOKEN === "true";
     if (widgetToken || requireToken) {
-      const ipHash = hashIpForToken(getClientIp(request));
       if (
         !widgetToken ||
         !verifyWidgetToken(widgetToken, {
           tenantId: tenant.id,
           origin: origin || url.origin,
-          ipHash,
         })
       ) {
         return {

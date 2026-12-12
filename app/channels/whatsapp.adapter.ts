@@ -6,7 +6,9 @@ import type {
   OutboundChannelPayload,
 } from "./channel.types";
 
-const GRAPH_API_VERSION = "v21.0";
+export function getMetaGraphApiVersion(): string {
+  return process.env.META_GRAPH_API_VERSION || "v27.0";
+}
 const WINDOW_MS = 24 * 60 * 60 * 1000;
 const OPT_OUT_KEYWORDS = new Set(["STOP", "UNSUBSCRIBE", "CANCEL", "END", "QUIT"]);
 const OPT_IN_KEYWORDS = new Set(["START", "SUBSCRIBE", "RESUME"]);
@@ -21,7 +23,7 @@ async function sendMetaPayload(
   payload: Record<string, unknown>,
 ) {
   const res = await fetch(
-    `https://graph.facebook.com/${GRAPH_API_VERSION}/${encodeURIComponent(config.phoneNumberId)}/messages`,
+    `https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(config.phoneNumberId)}/messages`,
     {
       method: "POST",
       headers: {
@@ -288,7 +290,7 @@ export class WhatsAppChannelAdapter implements ChannelAdapter {
         };
 
     const res = await fetch(
-      `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneNumberId)}/messages`,
+      `https://graph.facebook.com/${getMetaGraphApiVersion()}/${encodeURIComponent(phoneNumberId)}/messages`,
       {
         method: "POST",
         headers: {

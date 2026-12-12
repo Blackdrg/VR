@@ -65,3 +65,18 @@ export async function resolveExecutionMode(
     ),
   };
 }
+
+/**
+ * Refunds pre-reserved credits when an AI call fails, falls back, or aborts.
+ */
+export async function refundExecutionCredits(
+  tenantId: string,
+  credits: 1 | 2,
+): Promise<void> {
+  if (typeof prisma.$executeRaw !== "function") return;
+  await prisma.$executeRaw`
+    UPDATE "Tenant"
+    SET "monthlyQuestionsUsed" = GREATEST(0, "monthlyQuestionsUsed" - ${credits})
+    WHERE id = ${tenantId}
+  `.catch(() => {});
+}

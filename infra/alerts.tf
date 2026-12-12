@@ -141,3 +141,51 @@ resource "google_monitoring_alert_policy" "ai_p95_latency" {
     content   = "p95 latency for `gemini.ask` or `gemini.agent` exceeded **2.5s** for 5 minutes. Verify Gemini API status and check whether semantic `FaqCache` hit rate dropped."
   }
 }
+
+# ── 5. Dead-Man's Switch: Critical Cron Log-Absence Alerts ──────────────────
+resource "google_logging_metric" "cron_heartbeat" {
+  name   = "gimik_cron_heartbeat"
+  filter = <<-EOT
+    resource.type="cloud_run_revision"
+    resource.labels.service_name="${google_cloud_run_v2_service.api.name}"
+    httpRequest.requestMethod="POST"
+    httpRequest.status=200
+    (httpRequest.requestUrl:"/cron/retention-purge" OR httpRequest.requestUrl:"/cron/catalog-sync" OR httpRequest.requestUrl:"/cron/billing-maintenance")
+  EOT
+
+  metric_descriptor {
+    metric_kind = "DELTA"
+    value_type  = "INT64"
+  }
+}
+
+resource "google_monitoring_alert_policy" "cron_deadmans_switch" {
+  display_name = "Gimik Cron Dead-Man's Switch (Missing Execution > 26h)"
+  combiner     = "OR"
+  enabled      = true
+
+  conditions {
+    display_name = "No successful cron execution in 26 hours"
+    condition_absent {
+      filter = <<-EOT
+        resource.type="cloud_run_revision"
+        AND metric.type="logging.googleapis.com/user/${google_logging_metric.cron_heartbeat.name}"
+      EOT
+      duration = "93600s" # 26 hours
+      trigger {
+        count = 1
+      }
+    }
+  }
+
+  alert_strategy {
+    auto_close = "1800s"
+  }
+
+  notification_channels = [google_monitoring_notification_channel.slack_alerts.id]
+
+  documentation {
+    mime_type = "text/markdown"
+    content   = "No 200 OK cron execution was observed for `/cron/retention-purge`, `/cron/catalog-sync`, or `/cron/billing-maintenance` in 26 hours. Check Cloud Scheduler OIDC auth and `CRON_SECRET`."
+  }
+}

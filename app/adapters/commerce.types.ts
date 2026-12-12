@@ -41,6 +41,10 @@ export interface CartLineInput {
 export interface CartCheckoutResult {
   checkoutUrl: string;
   itemCount: number;
+  ajaxAdd?: {
+    endpoint: string;
+    items: Array<{ id: number; quantity: number }>;
+  };
 }
 
 export interface OrderStatusResult {
