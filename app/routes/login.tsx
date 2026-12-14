@@ -88,12 +88,16 @@ export default function StandaloneLoginPage() {
   const actionData = useActionData<typeof action>();
 
   return (
+    <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "60px 20px", boxSizing: "border-box" }}>
     <main
       style={{
         maxWidth: "460px",
-        margin: "60px auto",
-        padding: "0 20px",
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        margin: "0 auto",
+        padding: "28px",
+        background: "#ffffff",
+        border: "1px solid rgba(15, 23, 42, 0.08)",
+        borderRadius: "12px",
+        fontFamily: "Inter, system-ui, -apple-system, sans-serif",
         color: "#111827",
       }}
     >
@@ -171,5 +175,6 @@ export default function StandaloneLoginPage() {
         <a href="/">Sign in with Shopify</a>
       </p>
     </main>
+    </div>
   );
 }

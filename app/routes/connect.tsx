@@ -114,7 +114,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     publishableKey,
     webhookSecret,
     webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(parsedHost)}`,
-    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/gimik-sdk.js" defer></script>`,
+    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/v1/gimik-sdk.js" defer></script>`,
   };
 };
 
@@ -122,12 +122,17 @@ export default function ConnectStorePage() {
   const data = useActionData<typeof action>();
 
   return (
+    <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "40px 20px", boxSizing: "border-box" }}>
     <main
       style={{
         maxWidth: "680px",
-        margin: "40px auto",
-        padding: "0 20px",
-        fontFamily: "system-ui, sans-serif",
+        margin: "0 auto",
+        padding: "28px",
+        background: "#ffffff",
+        border: "1px solid rgba(15, 23, 42, 0.08)",
+        borderRadius: "12px",
+        fontFamily: "Inter, system-ui, sans-serif",
+        color: "#0f172a",
       }}
     >
       <h1>Connect Your Store to Gimik Omnichannel AI</h1>
@@ -284,5 +289,6 @@ export default function ConnectStorePage() {
         </button>
       </Form>
     </main>
+    </div>
   );
 }
