@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   BookOpen,
@@ -12,9 +12,7 @@ import {
   CheckCircle2,
   Database,
   FileText,
-  Play,
   RefreshCw,
-  Save,
   Star,
   Trash2,
   Upload,
@@ -28,12 +26,20 @@ import {
   ingestSizeChart,
   syncJudgeMeProductReviews,
 } from "../services/knowledge-ingest.server";
+import {
+  checkDailyTenantLlmCircuitBreaker,
+  checkRateLimitAsync,
+} from "../services/ratelimit.server";
 import { startBackgroundSync } from "../services/sync.server";
 import { resolveAdminContext } from "../utils/admin-session.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const url = new URL(request.url);
+  if (url.searchParams.get("tab") === "ai") {
+    throw redirect("/app/ai");
+  }
   const ctx = await resolveAdminContext(request);
   const { shop, tenantId, platform } = ctx;
 
@@ -310,13 +316,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "testSandbox") {
+    const rate = await checkRateLimitAsync(`sandbox:${tenantId}`, 20, 60_000);
+    if (!rate.allowed) {
+      return { ok: false, message: "Sandbox rate limit reached. Please wait a minute." };
+    }
     const productId = String(formData.get("productId") || "");
     const question = String(formData.get("question") || "").trim();
     const draftInstructions = String(formData.get("customInstructions") || "");
     const tone = String(formData.get("tone") || "").trim();
     const bypassCache = formData.get("bypassCache") === "on";
-    if (!question) {
-      return { ok: false, message: "Enter a test question." };
+    if (!question || question.length > 500) {
+      return { ok: false, message: "Enter a test question (1-500 characters)." };
     }
     const product = await prisma.productContext.findFirst({
       where: { shopId: shop.id, ...(productId ? { id: productId } : {}) },
@@ -341,6 +351,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const combinedInstructions = tone
       ? `[Tone: ${tone}] ${draftInstructions.replace(/^\[Tone:\s*[^\]]+\]\s*/i, "")}`.slice(0, 500)
       : draftInstructions;
+    const cb = await checkDailyTenantLlmCircuitBreaker(tenantId);
+    if (!cb.allowed) {
+      return {
+        ok: false,
+        message: "Daily tenant AI circuit breaker reached. Try again tomorrow or test cached questions.",
+      };
+    }
     const res = await generateGroundedAnswer({
       question,
       productTitle: product?.title || "Store Product",
@@ -370,28 +387,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return { ok: false, message: "Unknown action" };
 };
 
-type SubTab = "catalog" | "documents" | "ai";
+type SubTab = "catalog" | "documents";
 
 const cardStyle: React.CSSProperties = {
   background: "#ffffff",
-  border: "1px solid #e2e8f0",
+  border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
+  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
 };
 
 export default function KnowledgeAndAiPage() {
   const data = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
-  const initialTab = (searchParams.get("tab") as SubTab) || "catalog";
+  const rawTab = searchParams.get("tab");
+  const initialTab: SubTab = rawTab === "documents" ? "documents" : "catalog";
   const [tab, setTab] = useState<SubTab>(initialTab);
 
   const fetcher = useFetcher<typeof action>();
-  const sandboxFetcher = useFetcher<typeof action>();
+  const isBusy = fetcher.state !== "idle";
 
-  const [instructions, setInstructions] = useState(data.customInstructions);
-  const [tone, setTone] = useState("Concise");
-  const [testProductId, setTestProductId] = useState(data.products[0]?.id ?? "");
-  const [testQuestion, setTestQuestion] = useState("Is this machine washable and what is your return policy?");
   const [dragOver, setDragOver] = useState(false);
 
   const sourceGroups = Array.from(
@@ -437,19 +452,69 @@ export default function KnowledgeAndAiPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
-          Knowledge &amp; AI
-        </h1>
-        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-          Manage catalog &amp; policy sync, upload PDF size charts &amp; manuals, sync Judge.me reviews, and tune AI behavior.
-        </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+            Knowledge Base
+          </h1>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+            Manage catalog &amp; policy sync, upload PDF size charts &amp; manuals, and ingest Judge.me or Loox reviews.
+          </p>
+        </div>
+        <Link
+          to="/app/ai"
+          style={{
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            padding: "8px 12px",
+            borderRadius: "8px",
+            border: "1px solid #d1d5db",
+            background: "#ffffff",
+            color: "#0f172a",
+            fontSize: "12.5px",
+            fontWeight: 600,
+            textDecoration: "none",
+          }}
+        >
+          <Bot size={14} color="#0f766e" />
+          Open AI Studio →
+        </Link>
+      </div>
+
+      {/* Knowledge Health Bar */}
+      <div
+        className="gimik-card-elevated"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: "12px",
+          padding: "12px 16px",
+        }}
+      >
+        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12.5px", color: "#475569" }}>
+          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.productCount}</strong> Products</span>
+          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.chunks.length}</strong> Indexed Chunks</span>
+          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.cacheCount}</strong> Cached FAQs</span>
+        </div>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          <span className={`gimik-pill-badge ${data.hasShippingPolicy ? "is-success" : "is-warn"}`}>
+            Shipping Policy {data.hasShippingPolicy ? "✓" : "Missing"}
+          </span>
+          <span className={`gimik-pill-badge ${data.hasRefundPolicy ? "is-success" : "is-warn"}`}>
+            Return Policy {data.hasRefundPolicy ? "✓" : "Missing"}
+          </span>
+          <span className={`gimik-pill-badge ${data.hasPrivacyPolicy ? "is-success" : "is-warn"}`}>
+            Privacy Policy {data.hasPrivacyPolicy ? "✓" : "Missing"}
+          </span>
+        </div>
       </div>
 
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
         {tabBtn("catalog", "Catalog & Policies", Database)}
         {tabBtn("documents", "Documents & Reviews", FileText)}
-        {tabBtn("ai", "AI Brain & Sandbox", Bot)}
       </div>
 
       {fetcher.data?.message && (
@@ -612,6 +677,7 @@ export default function KnowledgeAndAiPage() {
                 <input type="file" name="pdfFile" accept="application/pdf" required />
                 <button
                   type="submit"
+                  disabled={isBusy}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -624,11 +690,12 @@ export default function KnowledgeAndAiPage() {
                     color: "#ffffff",
                     fontSize: "13px",
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: isBusy ? "wait" : "pointer",
+                    opacity: isBusy ? 0.7 : 1,
                   }}
                 >
                   <Upload size={14} />
-                  Upload &amp; Index PDF
+                  {isBusy ? "Uploading & Indexing..." : "Upload & Index PDF"}
                 </button>
               </fetcher.Form>
             </section>
@@ -701,6 +768,7 @@ export default function KnowledgeAndAiPage() {
                 </label>
                 <button
                   type="submit"
+                  disabled={isBusy}
                   style={{
                     display: "inline-flex",
                     alignItems: "center",
@@ -713,11 +781,12 @@ export default function KnowledgeAndAiPage() {
                     color: "#ffffff",
                     fontSize: "13px",
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: isBusy ? "wait" : "pointer",
+                    opacity: isBusy ? 0.7 : 1,
                   }}
                 >
                   <RefreshCw size={14} />
-                  Sync Reviews
+                  {isBusy ? "Syncing Reviews..." : "Sync Reviews"}
                 </button>
               </fetcher.Form>
             </section>
@@ -899,182 +968,6 @@ export default function KnowledgeAndAiPage() {
         </div>
       )}
 
-      {/* Sub-tab 3: Split-Screen AI Brain & Sandbox */}
-      {tab === "ai" && (
-        <div className="gimik-ai-split">
-          <section style={cardStyle}>
-            <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
-              Custom Store Instructions &amp; Tone
-            </h2>
-            <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
-              Guide how the AI speaks and add store-wide rules (e.g., holiday shipping cutoffs or sizing advice).
-            </p>
-            <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <input type="hidden" name="intent" value="publishInstructions" />
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                AI Tone
-                <select
-                  name="tone"
-                  value={tone}
-                  onChange={(e) => setTone(e.target.value)}
-                  style={{
-                    width: "100%",
-                    marginTop: "4px",
-                    padding: "8px",
-                    borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                  }}
-                >
-                  <option value="Concise">Concise</option>
-                  <option value="Friendly">Friendly</option>
-                  <option value="Technical">Technical</option>
-                </select>
-              </label>
-              <textarea
-                name="customInstructions"
-                rows={6}
-                maxLength={500}
-                value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
-                placeholder="e.g. Friendly, concise tone. Mention free 30-day exchanges on all apparel."
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  borderRadius: "8px",
-                  border: "1px solid #d1d5db",
-                  fontSize: "13.5px",
-                  boxSizing: "border-box",
-                }}
-              />
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <span style={{ fontSize: "12px", color: "#64748b" }}>
-                  {instructions.length} / 500 chars
-                </span>
-                <button
-                  type="submit"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "9px 14px",
-                    borderRadius: "8px",
-                    border: "none",
-                    background: "#0f172a",
-                    color: "#ffffff",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
-                >
-                  <Save size={14} />
-                  Publish Live
-                </button>
-              </div>
-            </fetcher.Form>
-          </section>
-
-          <section style={cardStyle}>
-            <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
-              Live AI Sandbox
-            </h2>
-            <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
-              Test your draft instructions against any synced product before publishing live.
-            </p>
-            <sandboxFetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              <input type="hidden" name="intent" value="testSandbox" />
-              <input type="hidden" name="customInstructions" value={instructions} />
-              <input type="hidden" name="tone" value={tone} />
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Test Product
-                <select
-                  name="productId"
-                  value={testProductId}
-                  onChange={(e) => setTestProductId(e.target.value)}
-                  style={{
-                    width: "100%",
-                    marginTop: "4px",
-                    padding: "8px",
-                    borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                  }}
-                >
-                  {data.products.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Shopper Question
-                <input
-                  type="text"
-                  name="question"
-                  value={testQuestion}
-                  onChange={(e) => setTestQuestion(e.target.value)}
-                  style={{
-                    width: "100%",
-                    marginTop: "4px",
-                    padding: "8px",
-                    borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    boxSizing: "border-box",
-                  }}
-                />
-              </label>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "#334155" }}>
-                <input type="checkbox" name="bypassCache" defaultChecked />
-                Bypass FAQ cache (test live draft instructions)
-              </label>
-              <button
-                type="submit"
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "6px",
-                  padding: "9px 14px",
-                  borderRadius: "8px",
-                  border: "1px solid #0f172a",
-                  background: "#ffffff",
-                  color: "#0f172a",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                <Play size={14} />
-                {sandboxFetcher.state !== "idle" ? "Testing..." : "Run Test"}
-              </button>
-            </sandboxFetcher.Form>
-
-            {sandboxFetcher.data?.sandboxReply && (
-              <div
-                style={{
-                  marginTop: "14px",
-                  padding: "12px",
-                  borderRadius: "8px",
-                  background: "#f8fafc",
-                  border: "1px solid #e2e8f0",
-                }}
-              >
-                <div style={{ display: "flex", gap: "8px", alignItems: "center", fontSize: "11.5px", fontWeight: 600, color: "#64748b", marginBottom: "6px", flexWrap: "wrap" }}>
-                  <span>{sandboxFetcher.data.sandboxModel}</span>
-                  {typeof sandboxFetcher.data.sandboxLatencyMs === "number" && (
-                    <span>· {sandboxFetcher.data.sandboxLatencyMs} ms</span>
-                  )}
-                  {sandboxFetcher.data.sandboxFallback && (
-                    <span style={{ color: "#b45309" }}>· Fallback Triggered</span>
-                  )}
-                </div>
-                <div style={{ fontSize: "13.5px", color: "#0f172a", lineHeight: 1.5 }}>
-                  {sandboxFetcher.data.sandboxReply}
-                </div>
-              </div>
-            )}
-          </section>
-        </div>
-      )}
     </div>
   );
 }

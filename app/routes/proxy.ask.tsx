@@ -10,6 +10,7 @@ import {
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
 import { retrieveKnowledgeContext } from "../services/knowledge-ingest.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
+import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
@@ -62,10 +63,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return jsonResponse({ error: "Missing shop parameter" }, 400);
   }
 
-  // IP Rate Limit: 10 requests/min across all proxy mutations (distributed via Upstash when configured)
+  // IP Rate Limit: 10 requests/min + Shop Burst Limit: 60 requests/min
   const ip = getClientIp(request);
   const rate = await checkRateLimitAsync(ip);
-  if (!rate.allowed) {
+  const shopBurst = await checkRateLimitAsync(`shop:${shopDomain}`, 60, 60_000);
+  if (!rate.allowed || !shopBurst.allowed) {
     return jsonResponse(
       { error: "Too many requests. Please wait a minute and try again." },
       429,
@@ -173,6 +175,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const shop = quota.shop;
   const shopifyProductId = normalizeProductGid(String(rawProductId));
   const selectedVariantId = normalizeVariantNumericId(body.variantId);
+  const locale = typeof body.locale === "string" ? body.locale : null;
 
   // 1. Check Normalized Q&A Cache
   const cacheLookup = await lookupCachedAnswer(
@@ -214,6 +217,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   // 2. Cache Miss: Assemble context and invoke Gemini Flash-Lite
+  if (
+    shop.tenantId &&
+    typeof ratelimitService.checkDailyTenantLlmCircuitBreaker === "function"
+  ) {
+    const cb = await ratelimitService.checkDailyTenantLlmCircuitBreaker(
+      shop.tenantId,
+    );
+    if (!cb.allowed) {
+      return jsonResponse({
+        limitReached: true,
+        reason: "DAILY_CIRCUIT_BREAKER",
+        fallbackEmail: quota.fallbackEmail,
+      });
+    }
+  }
+
   const entitlements = getPlanEntitlements(shop.planTier);
   const selectedVariantSummary = findSelectedVariantSummary(
     product?.variantsJson,
@@ -252,6 +271,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       ? shop.widgetConfig?.customInstructions
       : null,
     allowMultiLanguage: entitlements.canMultiLanguage,
+    locale,
     supportEmail: quota.fallbackEmail,
   });
 

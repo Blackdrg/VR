@@ -50,7 +50,7 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
       title: state.storefrontPingVerified
         ? "Enable widget on your storefront (Live ping verified)"
         : "Enable widget on your storefront",
-      done: state.widgetEnabled && (state.storefrontPingVerified ?? true),
+      done: state.widgetEnabled,
       ctaLabel: state.floatingLauncherUrl
         ? "Activate 1-Click in Theme Editor"
         : state.themeEditorUrl

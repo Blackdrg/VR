@@ -1,0 +1,14 @@
+{
+  "faq_box": {
+    "name": "Preguntas Frecuentes IA",
+    "default_heading": "¿Tienes una pregunta sobre este producto?",
+    "default_placeholder": "Pregunta sobre talla, envío, devoluciones...",
+    "ask_button": "Preguntar",
+    "helpful_prompt": "¿Te resultó útil?",
+    "popular_questions": "Preguntas frecuentes"
+  },
+  "floating_launcher": {
+    "name": "Asistente de Compras IA",
+    "button_label": "Preguntar a la IA"
+  }
+}

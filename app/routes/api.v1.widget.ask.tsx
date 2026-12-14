@@ -19,6 +19,7 @@ async function safeRefundCredit(tenantId: string): Promise<void> {
   }
 }
 import { checkRateLimitAsync } from "../services/ratelimit.server";
+import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
@@ -54,6 +55,57 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return streamAskAction({ request, params: {}, context: {} } as ActionFunctionArgs);
   }
 
+  if (request.method === "PATCH") {
+    const patchAuth = await authenticateSdkTenant(request, {
+      skipWidgetTokenCheck: true,
+    });
+    if (!patchAuth.ok) {
+      return new Response(JSON.stringify({ error: patchAuth.error }), {
+        status: patchAuth.status,
+        headers: corsHeaders,
+      });
+    }
+    const patchShop = patchAuth.tenant.shop;
+    if (!patchShop) {
+      return new Response(
+        JSON.stringify({ error: "Store catalog not yet connected to this tenant." }),
+        { status: 404, headers: corsHeaders },
+      );
+    }
+    let patchBody: Record<string, unknown>;
+    try {
+      patchBody = (await request.json()) as Record<string, unknown>;
+    } catch {
+      return new Response(JSON.stringify({ error: "Invalid JSON body" }), {
+        status: 400,
+        headers: corsHeaders,
+      });
+    }
+    const logId =
+      typeof patchBody.logId === "string" ? patchBody.logId.trim() : "";
+    const vote = patchBody.helpfulVote;
+    if (!logId || logId.length > 64 || (vote !== 1 && vote !== -1)) {
+      return new Response(
+        JSON.stringify({ error: "Invalid feedback payload" }),
+        { status: 400, headers: corsHeaders },
+      );
+    }
+    const updated = await prisma.questionLog.updateMany({
+      where: { id: logId, shopId: patchShop.id, helpfulVote: null },
+      data: { helpfulVote: vote },
+    });
+    if (updated.count === 0) {
+      return new Response(
+        JSON.stringify({ error: "Question log not found or already rated" }),
+        { status: 404, headers: corsHeaders },
+      );
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: corsHeaders,
+    });
+  }
+
   const auth = await authenticateSdkTenant(request);
   if (!auth.ok) {
     return new Response(JSON.stringify({ error: auth.error }), {
@@ -63,13 +115,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const rate = await checkRateLimitAsync(getClientIp(request));
-  if (!rate.allowed) {
+  const tenantBurst = await checkRateLimitAsync(`tenant:${auth.tenant.id}`, 60, 60_000);
+  if (!rate.allowed || !tenantBurst.allowed) {
     return new Response(
       JSON.stringify({
         error: "Too many requests. Please wait a minute and try again.",
       }),
       { status: 429, headers: corsHeaders },
     );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 16_384) {
+    return new Response(JSON.stringify({ error: "Payload too large" }), {
+      status: 413,
+      headers: corsHeaders,
+    });
   }
 
   let body: Record<string, unknown>;
@@ -159,6 +220,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }),
       { status: 200, headers: corsHeaders },
     );
+  }
+
+  if (typeof ratelimitService.checkDailyTenantLlmCircuitBreaker === "function") {
+    const cb = await ratelimitService.checkDailyTenantLlmCircuitBreaker(tenant.id);
+    if (!cb.allowed) {
+      await safeRefundCredit(tenant.id);
+      return new Response(
+        JSON.stringify({
+          limitReached: true,
+          mode: "CACHE_ONLY",
+          reason: "DAILY_CIRCUIT_BREAKER",
+          fallbackEmail:
+            tenant.supportEmail || shop.supportEmail || "support@example.com",
+        }),
+        { status: 200, headers: corsHeaders },
+      );
+    }
   }
 
   const entitlements = getPlanEntitlements(tenant.planTier);

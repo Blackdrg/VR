@@ -3,6 +3,25 @@
   Renders on homepage, collections, product, and cart pages.
 {% endcomment %}
 
+{% assign setting_key = block.settings.publishable_key | strip %}
+{% assign meta_key = shop.metafields.gimik_faq.publishable_key.value | strip %}
+{% if setting_key != blank %}
+  {% assign resolved_key = setting_key %}
+{% else %}
+  {% assign resolved_key = meta_key %}
+{% endif %}
+
+{% assign setting_api_base = block.settings.api_base | strip %}
+{% assign meta_api_base = shop.metafields.gimik_faq.api_base.value | strip %}
+{% if setting_api_base != blank %}
+  {% assign resolved_api_base = setting_api_base %}
+{% elsif meta_api_base != blank %}
+  {% assign resolved_api_base = meta_api_base %}
+{% else %}
+  {% assign resolved_api_base = "" %}
+{% endif %}
+
+{% if resolved_key != blank %}
 <div id="gimik-floating-launcher" style="position:fixed;bottom:16px;right:16px;max-width:calc(100vw - 32px);z-index:9999;font-family:system-ui,-apple-system,sans-serif;">
   <button
     type="button"
@@ -23,15 +42,15 @@
     style="position:absolute;bottom:56px;right:0;width:min(360px,calc(100vw - 32px));max-height:calc(100vh - 96px);max-height:calc(100dvh - 96px);overflow-y:auto;box-shadow:0 12px 32px rgba(0,0,0,0.18);border-radius:12px;background:#ffffff;"
   >
     <div
-      data-gimik-key="{{ block.settings.publishable_key }}"
+      data-gimik-key="{{ resolved_key }}"
       data-product-id="{% if product %}{{ product.id }}{% else %}STOREWIDE{% endif %}"
-      data-api-base="{{ block.settings.api_base }}"
+      data-api-base="{{ resolved_api_base }}"
       data-mode="chat"
     ></div>
   </div>
 </div>
 
-<script src="{{ block.settings.api_base }}/sdk/gimik-sdk.js" defer></script>
+<script src="{{ resolved_api_base }}/sdk/gimik-sdk.js" defer></script>
 <script>
   (function () {
     var btn = document.getElementById("gimik-launcher-btn");
@@ -48,6 +67,7 @@
     });
   })();
 </script>
+{% endif %}
 
 {% schema %}
 {
@@ -63,12 +83,14 @@
     {
       "type": "text",
       "id": "publishable_key",
-      "label": "Gimik Publishable Key (pk_live_...)"
+      "label": "Gimik Publishable Key (optional override)",
+      "info": "Auto-filled after app sync; leave blank unless overriding."
     },
     {
       "type": "text",
       "id": "api_base",
-      "label": "App API Base URL"
+      "label": "App API Base URL (optional override)",
+      "info": "Auto-filled after app sync; leave blank unless overriding."
     },
     {
       "type": "color",

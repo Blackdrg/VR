@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -12,8 +13,11 @@ import {
   DollarSign,
   HelpCircle,
   IndianRupee,
+  Loader2,
   MessageSquare,
+  Play,
   RefreshCw,
+  Sparkles,
   ThumbsUp,
   Zap,
 } from "lucide-react";
@@ -143,6 +147,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       themeEditorUrl,
       floatingLauncherUrl,
     },
+    products: await prisma.productContext.findMany({
+      where: { shopId: shop.id },
+      take: 15,
+      select: { id: true, title: true },
+    }),
   };
 };
 
@@ -171,6 +180,46 @@ export default function OverviewPage() {
   const data = useLoaderData<typeof loader>();
   const syncFetcher = useFetcher<typeof action>();
   const isSyncing = syncFetcher.state !== "idle";
+  const [quickProductId, setQuickProductId] = useState(data.products[0]?.id ?? "");
+  const [quickQuestion, setQuickQuestion] = useState("");
+  const [quickLoading, setQuickLoading] = useState(false);
+  const [quickResult, setQuickResult] = useState<{
+    reply: string;
+    model: string;
+    latencyMs: number;
+  } | null>(null);
+
+  const runQuickAsk = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickQuestion.trim() || quickLoading) return;
+    setQuickLoading(true);
+    try {
+      const fd = new FormData();
+      fd.set("intent", "testSandbox");
+      fd.set("productId", quickProductId);
+      fd.set("question", quickQuestion.trim());
+      const res = await fetch("/api/admin/sandbox", {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: fd,
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        sandboxReply?: string;
+        sandboxModel?: string;
+        sandboxLatencyMs?: number;
+      };
+      if (json.ok && json.sandboxReply) {
+        setQuickResult({
+          reply: json.sandboxReply,
+          model: json.sandboxModel || "AI",
+          latencyMs: json.sandboxLatencyMs ?? 0,
+        });
+      }
+    } finally {
+      setQuickLoading(false);
+    }
+  };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
@@ -236,66 +285,155 @@ export default function OverviewPage() {
       )}
 
       {/* 4-Card KPI Strip */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 210px), 1fr))",
-          gap: "14px",
-        }}
-      >
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 600 }}>
+      <div className="gimik-kpi-4col">
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">
             <MessageSquare size={14} />
             <span>Questions (30d)</span>
           </div>
-          <div style={{ fontSize: "26px", fontWeight: 700, marginTop: "8px", color: "#0f172a" }}>
+          <div className="gimik-kpi-value">
             {data.total30d.toLocaleString()}
           </div>
-          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+          <div className="gimik-kpi-sub">
             {data.atcCount30d} add-to-cart events
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 600 }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">
             <Zap size={14} />
             <span>Cache Hit Rate</span>
           </div>
-          <div style={{ fontSize: "26px", fontWeight: 700, marginTop: "8px", color: "#0f172a" }}>
+          <div className="gimik-kpi-value">
             {data.cacheHitRate}%
           </div>
-          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+          <div className="gimik-kpi-sub">
             Instant $0 cached replies
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 600 }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">
             {data.currency === "INR" ? <IndianRupee size={14} /> : <DollarSign size={14} />}
             <span>Attributed GMV (30d)</span>
           </div>
-          <div style={{ fontSize: "26px", fontWeight: 700, marginTop: "8px", color: "#0f172a" }}>
+          <div className="gimik-kpi-value">
             {data.currency === "INR" ? "₹" : "$"}
             {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+          <div className="gimik-kpi-sub">
             Revenue from Q&amp;A-assisted orders
           </div>
         </div>
 
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "12.5px", color: "#64748b", fontWeight: 600 }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">
             <ThumbsUp size={14} />
             <span>Helpful Rating</span>
           </div>
-          <div style={{ fontSize: "26px", fontWeight: 700, marginTop: "8px", color: "#0f172a" }}>
+          <div className="gimik-kpi-value">
             {data.helpfulRating === null ? "—" : `${data.helpfulRating}%`}
           </div>
-          <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
+          <div className="gimik-kpi-sub">
             Shopper thumbs-up ratio
           </div>
         </div>
       </div>
+
+      {/* Hero "Try Your Live AI" Quick-Ask Bar */}
+      <section className="gimik-card-elevated" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <Sparkles size={16} color="#0f766e" />
+            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
+              Try Your Live AI
+            </h2>
+          </div>
+          <Link
+            to="/app/ai"
+            style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f766e", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
+          >
+            Open Full AI Studio <ArrowUpRight size={14} />
+          </Link>
+        </div>
+        <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <select
+            value={quickProductId}
+            onChange={(e) => setQuickProductId(e.target.value)}
+            aria-label="Select product for quick ask"
+            style={{
+              padding: "9px 10px",
+              borderRadius: "8px",
+              border: "1px solid #d1d5db",
+              background: "#ffffff",
+              fontSize: "13px",
+              minWidth: "180px",
+            }}
+          >
+            {data.products.length === 0 ? (
+              <option value="">Storewide Context</option>
+            ) : (
+              data.products.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.title}
+                </option>
+              ))
+            )}
+          </select>
+          <input
+            type="text"
+            value={quickQuestion}
+            onChange={(e) => setQuickQuestion(e.target.value)}
+            placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
+            maxLength={500}
+            style={{
+              flex: 1,
+              minWidth: "220px",
+              padding: "9px 12px",
+              borderRadius: "8px",
+              border: "1px solid #d1d5db",
+              fontSize: "13px",
+            }}
+          />
+          <button
+            type="submit"
+            disabled={quickLoading || !quickQuestion.trim()}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "9px 16px",
+              borderRadius: "8px",
+              border: "none",
+              background: "#0f766e",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: quickLoading ? "wait" : "pointer",
+              opacity: quickLoading || !quickQuestion.trim() ? 0.65 : 1,
+              whiteSpace: "nowrap",
+            }}
+          >
+            {quickLoading ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
+            {quickLoading ? "Testing..." : "Ask AI"}
+          </button>
+        </form>
+        {quickResult && (
+          <div className="gimik-inset-panel" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
+              <span className={`gimik-pill-badge ${quickResult.model === "CACHE_HIT" ? "is-success" : "is-neutral"}`}>
+                {quickResult.model}
+              </span>
+              <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                {quickResult.latencyMs} ms
+              </span>
+            </div>
+            <p style={{ margin: 0, fontSize: "13px", color: "#0f172a", lineHeight: 1.5 }}>
+              {quickResult.reply}
+            </p>
+          </div>
+        )}
+      </section>
 
       {/* Collapsible Launch Checklist */}
       <OnboardingChecklist state={data.onboarding} />
@@ -333,6 +471,8 @@ export default function OverviewPage() {
                 fontWeight: 600,
                 color: "#0f172a",
                 textDecoration: "none",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
               }}
             >
               Open Inbox <ArrowUpRight size={14} />
@@ -391,6 +531,8 @@ export default function OverviewPage() {
                 fontWeight: 600,
                 color: "#0f172a",
                 textDecoration: "none",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
               }}
             >
               View Insights <ArrowUpRight size={14} />
@@ -413,7 +555,9 @@ export default function OverviewPage() {
                     color: "#92400e",
                   }}
                 >
-                  {data.topObjection.theme.replace(/_/g, " ")}
+                  {data.topObjection.theme
+                    .replace(/[-_]/g, " ")
+                    .replace(/\b\w/g, (c) => c.toUpperCase())}
                 </span>
                 <span style={{ fontSize: "12.5px", color: "#64748b" }}>
                   {data.topObjection.questionCount} questions ({data.topObjection.fallbackCount} fallbacks)

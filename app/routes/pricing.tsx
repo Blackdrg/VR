@@ -111,8 +111,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const gateway = String(form.get("gateway") || "STRIPE").toUpperCase();
   const planTier = String(form.get("planTier") || "PRO").toUpperCase() as BillingPlanTier;
-  if (planTier !== "PRO" && planTier !== "GROWTH" && planTier !== "ENTERPRISE") {
-    return { error: "Select Pro, Growth, or Enterprise to subscribe." };
+  if (planTier !== "PRO" && planTier !== "GROWTH") {
+    return { error: "Select Pro or Growth to subscribe." };
   }
 
   try {
@@ -201,7 +201,7 @@ export default function PricingPage() {
         <div>
           <h1 style={{ margin: "0 0 6px" }}>Gimik AI Plans &amp; Subscriptions</h1>
           <p style={{ margin: 0, color: "#4b5563" }}>
-            Shopify stores use Shopify Managed Pricing in Admin. WooCommerce, BigCommerce &amp; Custom stores can subscribe via Stripe or Razorpay.
+            Start with a <strong>14-day free trial</strong> on Pro ($29/mo) or Growth ($49/mo). Shopify stores use Shopify Managed Pricing in Admin; WooCommerce, BigCommerce &amp; Custom stores subscribe via Stripe or Razorpay.
           </p>
         </div>
         <a href="/connect" style={{ color: "#111827", fontWeight: 600 }}>
@@ -292,7 +292,7 @@ export default function PricingPage() {
           gap: "16px",
         }}
       >
-        {(["FREE", "PRO", "GROWTH", "ENTERPRISE"] as const).map((tier) => {
+        {(["PRO", "GROWTH"] as const).map((tier) => {
           const plan = plans[tier];
           const isCurrent = tenant?.planTier === tier;
           return (
@@ -320,58 +320,52 @@ export default function PricingPage() {
                 </ul>
               </div>
 
-              {tier === "FREE" ? (
-                <div style={{ fontSize: "13px", color: "#6b7280", fontWeight: 600 }}>
-                  {isCurrent ? "Current Plan" : "Default on signup"}
-                </div>
-              ) : (
-                <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="checkout" />
-                    <input type="hidden" name="gateway" value="STRIPE" />
-                    <input type="hidden" name="planTier" value={tier} />
-                    <input type="hidden" name="publishableKey" value={tenant?.publishableKey || key} />
-                    <button
-                      type="submit"
-                      style={{
-                        width: "100%",
-                        padding: "9px 12px",
-                        background: "#111827",
-                        color: "#fff",
-                        border: 0,
-                        borderRadius: "6px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        opacity: gateways.stripeEnabled ? 1 : 0.75,
-                      }}
-                    >
-                      Subscribe via Stripe
-                    </button>
-                  </Form>
-                  <Form method="post">
-                    <input type="hidden" name="intent" value="checkout" />
-                    <input type="hidden" name="gateway" value="RAZORPAY" />
-                    <input type="hidden" name="planTier" value={tier} />
-                    <input type="hidden" name="publishableKey" value={tenant?.publishableKey || key} />
-                    <button
-                      type="submit"
-                      style={{
-                        width: "100%",
-                        padding: "9px 12px",
-                        background: "#2563eb",
-                        color: "#fff",
-                        border: 0,
-                        borderRadius: "6px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                        opacity: gateways.razorpayEnabled ? 1 : 0.75,
-                      }}
-                    >
-                      Subscribe via Razorpay
-                    </button>
-                  </Form>
-                </div>
-              )}
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                <Form method="post">
+                  <input type="hidden" name="intent" value="checkout" />
+                  <input type="hidden" name="gateway" value="STRIPE" />
+                  <input type="hidden" name="planTier" value={tier} />
+                  <input type="hidden" name="publishableKey" value={tenant?.publishableKey || key} />
+                  <button
+                    type="submit"
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      background: "#111827",
+                      color: "#fff",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      opacity: gateways.stripeEnabled ? 1 : 0.75,
+                    }}
+                  >
+                    Subscribe via Stripe
+                  </button>
+                </Form>
+                <Form method="post">
+                  <input type="hidden" name="intent" value="checkout" />
+                  <input type="hidden" name="gateway" value="RAZORPAY" />
+                  <input type="hidden" name="planTier" value={tier} />
+                  <input type="hidden" name="publishableKey" value={tenant?.publishableKey || key} />
+                  <button
+                    type="submit"
+                    style={{
+                      width: "100%",
+                      padding: "9px 12px",
+                      background: "#2563eb",
+                      color: "#fff",
+                      border: 0,
+                      borderRadius: "6px",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      opacity: gateways.razorpayEnabled ? 1 : 0.75,
+                    }}
+                  >
+                    Subscribe via Razorpay
+                  </button>
+                </Form>
+              </div>
             </div>
           );
         })}

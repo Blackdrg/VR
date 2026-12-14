@@ -42,6 +42,8 @@ vi.mock("../../utils/internal-auth.server", () => ({
   verifyInternalOrCronAuth: vi.fn().mockResolvedValue(true),
 }));
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { runBillingMaintenance } from "../../services/billing.server";
 import { validateProductionEnv } from "../../utils/env.server";
 import { action as billingCronAction } from "../cron.billing-maintenance";
@@ -84,6 +86,17 @@ describe("Pre-Launch Roadmap Features", () => {
       shopsReset: 2,
       graceDowngraded: 1,
       overagesReported: 1,
+    });
+    expect(mockPrisma.tenant.updateMany).toHaveBeenNthCalledWith(2, {
+      where: {
+        id: { in: ["t_grace"] },
+        subscriptionStatus: "PAST_DUE",
+      },
+      data: {
+        subscriptionStatus: "PAUSED",
+        monthlyQuestionCap: 0,
+        graceEndsAt: null,
+      },
     });
     expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(2);
 
@@ -162,6 +175,19 @@ describe("Pre-Launch Roadmap Features", () => {
     expect((res as Response).headers.get("Location")).toContain(
       "https://admin.shopify.com/store/demo-store/charges/",
     );
+
+    const pricingSrc = readFileSync(
+      path.resolve(process.cwd(), "app/routes/pricing.tsx"),
+      "utf8",
+    );
+    const settingsSrc = readFileSync(
+      path.resolve(process.cwd(), "app/routes/app.settings.tsx"),
+      "utf8",
+    );
+    expect(pricingSrc).not.toContain('"FREE"');
+    expect(pricingSrc).toContain('(["PRO", "GROWTH"] as const)');
+    expect(settingsSrc).not.toContain('|| "FREE"');
+    expect(settingsSrc).toContain("managedPricingUrl");
   });
 
   it("validateProductionEnv throws in production when required secrets are missing and ignores SKIP_ENV_VALIDATION on Cloud Run (K_SERVICE)", () => {

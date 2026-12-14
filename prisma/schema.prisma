@@ -286,6 +286,7 @@ model QuestionLog {
   createdAt        DateTime @default(now())
 
   @@index([shopId, createdAt])
+  @@index([shopId, shopifyProductId, createdAt])
 }
 
 model AtcEvent {
@@ -296,6 +297,7 @@ model AtcEvent {
   createdAt        DateTime @default(now())
 
   @@index([shopId, createdAt])
+  @@index([shopId, shopifyProductId, createdAt])
 }
 
 model OrderAttribution {

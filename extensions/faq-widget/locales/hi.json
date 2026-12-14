@@ -1,0 +1,14 @@
+{
+  "faq_box": {
+    "name": "AI उत्पाद FAQ",
+    "default_heading": "इस उत्पाद के बारे में कोई प्रश्न है?",
+    "default_placeholder": "साइज़, शिपिंग या रिटर्न के बारे में पूछें...",
+    "ask_button": "पूछें",
+    "helpful_prompt": "क्या यह मददगार था?",
+    "popular_questions": "लोकप्रिय प्रश्न"
+  },
+  "floating_launcher": {
+    "name": "AI शॉपिंग असिस्टेंट",
+    "button_label": "AI से पूछें"
+  }
+}

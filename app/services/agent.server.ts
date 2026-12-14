@@ -324,14 +324,17 @@ export async function runAgentTurn(
   const ai = new GoogleGenAI({ apiKey });
   const historyText = activeConversation.messages
     .map((m) => `${m.role}: ${m.content}`)
-    .join("\n");
+    .join("\n")
+    .slice(-3000);
 
   const systemInstruction = [
     "You are a helpful, concise omnichannel shopping assistant.",
     "Use the provided tools to search products, check variant stock, build cart checkout links, or check orders.",
     "Never invent prices, stock, or policies not returned by tools.",
     `If you cannot help, direct the shopper to ${input.supportEmail}.`,
-    input.customInstructions ? `Merchant rules: ${input.customInstructions}` : "",
+    input.customInstructions
+      ? `Merchant rules: ${input.customInstructions.slice(0, 500)}`
+      : "",
   ]
     .filter(Boolean)
     .join("\n");
@@ -359,15 +362,26 @@ export async function runAgentTurn(
 
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
-      const response = await ai.models.generateContent({
-        model: agentModel,
-        contents: contents as never,
-        config: {
-          systemInstruction,
-          temperature: 0.1,
-          maxOutputTokens: 400,
-          tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
-        },
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const response = await Promise.race([
+        ai.models.generateContent({
+          model: agentModel,
+          contents: contents as never,
+          config: {
+            systemInstruction,
+            temperature: 0.1,
+            maxOutputTokens: 400,
+            tools: [{ functionDeclarations: AGENT_TOOL_DECLARATIONS }],
+          },
+        }),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(
+            () => reject(new Error("Agent Gemini request timed out after 10000ms")),
+            10_000,
+          );
+        }),
+      ]).finally(() => {
+        if (timer) clearTimeout(timer);
       });
 
       inputTokens += response.usageMetadata?.promptTokenCount ?? 0;

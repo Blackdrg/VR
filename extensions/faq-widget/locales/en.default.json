@@ -4,6 +4,11 @@
     "default_heading": "Have a question about this product?",
     "default_placeholder": "Ask about sizing, shipping, returns...",
     "ask_button": "Ask",
-    "helpful_prompt": "Was this helpful?"
+    "helpful_prompt": "Was this helpful?",
+    "popular_questions": "Popular questions"
+  },
+  "floating_launcher": {
+    "name": "AI Shopping Launcher",
+    "button_label": "Ask Store AI"
   }
 }

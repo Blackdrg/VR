@@ -24,6 +24,7 @@ async function safeRefundCredit(tenantId: string): Promise<void> {
   }
 }
 import { checkRateLimitAsync } from "../services/ratelimit.server";
+import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
@@ -64,9 +65,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const rate = await checkRateLimitAsync(getClientIp(request));
-  if (!rate.allowed) {
+  const tenantBurst = await checkRateLimitAsync(`tenant:${auth.tenant.id}`, 60, 60_000);
+  if (!rate.allowed || !tenantBurst.allowed) {
     return new Response(JSON.stringify({ error: "Too many requests." }), {
       status: 429,
+      headers: corsHeaders,
+    });
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 16_384) {
+    return new Response(JSON.stringify({ error: "Payload too large" }), {
+      status: 413,
       headers: corsHeaders,
     });
   }
@@ -176,6 +186,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       },
     });
     return new Response(limitStream, { status: 200, headers: sseHeaders });
+  }
+
+  if (typeof ratelimitService.checkDailyTenantLlmCircuitBreaker === "function") {
+    const cb = await ratelimitService.checkDailyTenantLlmCircuitBreaker(tenant.id);
+    if (!cb.allowed) {
+      await safeRefundCredit(tenant.id);
+      const encoder = new TextEncoder();
+      const fallbackEmail =
+        tenant.supportEmail || shop.supportEmail || `support@${shop.shopDomain}`;
+      const cbStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encoder.encode(
+              formatSse({
+                type: "done",
+                limitReached: true,
+                mode: "CACHE_ONLY",
+                reason: "DAILY_CIRCUIT_BREAKER",
+                fallbackEmail,
+              }),
+            ),
+          );
+          controller.close();
+        },
+      });
+      return new Response(cbStream, { status: 200, headers: sseHeaders });
+    }
   }
 
   const entitlements = getPlanEntitlements(tenant.planTier);

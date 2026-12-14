@@ -2,6 +2,8 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { getCommerceAdapter } from "../adapters/registry";
 import prisma from "../db.server";
 import { searchCatalogProducts } from "../services/catalog-search.server";
+import { checkRateLimitAsync } from "../services/ratelimit.server";
+import { getClientIp } from "../utils/proxy-hmac.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 import {
   authenticateSdkTenant,
@@ -55,6 +57,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateSdkTenant(request, { skipWidgetTokenCheck: true });
   if (!auth.ok) {
     return rpcError(null, -32001, auth.error, corsHeaders, auth.status);
+  }
+
+  const ipRate = await checkRateLimitAsync(`mcp:${getClientIp(request)}`, 30, 60_000);
+  const tenantRate = await checkRateLimitAsync(`mcp-tenant:${auth.tenant.id}`, 120, 60_000);
+  if (!ipRate.allowed || !tenantRate.allowed) {
+    return rpcError(null, -32005, "Rate limit exceeded", corsHeaders, 429);
   }
 
   let body: {

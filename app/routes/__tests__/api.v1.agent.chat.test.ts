@@ -23,6 +23,9 @@ vi.mock("../../utils/sdk-auth.server", async (importOriginal) => {
 });
 vi.mock("../../services/ratelimit.server", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
+  checkDailyTenantLlmCircuitBreaker: vi
+    .fn()
+    .mockResolvedValue({ allowed: true, count: 1, limit: 1000 }),
 }));
 vi.mock("../../utils/proxy-hmac.server", async (importOriginal) => {
   const actual =
@@ -176,5 +179,29 @@ describe("api.v1.agent.chat", () => {
         }),
       }),
     );
+  });
+
+  it("blocks PRO tenants with 403 on multi-turn agent chat", async () => {
+    mocks.authenticateSdkTenant.mockResolvedValue({
+      ok: true,
+      origin: "https://woo.example.com",
+      tenant: {
+        id: "t_pro",
+        planTier: "PRO",
+        shop: { id: "s_pro", shopDomain: "pro.example.com" },
+      },
+    });
+    const req = new Request("https://app.example.com/api/v1/agent/chat", {
+      method: "POST",
+      body: JSON.stringify({ message: "Hello?" }),
+    });
+    const res = await action({
+      request: req,
+      params: {},
+      context: {},
+      url: new URL(req.url),
+      pattern: "/api/v1/agent/chat",
+    });
+    expect(res.status).toBe(403);
   });
 });

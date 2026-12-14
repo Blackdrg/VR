@@ -90,7 +90,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       await updateTenantSubscription({
         tenantId: tenant.id,
         planTier: isDeleted
-          ? "FREE"
+          ? "PAUSED"
           : normalizePlanTier(obj.metadata?.planTier || tenant.planTier),
         subscriptionStatus: isDeleted
           ? "CANCELED"

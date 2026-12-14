@@ -1,7 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { requireDashboardAuth } from "../services/auth.server";
-import { ensureShopRecord } from "../services/billing.server";
+import { ensureShopRecord, isGrowthOrAbove } from "../services/billing.server";
 import { buildObjectionReport } from "../services/objection-intelligence.server";
 import { authenticate } from "../shopify.server";
 
@@ -24,29 +24,31 @@ export function toCsvRow(values: unknown[]): string {
   return `${values.map(escapeCsvCell).join(",")}\r\n`;
 }
 
-async function resolveExportShopId(request: Request): Promise<string> {
+async function resolveExportShop(
+  request: Request,
+): Promise<{ id: string; planTier?: string | null }> {
   if (request.headers.get("Authorization")?.startsWith("Bearer ")) {
     const auth = await requireDashboardAuth(request);
     const shop = await prisma.shop.findFirst({
       where: { tenantId: auth.tenantId },
-      select: { id: true },
+      select: { id: true, planTier: true },
     });
     if (!shop) throw new Response("Shop not found", { status: 404 });
-    return shop.id;
+    return shop;
   }
 
   try {
     const { session } = await authenticate.admin(request);
     const shop = await ensureShopRecord(session.shop);
-    return shop.id;
+    return { id: shop.id, planTier: (shop as { planTier?: string }).planTier };
   } catch {
     const auth = await requireDashboardAuth(request);
     const shop = await prisma.shop.findFirst({
       where: { tenantId: auth.tenantId },
-      select: { id: true },
+      select: { id: true, planTier: true },
     });
     if (!shop) throw new Response("Shop not found", { status: 404 });
-    return shop.id;
+    return shop;
   }
 }
 
@@ -127,7 +129,18 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     return new Response("Invalid export type", { status: 400 });
   }
 
-  const shopId = await resolveExportShopId(request);
+  const exportShop = await resolveExportShop(request);
+  const shopId = exportShop.id;
+  if (
+    type !== "tenant" &&
+    exportShop.planTier &&
+    !isGrowthOrAbove(exportShop.planTier)
+  ) {
+    return new Response(
+      "Upgrade to Growth ($49/mo) to export analytics CSV/JSON.",
+      { status: 403 },
+    );
+  }
   if (type === "tenant") {
     const [shop, products, faqs, questions, orders] = await Promise.all([
       prisma.shop.findUnique({ where: { id: shopId } }),

@@ -95,7 +95,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       const isHalted = eventName === "subscription.halted";
       await updateTenantSubscription({
         tenantId: tenant.id,
-        planTier: isCancelled ? "FREE" : normalizePlanTier(tenant.planTier),
+        planTier: isCancelled ? "PAUSED" : normalizePlanTier(tenant.planTier),
         subscriptionStatus: isCancelled
           ? "CANCELED"
           : isHalted

@@ -55,12 +55,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         platform?: PlatformType;
         body?: Record<string, unknown>;
       };
-      if (payload.shopId && payload.platform && payload.body) {
-        const adapter = getCommerceAdapter(payload.platform);
-        const normalized = adapter.parseProductWebhook(payload.body);
-        if (normalized) {
-          await upsertNormalizedProducts(payload.shopId, [normalized]);
-        }
+      if (!payload.shopId || !payload.platform || !payload.body) {
+        replayed.push({
+          id: job.id,
+          ok: false,
+          error: "Unsupported DLQ payload (missing shopId, platform, or body)",
+        });
+        continue;
+      }
+      const adapter = getCommerceAdapter(payload.platform);
+      const normalized = adapter.parseProductWebhook(payload.body);
+      if (normalized) {
+        await upsertNormalizedProducts(payload.shopId, [normalized]);
       }
       await prisma.deadLetterJob.update({
         where: { id: job.id },

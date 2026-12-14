@@ -11,6 +11,8 @@ vi.mock("../../utils/proxy-hmac.server", () => ({
 }));
 vi.mock("../../services/billing.server", () => ({
   ensureShopRecord: mocks.ensureShopRecord,
+  isPaidPlanTier: (tier?: string | null) =>
+    tier === "PRO" || tier === "GROWTH" || tier === "ENTERPRISE",
 }));
 vi.mock("../../db.server", () => ({
   default: {
@@ -54,6 +56,7 @@ describe("proxy.config loader", () => {
   it("returns default config and topFaqs when productId is supplied", async () => {
     mocks.ensureShopRecord.mockResolvedValue({
       id: "shop_1",
+      planTier: "PRO",
       widgetConfig: null,
     });
     mocks.faqCacheFindMany.mockResolvedValue([

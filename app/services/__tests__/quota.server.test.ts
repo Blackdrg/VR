@@ -38,6 +38,36 @@ describe("quota.server resolveExecutionMode", () => {
     });
   });
 
+  it("returns DISABLED when subscriptionStatus is PAUSED or legacy planTier is FREE", async () => {
+    mocks.findUnique.mockResolvedValueOnce({
+      id: "t1",
+      planTier: "PRO",
+      subscriptionStatus: "PAUSED",
+      monthlyQuestionsUsed: 0,
+      monthlyQuestionCap: 0,
+      billingCycleStart: new Date(),
+      overageEnabled: false,
+    });
+    expect(await resolveExecutionMode("t1", 1)).toEqual({
+      mode: "DISABLED",
+      reason: "PAUSED",
+    });
+
+    mocks.findUnique.mockResolvedValueOnce({
+      id: "t1",
+      planTier: "FREE",
+      subscriptionStatus: "ACTIVE",
+      monthlyQuestionsUsed: 0,
+      monthlyQuestionCap: 50,
+      billingCycleStart: new Date(),
+      overageEnabled: false,
+    });
+    expect(await resolveExecutionMode("t1", 1)).toEqual({
+      mode: "DISABLED",
+      reason: "PAUSED",
+    });
+  });
+
   it("returns CACHE_ONLY when subscriptionStatus is CACHE_ONLY", async () => {
     mocks.findUnique.mockResolvedValue({
       id: "t1",

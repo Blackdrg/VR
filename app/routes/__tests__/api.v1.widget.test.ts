@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     faqCache: { findMany: vi.fn() },
     productContext: { findUnique: vi.fn() },
-    questionLog: { create: vi.fn() },
+    questionLog: { create: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -29,6 +29,9 @@ vi.mock("../../utils/sdk-auth.server", async (importOriginal) => {
 });
 vi.mock("../../services/ratelimit.server", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
+  checkDailyTenantLlmCircuitBreaker: vi
+    .fn()
+    .mockResolvedValue({ allowed: true, count: 1, limit: 1000 }),
 }));
 vi.mock("../../utils/proxy-hmac.server", async (importOriginal) => {
   const actual =
@@ -190,12 +193,92 @@ describe("api.v1.widget.config", () => {
         pattern: "/api/v1/widget/config",
       });
       expect(resMalformed.status).toBe(200);
+
+      const reqSpaces = new Request(
+        "https://app.example.com/api/v1/widget/config?productId=bad%20id%0A",
+        { headers: { origin: "https://store.example.com" } },
+      );
+      const resSpaces = await configLoader({
+        request: reqSpaces,
+        params: {},
+        context: {},
+        url: new URL(reqSpaces.url),
+        pattern: "/api/v1/widget/config",
+      });
+      expect(resSpaces.status).toBe(200);
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {
       fetchSpy.mockRestore();
       delete process.env.UPSTASH_REDIS_REST_URL;
       delete process.env.UPSTASH_REDIS_REST_TOKEN;
     }
+  });
+
+  it("returns isEnabled: false for legacy FREE or PAUSED tenants", async () => {
+    mocks.authenticateSdkTenant.mockResolvedValue({
+      ok: true,
+      origin: "https://store.example.com",
+      tenant: {
+        id: "t_paused",
+        planTier: "FREE",
+        subscriptionStatus: "PAUSED",
+        shop: { id: "s1", widgetConfig: { isEnabled: true } },
+      },
+    });
+    const req = new Request("https://app.example.com/api/v1/widget/config", {
+      headers: { origin: "https://store.example.com" },
+    });
+    const res = await configLoader({
+      request: req,
+      params: {},
+      context: {},
+      url: new URL(req.url),
+      pattern: "/api/v1/widget/config",
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.isEnabled).toBe(false);
+    expect(body.canUseAgentChat).toBe(false);
+  });
+
+  it("exposes canUseAgentChat: false for PRO and true for GROWTH", async () => {
+    mocks.authenticateSdkTenant.mockResolvedValueOnce({
+      ok: true,
+      origin: "https://store.example.com",
+      tenant: {
+        id: "t_pro",
+        planTier: "PRO",
+        subscriptionStatus: "ACTIVE",
+        shop: { id: "s1", widgetConfig: { isEnabled: true } },
+      },
+    });
+    const proRes = await configLoader({
+      request: new Request("https://app.example.com/api/v1/widget/config"),
+      params: {},
+      context: {},
+      url: new URL("https://app.example.com/api/v1/widget/config"),
+      pattern: "/api/v1/widget/config",
+    });
+    expect((await proRes.json()).canUseAgentChat).toBe(false);
+
+    mocks.authenticateSdkTenant.mockResolvedValueOnce({
+      ok: true,
+      origin: "https://store.example.com",
+      tenant: {
+        id: "t_growth",
+        planTier: "GROWTH",
+        subscriptionStatus: "ACTIVE",
+        shop: { id: "s1", widgetConfig: { isEnabled: true } },
+      },
+    });
+    const growthRes = await configLoader({
+      request: new Request("https://app.example.com/api/v1/widget/config"),
+      params: {},
+      context: {},
+      url: new URL("https://app.example.com/api/v1/widget/config"),
+      pattern: "/api/v1/widget/config",
+    });
+    expect((await growthRes.json()).canUseAgentChat).toBe(true);
   });
 });
 
@@ -365,5 +448,44 @@ describe("api.v1.widget.ask", () => {
         storePagesContext: expect.stringContaining("Size M fits 38-40 inch chest."),
       }),
     );
+  });
+
+  it("handles PATCH helpfulness votes and rejects invalid feedback payloads", async () => {
+    mocks.authenticateSdkTenant.mockResolvedValue({
+      ok: true,
+      origin: "https://store.example.com",
+      tenant: { id: "t1", shop: { id: "s1" } },
+    });
+    mocks.prisma.questionLog.updateMany.mockResolvedValue({ count: 1 });
+
+    const okReq = new Request("https://app.example.com/api/v1/widget/ask", {
+      method: "PATCH",
+      body: JSON.stringify({ logId: "log_1", helpfulVote: 1 }),
+    });
+    const okRes = await askAction({
+      request: okReq,
+      params: {},
+      context: {},
+      url: new URL(okReq.url),
+      pattern: "/api/v1/widget/ask",
+    });
+    expect(okRes.status).toBe(200);
+    expect(mocks.prisma.questionLog.updateMany).toHaveBeenCalledWith({
+      where: { id: "log_1", shopId: "s1", helpfulVote: null },
+      data: { helpfulVote: 1 },
+    });
+
+    const badReq = new Request("https://app.example.com/api/v1/widget/ask", {
+      method: "PATCH",
+      body: JSON.stringify({ logId: "log_1", helpfulVote: 5 }),
+    });
+    const badRes = await askAction({
+      request: badReq,
+      params: {},
+      context: {},
+      url: new URL(badReq.url),
+      pattern: "/api/v1/widget/ask",
+    });
+    expect(badRes.status).toBe(400);
   });
 });

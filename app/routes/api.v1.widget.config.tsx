@@ -1,5 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
+import { isGrowthOrAbove } from "../services/billing.server";
 import { generateProductQuickChips } from "../services/quick-chips.server";
 import {
   authenticateSdkTenant,
@@ -32,8 +33,20 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     rawProductId.length > 0 &&
     rawProductId.length <= 64 &&
     /^[a-zA-Z0-9:_/-]+$/.test(rawProductId);
+  const effectiveProductId = isValidProductId ? rawProductId : "";
   const safeProductKey = isValidProductId ? rawProductId : "all";
   const canUseRedisCache = !rawProductId || isValidProductId;
+
+  const tenantRecord = tenant as {
+    planTier?: string | null;
+    subscriptionStatus?: string | null;
+  };
+  const isLegacyFreeOrPaused =
+    tenantRecord.planTier?.toUpperCase() === "FREE" ||
+    tenantRecord.planTier?.toUpperCase() === "PAUSED" ||
+    (Boolean(tenantRecord.subscriptionStatus) &&
+      tenantRecord.subscriptionStatus !== "ACTIVE" &&
+      tenantRecord.subscriptionStatus !== "TRIALING");
 
   const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
   const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -86,12 +99,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     quickChips[2] === "Size & fit?";
 
   const [topFaqs, product] =
-    rawProductId && tenant.shop
+    effectiveProductId && tenant.shop
       ? await Promise.all([
           prisma.faqCache.findMany({
             where: {
               shopId: tenant.shop.id,
-              shopifyProductId: normalizeProductGid(rawProductId),
+              shopifyProductId: normalizeProductGid(effectiveProductId),
             },
             orderBy: { hitCount: "desc" },
             take: 3,
@@ -105,7 +118,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
                 where: {
                   shopId_shopifyProductId: {
                     shopId: tenant.shop.id,
-                    shopifyProductId: normalizeProductGid(rawProductId),
+                    shopifyProductId: normalizeProductGid(effectiveProductId),
                   },
                 },
                 select: { title: true, tags: true, descriptionText: true },
@@ -118,8 +131,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     quickChips = generateProductQuickChips(product);
   }
 
+  const canUseAgentChat = tenantRecord.planTier
+    ? isGrowthOrAbove(tenantRecord.planTier)
+    : true;
+
   const bodyJson = JSON.stringify({
-    isEnabled: config?.isEnabled ?? true,
+    isEnabled: isLegacyFreeOrPaused ? false : (config?.isEnabled ?? true),
+    canUseAgentChat,
     headingText: config?.headingText ?? "Have a question about this product?",
     placeholderText:
       config?.placeholderText ?? "Ask about sizing, shipping, returns...",

@@ -91,8 +91,15 @@ describe("connect route action", () => {
       data: expect.objectContaining({
         name: "Acme Outdoor",
         publishableKey: "pk_live_test123",
+        planTier: "PRO",
+        monthlyQuestionCap: 3000,
+        subscriptionStatus: "TRIALING",
         shop: {
-          create: { shopDomain: "outdoor.example.com" },
+          create: {
+            shopDomain: "outdoor.example.com",
+            planTier: "PRO",
+            monthlyQuestionCap: 3000,
+          },
         },
         storeConnections: {
           create: expect.objectContaining({

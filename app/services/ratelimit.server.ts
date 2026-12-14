@@ -156,3 +156,73 @@ export async function checkRateLimitAsync(
     return checkRateLimit(ip, limit, windowMs);
   }
 }
+
+const dailyLlmBuckets = new Map<string, number>();
+
+/**
+ * Per-tenant daily Gemini LLM circuit breaker backed by Upstash Redis REST
+ * (with bounded in-memory fallback) to stop bot floods or runaway loops
+ * before the daily margin watchdog cron runs.
+ */
+export async function checkDailyTenantLlmCircuitBreaker(
+  tenantId: string,
+  dailyLimit = Number(process.env.DAILY_TENANT_LLM_CAP || 1000),
+): Promise<{ allowed: boolean; count: number; limit: number }> {
+  if (isStressMockExternal() || !tenantId || dailyLimit <= 0) {
+    return { allowed: true, count: 0, limit: dailyLimit };
+  }
+
+  const dayKey = new Date().toISOString().slice(0, 10);
+  const memKey = `${tenantId}:${dayKey}`;
+
+  const redisUrl = process.env.UPSTASH_REDIS_REST_URL;
+  const redisToken = process.env.UPSTASH_REDIS_REST_TOKEN;
+  if (redisUrl && redisToken) {
+    const key = `gimik:cb:${tenantId}:${dayKey}`;
+    try {
+      const res = await fetch(`${redisUrl.replace(/\/$/, "")}/pipeline`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${redisToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify([
+          ["INCR", key],
+          ["EXPIRE", key, "90000"],
+        ]),
+        signal: AbortSignal.timeout(1500),
+      });
+      if (res.ok) {
+        const json = (await res.json()) as Array<{ result?: number }>;
+        const count = Number(json[0]?.result ?? 1);
+        const allowed = count <= dailyLimit;
+        if (!allowed) {
+          logWarn("tenant_llm_circuit_breaker_tripped", {
+            tenantId,
+            count,
+            dailyLimit,
+          });
+        }
+        return { allowed, count, limit: dailyLimit };
+      }
+    } catch {
+      // Fall back to in-memory counter on Redis failure
+    }
+  }
+
+  if (dailyLlmBuckets.size >= MAX_BUCKETS) {
+    const oldest = dailyLlmBuckets.keys().next().value;
+    if (oldest !== undefined) dailyLlmBuckets.delete(oldest);
+  }
+  const nextCount = (dailyLlmBuckets.get(memKey) ?? 0) + 1;
+  dailyLlmBuckets.set(memKey, nextCount);
+  const allowed = nextCount <= dailyLimit;
+  if (!allowed) {
+    logWarn("tenant_llm_circuit_breaker_tripped", {
+      tenantId,
+      count: nextCount,
+      dailyLimit,
+    });
+  }
+  return { allowed, count: nextCount, limit: dailyLimit };
+}

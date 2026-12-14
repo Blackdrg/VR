@@ -3,9 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../db.server", () => ({ default: {} }));
 
 import {
-  FREE_MONTHLY_CAP,
   GROWTH_MONTHLY_CAP,
+  PLAN_DETAILS,
   PRO_MONTHLY_CAP,
+  SAAS_PLAN_DETAILS,
   getCapForPlan,
   getManagedPricingUrl,
   getPlanEntitlements,
@@ -13,8 +14,18 @@ import {
 } from "../billing.server";
 
 describe("billing helpers", () => {
-  it("returns expected monthly caps per plan tier", () => {
-    expect(getCapForPlan("FREE")).toBe(FREE_MONTHLY_CAP);
+  it("does not offer a FREE tier in public or SaaS plan definitions", () => {
+    expect("FREE" in SAAS_PLAN_DETAILS).toBe(false);
+    expect("FREE" in PLAN_DETAILS).toBe(false);
+    expect(Object.keys(SAAS_PLAN_DETAILS)).toEqual(["PRO", "GROWTH"]);
+    expect(Object.keys(PLAN_DETAILS)).toEqual(["PRO", "GROWTH"]);
+    expect(SAAS_PLAN_DETAILS.PRO.priceLabel).toContain("$29");
+    expect(SAAS_PLAN_DETAILS.GROWTH.priceLabel).toContain("$49");
+  });
+
+  it("returns expected monthly caps per plan tier and 0 for legacy FREE/PAUSED", () => {
+    expect(getCapForPlan("FREE")).toBe(0);
+    expect(getCapForPlan("PAUSED")).toBe(0);
     expect(getCapForPlan("PRO")).toBe(PRO_MONTHLY_CAP);
     expect(getCapForPlan("GROWTH")).toBe(GROWTH_MONTHLY_CAP);
   });

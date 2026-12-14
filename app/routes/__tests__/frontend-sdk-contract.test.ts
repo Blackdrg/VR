@@ -225,4 +225,48 @@ describe("Frontend SDK & Widget contract checks", () => {
     expect(widgetSource).toContain('method: "PATCH"');
     expect(widgetSource).toContain('action: "atc_attribution"');
   });
+
+  it("floating-launcher.liquid falls back to shop metafields and hides when key is blank", () => {
+    const launcherLiquid = fs.readFileSync(
+      path.resolve(process.cwd(), "extensions/faq-widget/blocks/floating-launcher.liquid"),
+      "utf8",
+    );
+    expect(launcherLiquid).toContain("shop.metafields.gimik_faq.publishable_key.value");
+    expect(launcherLiquid).toContain("shop.metafields.gimik_faq.api_base.value");
+    expect(launcherLiquid).toContain("{% if resolved_key != blank %}");
+    expect(launcherLiquid).toContain('data-gimik-key="{{ resolved_key }}"');
+  });
+
+  it("gimik-sdk.js supports automatic dark mode and data-theme overrides", () => {
+    const sdkSource = fs.readFileSync(
+      path.resolve(process.cwd(), "public/sdk/gimik-sdk.js"),
+      "utf8",
+    );
+    expect(sdkSource).toContain("prefers-color-scheme: dark");
+    expect(sdkSource).toContain(':host([data-theme="dark"])');
+    expect(sdkSource).toContain(':host([data-theme="light"])');
+    expect(sdkSource).toContain("#18181b");
+    expect(sdkSource).toContain("#09090b");
+    expect(sdkSource).toContain("#27272a");
+  });
+
+  it("faq-box.liquid uses inline SVGs instead of raw thumb emojis or AI text badge", () => {
+    const boxLiquid = fs.readFileSync(
+      path.resolve(process.cwd(), "extensions/faq-widget/blocks/faq-box.liquid"),
+      "utf8",
+    );
+    const widgetJs = fs.readFileSync(
+      path.resolve(process.cwd(), "extensions/faq-widget/assets/faq-widget.js"),
+      "utf8",
+    );
+    expect(boxLiquid).not.toContain("👍");
+    expect(boxLiquid).not.toContain("👎");
+    expect(widgetJs).not.toContain("👍");
+    expect(widgetJs).not.toContain("👎");
+    expect(boxLiquid).not.toContain('<span class="faq-buster-badge">AI</span>');
+    expect(boxLiquid).toContain("<svg");
+    expect(boxLiquid).toContain('aria-label="Helpful"');
+    expect(boxLiquid).toContain('aria-label="Not helpful"');
+    expect(boxLiquid).toContain("product.metafields.gimik_faq.pdp_patch.value");
+  });
 });

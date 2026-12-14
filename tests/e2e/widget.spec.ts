@@ -168,4 +168,111 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       "https://demo-store.myshopify.com/cart/449102938:1",
     );
   });
+
+  test("applies dark and light themes via data-theme inside Shadow DOM", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_CONFIG),
+      }),
+    );
+
+    await page.setContent(`
+      <!doctype html>
+      <html lang="en">
+        <body>
+          <div
+            id="w-dark"
+            data-gimik-key="pk_live_test123"
+            data-product-id="1"
+            data-theme="dark"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <div
+            id="w-light"
+            data-gimik-key="pk_live_test123"
+            data-product-id="1"
+            data-theme="light"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+        </body>
+      </html>
+    `);
+
+    const darkCardBg = await page
+      .locator("#w-dark")
+      .locator(".card")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+    const lightCardBg = await page
+      .locator("#w-light")
+      .locator(".card")
+      .evaluate((el) => getComputedStyle(el).backgroundColor);
+
+    expect(darkCardBg).toBe("rgb(24, 24, 27)");
+    expect(lightCardBg).toBe("rgb(255, 255, 255)");
+  });
+
+  test("downgrades data-mode=chat to faq endpoint when canUseAgentChat is false", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ ...MOCK_CONFIG, canUseAgentChat: false }),
+      }),
+    );
+    await page.route("**/api/v1/widget/init", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ token: "tok_pro", expiresIn: 1800 }),
+      }),
+    );
+    let agentCalled = false;
+    await page.route("**/api/v1/agent/chat", (route) => {
+      agentCalled = true;
+      return route.fulfill({ status: 403, body: "{}" });
+    });
+    await page.route("**/api/v1/widget/ask", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          answer: "Answered in Pro FAQ fallback mode.",
+          cached: true,
+        }),
+      }),
+    );
+
+    await page.setContent(`
+      <!doctype html>
+      <html lang="en">
+        <body>
+          <div
+            data-gimik-key="pk_live_pro123"
+            data-product-id="1"
+            data-mode="chat"
+            data-api-base="http://localhost:3000"
+          ></div>
+          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+        </body>
+      </html>
+    `);
+
+    const widget = page.locator("[data-gimik-mounted='true']");
+    await widget
+      .getByRole("textbox", { name: "Ask a product question" })
+      .fill("Return policy?");
+    await widget.getByRole("button", { name: "Ask" }).click();
+
+    await expect(widget.getByRole("status")).toContainText(
+      "Answered in Pro FAQ fallback mode.",
+    );
+    expect(agentCalled).toBe(false);
+  });
 });

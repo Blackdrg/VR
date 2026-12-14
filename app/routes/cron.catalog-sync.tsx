@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import type { PlatformType } from "../adapters/commerce.types";
 import { getCommerceAdapter } from "../adapters/registry";
 import prisma from "../db.server";
+import { enqueueCloudTask, isCloudTasksConfigured } from "../services/tasks.server";
 import { decryptCredentials } from "../utils/crypto.server";
 import { verifyInternalOrCronAuth } from "../utils/internal-auth.server";
 import { logError } from "../utils/logger.server";
@@ -19,8 +20,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  const useFanOut = isCloudTasksConfigured();
   const BATCH_SIZE = 100;
   const results: Array<{ id: string; platform: string; syncedCount: number; ok: boolean }> = [];
+  let enqueued = 0;
   let cursorId: string | undefined;
   let hasMore = true;
 
@@ -36,7 +39,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     if (connections.length === 0) break;
 
-    for (const conn of connections) {
+    if (useFanOut) {
+      for (const conn of connections) {
+        await enqueueCloudTask({
+          queue: "catalog-sync",
+          path: "/internal/tasks/cron-worker",
+          payload: { job: "catalog_sync", connectionId: conn.id },
+        });
+        enqueued += 1;
+      }
+    } else {
+      for (const conn of connections) {
       try {
         const adapter = getCommerceAdapter(conn.platform as PlatformType);
         const creds = decryptCredentials(conn.credentialsEnc) ?? undefined;
@@ -69,10 +82,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           ok: false,
         });
       }
+      }
     }
 
     hasMore = connections.length === BATCH_SIZE;
     cursorId = connections[connections.length - 1].id;
+  }
+
+  if (useFanOut) {
+    return Response.json({ ok: true, mode: "fan_out", enqueued });
   }
 
   return Response.json({

@@ -1,6 +1,6 @@
 import type { LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
-import { ensureShopRecord } from "../services/billing.server";
+import { ensureShopRecord, isPaidPlanTier } from "../services/billing.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
@@ -79,7 +79,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     : [];
 
   return jsonResponse({
-    isEnabled: config?.isEnabled ?? true,
+    isEnabled: isPaidPlanTier(shop.planTier) ? (config?.isEnabled ?? true) : false,
     headingText: config?.headingText ?? "Have a question about this product?",
     placeholderText:
       config?.placeholderText ?? "Ask about sizing, shipping, returns...",

@@ -64,15 +64,19 @@ export function verifyAppProxyHmac(
 
 /**
  * Extracts client IP from standard proxy headers for rate limiting.
+ * Prefers edge-verified headers (cf-connecting-ip, x-real-ip) when present,
+ * and bounds length to prevent oversized header keys in rate-limit buckets.
  */
 export function getClientIp(request: Request): string {
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp.slice(0, 64);
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp.slice(0, 64);
+
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
-    return forwarded.split(",")[0].trim();
+    return forwarded.split(",")[0].trim().slice(0, 64) || "unknown";
   }
-  return (
-    request.headers.get("cf-connecting-ip") ||
-    request.headers.get("x-real-ip") ||
-    "unknown"
-  );
+  return "unknown";
 }

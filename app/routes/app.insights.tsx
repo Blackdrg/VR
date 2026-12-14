@@ -4,19 +4,24 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
   Copy,
+  Download,
   Pin,
-  ShieldCheck,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
+import {
+  getManagedPricingUrl,
+  isGrowthOrAbove,
+} from "../services/billing.server";
 import {
   hashQuestion,
   normalizeQuestion,
@@ -31,7 +36,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const { shop, platform } = ctx;
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  const [report, questionCount30d, deflectedCount30d, atcCount30d, orderAgg, products, impressionLogs] =
+  const [report, questionCount30d, deflectedCount30d, atcCount30d, orderAgg, products, impressionLogs, pinnedFaqs] =
     await Promise.all([
       buildObjectionReport(shop.id, 14),
       prisma.questionLog.count({
@@ -66,7 +71,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         select: { metadataJson: true },
         take: 1000,
       }),
+      prisma.faqCache.findMany({
+        where: { shopId: shop.id, isPinned: true },
+        select: { questionHash: true },
+      }),
     ]);
+
+  const pinnedSet = new Set(pinnedFaqs.map((f) => f.questionHash));
 
   const impressions = impressionLogs.reduce((sum, row) => {
     if (!row.metadataJson) return sum + 1;
@@ -80,8 +91,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const attributedGmv = Number(orderAgg._sum?.totalPrice ?? 0);
   const estimatedSupportSavedUsd = deflectedCount30d * 4;
 
+  const effectivePlan = (shop.planTier || "PRO").toUpperCase();
+  const isGrowthPlan =
+    effectivePlan === "GROWTH" || effectivePlan === "ENTERPRISE";
+  const upgradeUrl =
+    platform === "SHOPIFY" ? getManagedPricingUrl(ctx.shopDomain) : "/pricing";
+
   return {
     platform,
+    isGrowthPlan,
+    upgradeUrl,
     funnel: {
       impressions,
       questions: questionCount30d,
@@ -92,7 +111,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       attributedGmv,
     },
     analyzedQuestions: report.analyzedQuestions,
-    clusters: report.clusters,
+    clusters: report.clusters.map((c) => ({
+      ...c,
+      isPinned: pinnedSet.has(
+        hashQuestion(normalizeQuestion(c.sampleQuestions[0] || c.theme)),
+      ),
+    })),
     products,
   };
 };
@@ -107,10 +131,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const question = String(formData.get("question") || "").trim();
     const answer = String(formData.get("answer") || "").trim();
     const productId = String(formData.get("shopifyProductId") || "STOREWIDE");
+    const theme = String(formData.get("theme") || "");
     if (!question || !answer) {
       return { ok: false, message: "Question and answer are required." };
     }
     const questionHash = hashQuestion(normalizeQuestion(question));
+    const existingPinned = await prisma.faqCache.findFirst({
+      where: {
+        shopId: shop.id,
+        shopifyProductId: productId,
+        questionHash,
+        isPinned: true,
+      },
+      select: { id: true },
+    });
+    if (existingPinned) {
+      return { ok: true, pinnedTheme: theme, message: "Already pinned as a live FAQ." };
+    }
     await saveCachedAnswer({
       shopId: shop.id,
       shopifyProductId: productId,
@@ -131,10 +168,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       resource: productId,
       metadata: { question },
     });
-    return { ok: true, message: "Pinned objection as a live FAQ." };
+    return { ok: true, pinnedTheme: theme, message: "Pinned objection as a live FAQ." };
   }
 
   if (intent === "applyPdpPatch") {
+    if (!isGrowthOrAbove(shop.planTier)) {
+      return {
+        ok: false,
+        message: "Upgrade to Growth ($49/mo) to use 1-Click Shopify PDP Patch.",
+      };
+    }
     const shopifyProductId = String(formData.get("shopifyProductId") || "").trim();
     const patchText = String(formData.get("patchText") || "").trim();
     if (!admin) {
@@ -204,16 +247,61 @@ export default function InsightsPage() {
     data.products[0]?.shopifyProductId ?? "",
   );
   const [copiedTheme, setCopiedTheme] = useState<string | null>(null);
+  const [optimisticPinned, setOptimisticPinned] = useState<Record<string, boolean>>({});
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
-      <div>
-        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
-          Insights &amp; Objection Intelligence
-        </h1>
-        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-          30-day conversion funnel, ticket deflection savings, and multilingual shopper objection clusters.
-        </p>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
+        <div>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+            Revenue &amp; Insights
+          </h1>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+            30-day conversion funnel, ticket deflection savings, and multilingual shopper objection clusters.
+          </p>
+        </div>
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          <a
+            href="/app/export/objections"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "7px 12px",
+              borderRadius: "8px",
+              border: "1px solid #d1d5db",
+              background: "#ffffff",
+              color: "#0f172a",
+              fontSize: "12.5px",
+              fontWeight: 600,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <Download size={13} />
+            Export Objections CSV
+          </a>
+          <a
+            href="/app/export/attribution"
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              padding: "7px 12px",
+              borderRadius: "8px",
+              border: "1px solid #d1d5db",
+              background: "#ffffff",
+              color: "#0f172a",
+              fontSize: "12.5px",
+              fontWeight: 600,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+            }}
+          >
+            <Download size={13} />
+            Export Attribution CSV
+          </a>
+        </div>
       </div>
 
       {fetcher.data?.message && (
@@ -235,74 +323,72 @@ export default function InsightsPage() {
         </div>
       )}
 
-      {/* Conversion Funnel */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-          gap: "12px",
-        }}
-      >
-        <div style={cardStyle}>
-          <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>Widget Views (30d)</div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px" }}>
+      {/* Conversion Funnel (4-card balanced strip) */}
+      <div className="gimik-kpi-4col">
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">Widget Views (30d)</div>
+          <div className="gimik-kpi-value">
             {data.funnel.impressions.toLocaleString()}
           </div>
+          <div className="gimik-kpi-sub">
+            Storefront impressions
+          </div>
         </div>
-        <div style={cardStyle}>
-          <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>Questions Asked</div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px" }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">Questions Asked</div>
+          <div className="gimik-kpi-value">
             {data.funnel.questions.toLocaleString()}
           </div>
-        </div>
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
-            <ShieldCheck size={14} color="#059669" />
-            <span>Deflected Tickets</span>
-          </div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px" }}>
-            {data.funnel.deflectedTickets.toLocaleString()}
-          </div>
-          <div style={{ fontSize: "11.5px", color: "#059669", marginTop: "2px" }}>
-            ~${data.funnel.estimatedSupportSavedUsd.toLocaleString()} support saved
+          <div className="gimik-kpi-sub" style={{ color: "#059669" }}>
+            {data.funnel.deflectedTickets.toLocaleString()} deflected (~${data.funnel.estimatedSupportSavedUsd.toLocaleString()} saved)
           </div>
         </div>
-        <div style={cardStyle}>
-          <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 600 }}>Add-to-Cart Events</div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px" }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">Add-to-Cart Events</div>
+          <div className="gimik-kpi-value">
             {data.funnel.atcEvents.toLocaleString()}
           </div>
+          <div className="gimik-kpi-sub">
+            24h Q&amp;A-assisted ATCs
+          </div>
         </div>
-        <div style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "5px", fontSize: "12px", color: "#64748b", fontWeight: 600 }}>
+        <div className="gimik-card-elevated">
+          <div className="gimik-kpi-label">
             <TrendingUp size={14} color="#0f172a" />
             <span>Attributed GMV</span>
           </div>
-          <div style={{ fontSize: "24px", fontWeight: 700, marginTop: "6px" }}>
+          <div className="gimik-kpi-value">
             ${data.funnel.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
-          <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
+          <div className="gimik-kpi-sub">
             {data.funnel.orders} orders
           </div>
         </div>
       </div>
 
       {/* Objection Clusters */}
+      {(() => {
+        const clustersSection = (
       <section style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "10px", marginBottom: "14px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <BarChart3 size={16} />
-            <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
-              Objection Clusters ({data.analyzedQuestions} questions analyzed)
-            </h2>
+          <div>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+              <BarChart3 size={16} />
+              <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
+                Objection Clusters ({data.analyzedQuestions} questions analyzed)
+              </h2>
+            </div>
+            <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+              Store-wide shopper objection themes · select a target product for pins &amp; PDP patches
+            </div>
           </div>
           {data.products.length > 0 && (
-            <label style={{ fontSize: "12.5px", display: "flex", alignItems: "center", gap: "6px" }}>
+            <label style={{ fontSize: "12.5px", display: "inline-flex", alignItems: "center", gap: "8px", whiteSpace: "nowrap", flexShrink: 0 }}>
               <span>Target Product for Patch:</span>
               <select
                 value={selectedProductId}
                 onChange={(e) => setSelectedProductId(e.target.value)}
-                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #d1d5db", fontSize: "12.5px" }}
+                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #d1d5db", fontSize: "12.5px", maxWidth: "220px" }}
               >
                 {data.products.map((p) => (
                   <option key={p.id} value={p.shopifyProductId}>
@@ -315,9 +401,29 @@ export default function InsightsPage() {
         </div>
 
         {data.clusters.length === 0 ? (
-          <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
-            No shopper questions recorded in the last 14 days yet.
-          </p>
+          <div style={{ padding: "18px 0", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              No shopper questions recorded in the last 14 days yet.
+            </p>
+            <Link
+              to="/app/knowledge?tab=ai"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                borderRadius: "8px",
+                background: "#0f172a",
+                color: "#ffffff",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <Sparkles size={13} />
+              Send a test question in AI Studio
+            </Link>
+          </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             {data.clusters.map((cluster) => (
@@ -334,42 +440,51 @@ export default function InsightsPage() {
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                     <AlertTriangle size={15} color="#d97706" />
                     <strong style={{ fontSize: "14px", textTransform: "capitalize" }}>
-                      {cluster.theme.replace(/_/g, " ")}
+                      {cluster.theme.replace(/[-_]/g, " ")}
                     </strong>
                     <span style={{ fontSize: "12px", color: "#64748b" }}>
                       {cluster.questionCount} questions · {cluster.fallbackCount} fallbacks · {cluster.negativeVoteCount} negative votes
                     </span>
                   </div>
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        fetcher.submit(
-                          {
-                            intent: "pinObjection",
-                            shopifyProductId: selectedProductId || "STOREWIDE",
-                            question: cluster.sampleQuestions[0] || cluster.theme,
-                            answer: cluster.pdpPatchSuggestion,
-                          },
-                          { method: "POST" },
-                        )
-                      }
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "5px",
-                        padding: "6px 10px",
-                        borderRadius: "6px",
-                        border: "1px solid #d1d5db",
-                        background: "#ffffff",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
-                    >
-                      <Pin size={13} />
-                      Pin as FAQ
-                    </button>
+                    {(() => {
+                      const isPinned = Boolean(cluster.isPinned || optimisticPinned[cluster.theme]);
+                      return (
+                        <button
+                          type="button"
+                          disabled={isPinned}
+                          onClick={() => {
+                            setOptimisticPinned((prev) => ({ ...prev, [cluster.theme]: true }));
+                            fetcher.submit(
+                              {
+                                intent: "pinObjection",
+                                theme: cluster.theme,
+                                shopifyProductId: selectedProductId || "STOREWIDE",
+                                question: cluster.sampleQuestions[0] || cluster.theme,
+                                answer: cluster.pdpPatchSuggestion,
+                              },
+                              { method: "POST" },
+                            );
+                          }}
+                          style={{
+                            display: "inline-flex",
+                            alignItems: "center",
+                            gap: "5px",
+                            padding: "6px 10px",
+                            borderRadius: "6px",
+                            border: isPinned ? "1px solid #86efac" : "1px solid #d1d5db",
+                            background: isPinned ? "#f0fdf4" : "#ffffff",
+                            color: isPinned ? "#166534" : "#0f172a",
+                            fontSize: "12px",
+                            fontWeight: 600,
+                            cursor: isPinned ? "default" : "pointer",
+                          }}
+                        >
+                          <Pin size={13} />
+                          {isPinned ? "Pinned ✓" : "Pin as FAQ"}
+                        </button>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => {
@@ -439,6 +554,18 @@ export default function InsightsPage() {
           </div>
         )}
       </section>
+        );
+        return data.isGrowthPlan ? clustersSection : (
+          <GrowthUpsellPreview
+            featureName="Objection Intelligence & 1-Click PDP Patch"
+            roiSummary="Automatically cluster shopper objections across sizing, shipping, and fit, and patch product pages in 1 click."
+            platform={data.platform}
+            upgradeUrl={data.upgradeUrl}
+          >
+            {clustersSection}
+          </GrowthUpsellPreview>
+        );
+      })()}
     </div>
   );
 }

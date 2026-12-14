@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
+import { getClientIp } from "./proxy-hmac.server";
 
 const WIDGET_TOKEN_TTL_SECONDS = 30 * 60;
 
@@ -237,6 +238,7 @@ export async function authenticateSdkTenant(
         !verifyWidgetToken(widgetToken, {
           tenantId: tenant.id,
           origin: origin || url.origin,
+          ipHash: hashIpForToken(getClientIp(request)),
         })
       ) {
         return {

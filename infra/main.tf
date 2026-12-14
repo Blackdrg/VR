@@ -20,6 +20,26 @@ variable "sentry_dsn" {
   type    = string
   default = ""
 }
+variable "shopify_app_handle" {
+  type    = string
+  default = "faq-objection-buster"
+}
+variable "stripe_price_pro" {
+  type    = string
+  default = ""
+}
+variable "stripe_price_growth" {
+  type    = string
+  default = ""
+}
+variable "razorpay_plan_pro" {
+  type    = string
+  default = ""
+}
+variable "razorpay_plan_growth" {
+  type    = string
+  default = ""
+}
 
 provider "google" {
   project = var.project_id
@@ -164,6 +184,34 @@ resource "google_cloud_run_v2_service" "api" {
       env {
         name  = "CLOUD_RUN_URL"
         value = var.cloud_run_url
+      }
+      env {
+        name  = "SHOPIFY_APP_URL"
+        value = var.cloud_run_url
+      }
+      env {
+        name  = "CLOUD_TASKS_SERVICE_URL"
+        value = var.cloud_run_url
+      }
+      env {
+        name  = "SHOPIFY_APP_HANDLE"
+        value = var.shopify_app_handle
+      }
+      env {
+        name  = "STRIPE_PRICE_PRO"
+        value = var.stripe_price_pro
+      }
+      env {
+        name  = "STRIPE_PRICE_GROWTH"
+        value = var.stripe_price_growth
+      }
+      env {
+        name  = "RAZORPAY_PLAN_PRO"
+        value = var.razorpay_plan_pro
+      }
+      env {
+        name  = "RAZORPAY_PLAN_GROWTH"
+        value = var.razorpay_plan_growth
       }
       env {
         name  = "SENTRY_DSN"

@@ -2,6 +2,7 @@ import { redirect, type LoaderFunctionArgs } from "react-router";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
-  url.searchParams.set("tab", "ai");
-  return redirect(`/app/knowledge?${url.searchParams.toString()}`);
+  url.searchParams.delete("tab");
+  const qs = url.searchParams.toString();
+  return redirect(qs ? `/app/ai?${qs}` : "/app/ai");
 };

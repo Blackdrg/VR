@@ -323,6 +323,7 @@
           voteBtns.forEach(function (b) {
             b.disabled = true;
           });
+          btn.classList.add("is-selected");
           var vote = Number(btn.dataset.vote);
           fetch(proxyBase + "/ask", {
             method: "PATCH",
@@ -403,7 +404,11 @@
     var scope = root && root.querySelectorAll ? root : document;
     scope.querySelectorAll(".faq-buster-card").forEach(function (el) {
       if (el.shadowRoot || el.dataset.faqBound === "true") return;
-      initWidget(el);
+      try {
+        initWidget(el);
+      } catch (err) {
+        reportClientError("gimik_widget_mount_failed", err);
+      }
     });
   }
 

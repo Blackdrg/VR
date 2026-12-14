@@ -2,11 +2,19 @@ import crypto from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import { Form, useActionData } from "react-router";
 import prisma from "../db.server";
+import { PRO_MONTHLY_CAP } from "../services/billing.server";
+import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
+import { getClientIp } from "../utils/proxy-hmac.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  const rate = await checkRateLimitAsync(`connect:${getClientIp(request)}`, 5, 60_000);
+  if (!rate.allowed) {
+    return { error: "Too many store connection attempts. Please wait a minute and try again." };
+  }
+
   const form = await request.formData();
   const storeName = String(form.get("storeName") || "").trim();
   const platform = String(form.get("platform") || "WOOCOMMERCE").trim();
@@ -54,14 +62,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   let tenant: { id: string };
   try {
+    const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
     tenant = await prisma.tenant.create({
       data: {
         name: storeName,
         publishableKey,
         allowedOrigins,
+        planTier: "PRO",
+        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        subscriptionStatus: "TRIALING",
+        graceEndsAt: trialEndsAt,
         shop: {
           create: {
             shopDomain: parsedHost,
+            planTier: "PRO",
+            monthlyQuestionCap: PRO_MONTHLY_CAP,
           },
         },
         storeConnections: {
@@ -120,6 +135,27 @@ export default function ConnectStorePage() {
         Connect WooCommerce, BigCommerce, or a custom headless storefront and
         generate your Shadow DOM embed key.
       </p>
+
+      <div
+        style={{
+          display: "grid",
+          gridTemplateColumns: "repeat(3, 1fr)",
+          gap: "8px",
+          marginBottom: "20px",
+          fontSize: "12px",
+          fontWeight: 600,
+        }}
+      >
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#f0fdf4" : "#0f172a", color: data?.created ? "#166534" : "#ffffff", border: "1px solid #e2e8f0" }}>
+          1. Store Info
+        </div>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#0f172a" : "#f8fafc", color: data?.created ? "#ffffff" : "#64748b", border: "1px solid #e2e8f0" }}>
+          2. Copy Snippet
+        </div>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: "#f8fafc", color: "#64748b", border: "1px solid #e2e8f0" }}>
+          3. Test First AI Answer
+        </div>
+      </div>
 
       {data?.error && (
         <p style={{ color: "#dc2626", fontWeight: 600 }}>{data.error}</p>

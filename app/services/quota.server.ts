@@ -3,7 +3,7 @@ import prisma from "../db.server";
 export type QuotaDecision =
   | { mode: "FULL_AI"; remaining: number }
   | { mode: "CACHE_ONLY"; reason: "QUOTA_EXCEEDED" | "BILLING_HALTED" }
-  | { mode: "DISABLED"; reason: "CANCELED" };
+  | { mode: "DISABLED"; reason: "CANCELED" | "PAUSED" };
 
 /**
  * Atomic credit reservation for non-Shopify / omnichannel tenants.
@@ -17,6 +17,7 @@ export async function resolveExecutionMode(
     where: { id: tenantId },
     select: {
       id: true,
+      planTier: true,
       subscriptionStatus: true,
       monthlyQuestionsUsed: true,
       monthlyQuestionCap: true,
@@ -31,7 +32,10 @@ export async function resolveExecutionMode(
 
   // Rolling 30-day cycle reset
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
-  if (Date.now() - tenant.billingCycleStart.getTime() >= thirtyDaysMs) {
+  if (
+    tenant.billingCycleStart instanceof Date &&
+    Date.now() - tenant.billingCycleStart.getTime() >= thirtyDaysMs
+  ) {
     await prisma.tenant.update({
       where: { id: tenant.id },
       data: { monthlyQuestionsUsed: 0, billingCycleStart: new Date() },
@@ -40,6 +44,13 @@ export async function resolveExecutionMode(
 
   if (tenant.subscriptionStatus === "CANCELED") {
     return { mode: "DISABLED", reason: "CANCELED" };
+  }
+  if (
+    tenant.subscriptionStatus === "PAUSED" ||
+    tenant.planTier === "FREE" ||
+    tenant.planTier === "PAUSED"
+  ) {
+    return { mode: "DISABLED", reason: "PAUSED" };
   }
   if (tenant.subscriptionStatus === "CACHE_ONLY") {
     return { mode: "CACHE_ONLY", reason: "BILLING_HALTED" };

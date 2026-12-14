@@ -2,43 +2,135 @@
   "use strict";
 
   var RTL_LOCALES = { ar: 1, he: 1, fa: 1, ur: 1, ps: 1, dv: 1 };
+  var UI_STRINGS = {
+    en: {
+      heading: "Have a question about this product?",
+      placeholder: "Ask about sizing, shipping, returns...",
+      ask: "Ask",
+      helpful: "Helpful",
+      notHelpful: "Not helpful",
+      thanks: "Thanks for your feedback!",
+      popular: "Popular questions",
+      checkout: "Complete Checkout →",
+      nudge: "Need help with sizing or shipping? Ask above!",
+      dismiss: "Dismiss",
+      errGeneric: "Unable to answer right now.",
+      errConnect: "Unable to connect right now.",
+    },
+    fr: {
+      heading: "Une question sur ce produit ?",
+      placeholder: "Taille, livraison, retours...",
+      ask: "Demander",
+      helpful: "Utile",
+      notHelpful: "Pas utile",
+      thanks: "Merci pour votre avis !",
+      popular: "Questions fréquentes",
+      checkout: "Finaliser la commande →",
+      nudge: "Besoin d'aide sur la taille ou la livraison ?",
+      dismiss: "Fermer",
+      errGeneric: "Impossible de répondre pour le moment.",
+      errConnect: "Connexion impossible pour le moment.",
+    },
+    de: {
+      heading: "Frage zu diesem Produkt?",
+      placeholder: "Fragen zu Größe, Versand, Rückgabe...",
+      ask: "Fragen",
+      helpful: "Hilfreich",
+      notHelpful: "Nicht hilfreich",
+      thanks: "Danke für Ihr Feedback!",
+      popular: "Häufige Fragen",
+      checkout: "Zur Kasse →",
+      nudge: "Hilfe bei Größe oder Versand?",
+      dismiss: "Schließen",
+      errGeneric: "Derzeit keine Antwort möglich.",
+      errConnect: "Verbindung derzeit nicht möglich.",
+    },
+    es: {
+      heading: "¿Tienes una pregunta sobre este producto?",
+      placeholder: "Pregunta sobre talla, envío, devoluciones...",
+      ask: "Preguntar",
+      helpful: "Útil",
+      notHelpful: "No útil",
+      thanks: "¡Gracias por tu opinión!",
+      popular: "Preguntas frecuentes",
+      checkout: "Completar compra →",
+      nudge: "¿Necesitas ayuda con la talla o el envío?",
+      dismiss: "Cerrar",
+      errGeneric: "No se puede responder en este momento.",
+      errConnect: "No se puede conectar en este momento.",
+    },
+    hi: {
+      heading: "इस उत्पाद के बारे में कोई प्रश्न है?",
+      placeholder: "साइज़, शिपिंग या रिटर्न के बारे में पूछें...",
+      ask: "पूछें",
+      helpful: "मददगार",
+      notHelpful: "मददगार नहीं",
+      thanks: "आपकी प्रतिक्रिया के लिए धन्यवाद!",
+      popular: "लोकप्रिय प्रश्न",
+      checkout: "चेकआउट पूरा करें →",
+      nudge: "साइज़ या शिपिंग में मदद चाहिए?",
+      dismiss: "बंद करें",
+      errGeneric: "अभी उत्तर देने में असमर्थ।",
+      errConnect: "अभी कनेक्ट करने में असमर्थ।",
+    },
+    ar: {
+      heading: "هل لديك سؤال حول هذا المنتج؟",
+      placeholder: "اسأل عن المقاس، الشحن، الإرجاع...",
+      ask: "اسأل",
+      helpful: "مفيد",
+      notHelpful: "غير مفيد",
+      thanks: "شكراً لملاحظاتك!",
+      popular: "الأسئلة الشائعة",
+      checkout: "إتمام الطلب ←",
+      nudge: "هل تحتاج مساعدة في المقاس أو الشحن؟",
+      dismiss: "إغلاق",
+      errGeneric: "تعذر الرد حالياً.",
+      errConnect: "تعذر الاتصال حالياً.",
+    },
+  };
   var STYLES = [
     "[hidden] { display: none !important; }",
     "*, *::before, *::after { box-sizing: border-box; }",
-    ":host { display: block; width: 100%; max-width: 100%; box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }",
-    ".card { width: 100%; max-width: 100%; border: 1px solid rgba(0, 0, 0, 0.08); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04); padding-block: 16px; padding-inline: 16px; border-radius: var(--gimik-radius, 10px); background: #fff; color: #111827; text-align: start; overflow-wrap: anywhere; }",
+    ":host { display: block; width: 100%; max-width: 100%; box-sizing: border-box; font-family: inherit; --g-card-bg: #ffffff; --g-input-bg: #ffffff; --g-chip-bg: #f9fafb; --g-chip-hover: color-mix(in srgb, var(--gimik-accent, #111827) 8%, #f3f4f6); --g-text: #111827; --g-muted: #4b5563; --g-border: #e5e7eb; --g-input-border: #d1d5db; --g-bot-bubble: #f3f4f6; --g-user-bubble: var(--gimik-accent, #111827); --g-answer-text: #1f2937; }",
+    ':host([data-theme="light"]) { --g-card-bg: #ffffff; --g-input-bg: #ffffff; --g-chip-bg: #f9fafb; --g-chip-hover: #f3f4f6; --g-text: #111827; --g-muted: #4b5563; --g-border: #e5e7eb; --g-input-border: #d1d5db; --g-bot-bubble: #f3f4f6; --g-user-bubble: var(--gimik-accent, #111827); --g-answer-text: #1f2937; }',
+    ':host([data-theme="dark"]) { --g-card-bg: #18181b; --g-input-bg: #09090b; --g-chip-bg: #27272a; --g-chip-hover: #3f3f46; --g-text: #f4f4f5; --g-muted: #a1a1aa; --g-border: #3f3f46; --g-input-border: #3f3f46; --g-bot-bubble: #27272a; --g-user-bubble: var(--gimik-accent, #111827); --g-answer-text: #e4e4e7; }',
+    '@media (prefers-color-scheme: dark) { :host(:not([data-theme="light"])) { --g-card-bg: #18181b; --g-input-bg: #09090b; --g-chip-bg: #27272a; --g-chip-hover: #3f3f46; --g-text: #f4f4f5; --g-muted: #a1a1aa; --g-border: #3f3f46; --g-input-border: #3f3f46; --g-bot-bubble: #27272a; --g-user-bubble: var(--gimik-accent, #111827); --g-answer-text: #e4e4e7; } }',
+    ".card { width: 100%; max-width: 100%; border: 1px solid var(--g-border); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04); padding-block: 16px; padding-inline: 16px; border-radius: var(--gimik-radius, 10px); background: var(--g-card-bg); color: var(--g-text); text-align: start; overflow-wrap: anywhere; }",
     ".header { display: flex; align-items: center; gap: 8px; margin-block-end: 10px; }",
     ".sparkle { display: inline-flex; align-items: center; color: var(--gimik-accent, #111827); flex-shrink: 0; }",
-    ".heading { margin: 0; font-size: 15px; font-weight: 600; min-width: 0; }",
+    ".heading { margin: 0; font-size: 15px; font-weight: 600; min-width: 0; color: var(--g-text); }",
     ".chips { display: flex; flex-wrap: nowrap; overflow-x: auto; max-width: 100%; scrollbar-width: none; gap: 6px; margin-block-end: 10px; padding-block-end: 2px; }",
     ".chips::-webkit-scrollbar { display: none; }",
-    ".chip { flex-shrink: 0; white-space: nowrap; min-height: 34px; border: 1px solid #e5e7eb; background: #f9fafb; padding-block: 5px; padding-inline: 11px; border-radius: 999px; font-size: 12px; cursor: pointer; }",
-    ".chip:hover { background: #f3f4f6; }",
+    ".chip { flex-shrink: 0; white-space: nowrap; min-height: 34px; border: 1px solid var(--g-border); background: var(--g-chip-bg); color: var(--g-text); padding-block: 5px; padding-inline: 11px; border-radius: 999px; font-size: 12px; cursor: pointer; }",
+    ".chip:hover { background: var(--g-chip-hover); }",
     ".thread { display: flex; flex-direction: column; gap: 8px; max-height: min(280px, 45vh); overflow-y: auto; margin-block-end: 10px; }",
     ".msg { padding-block: 8px; padding-inline: 12px; border-radius: 8px; font-size: 13px; line-height: 1.45; max-width: 88%; overflow-wrap: anywhere; word-break: break-word; }",
-    ".msg-user { align-self: flex-end; background: var(--gimik-accent, #111827); color: #fff; }",
-    ".msg-bot { align-self: flex-start; background: #f3f4f6; color: #111827; }",
+    ".msg-user { align-self: flex-end; background: var(--g-user-bubble); color: #fff; }",
+    ".msg-bot { align-self: flex-start; background: var(--g-bot-bubble); color: var(--g-text); }",
     ".product-cards { display: flex; gap: 8px; overflow-x: auto; max-width: 100%; margin-block-start: 8px; }",
-    ".p-card { min-width: 150px; max-width: 220px; flex-shrink: 0; background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }",
-    ".p-title { font-size: 12.5px; font-weight: 600; color: #111827; }",
-    ".p-meta { font-size: 11.5px; color: #6b7280; }",
+    ".p-card { min-width: 150px; max-width: 220px; flex-shrink: 0; background: var(--g-card-bg); border: 1px solid var(--g-border); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }",
+    ".p-title { font-size: 12.5px; font-weight: 600; color: var(--g-text); }",
+    ".p-meta { font-size: 11.5px; color: var(--g-muted); }",
     ".p-btn { margin-block-start: 4px; padding: 5px 8px; border-radius: 6px; border: 0; background: var(--gimik-accent, #111827); color: #fff; font-size: 11.5px; font-weight: 600; cursor: pointer; }",
     ".checkout-card { margin-block-start: 6px; display: inline-block; background: var(--gimik-accent, #111827); color: #fff; text-decoration: none; padding-block: 8px; padding-inline: 12px; border-radius: 6px; font-size: 12px; font-weight: 600; min-height: 36px; }",
     ".form { display: flex; gap: 8px; width: 100%; }",
-    ".input { flex: 1; min-width: 0; width: 100%; min-height: 44px; padding-block: 8px; padding-inline: 10px; border: 1px solid #d1d5db; border-radius: var(--gimik-radius, 8px); font-size: 14px; }",
+    ".input { flex: 1; min-width: 0; width: 100%; min-height: 44px; padding-block: 8px; padding-inline: 10px; border: 1px solid var(--g-input-border); border-radius: var(--gimik-radius, 8px); font-size: 14px; background: var(--g-input-bg); color: var(--g-text); }",
+    ".input::placeholder { color: var(--g-muted); }",
     ".submit { flex-shrink: 0; min-height: 44px; background: var(--gimik-accent, #111827); color: #fff; border: 0; padding-block: 8px; padding-inline: 14px; border-radius: var(--gimik-radius, 8px); font-size: 14px; font-weight: 600; cursor: pointer; }",
     ".submit:disabled { opacity: 0.6; cursor: wait; }",
-    ".submit:focus-visible, .input:focus-visible, .chip:focus-visible { outline: 2px solid var(--gimik-accent, #111827); outline-offset: 2px; }",
-    ".answer { margin-block-start: 12px; font-size: 14px; line-height: 1.5; color: #1f2937; overflow-wrap: anywhere; word-break: break-word; }",
+    ".submit:focus-visible, .input:focus-visible, .chip:focus-visible, .vote-btn:focus-visible { outline: 2px solid var(--gimik-accent, #111827); outline-offset: 2px; }",
+    ".answer { margin-block-start: 12px; font-size: 14px; line-height: 1.5; color: var(--g-answer-text); overflow-wrap: anywhere; word-break: break-word; animation: gimik-fade-in 0.2s ease-out; }",
+    "@keyframes gimik-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }",
     ".answer-footer { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-block-start: 6px; flex-wrap: wrap; }",
     ".citations { display: flex; gap: 6px; flex-wrap: wrap; }",
-    ".pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #f3f4f6; color: #4b5563; }",
-    ".feedback { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #6b7280; }",
-    ".vote-btn { background: transparent; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px 7px; cursor: pointer; font-size: 12px; }",
-    ".popular { margin-block-start: 10px; font-size: 13px; color: #374151; }",
-    ".nudge { margin-block-start: 8px; font-size: 12px; color: #4b5563; background: #f9fafb; border-radius: 6px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }",
-    ".error { margin-block-start: 10px; font-size: 13px; color: #6b7280; }",
-    "@media (max-width: 480px) { .card { padding-block: 12px; padding-inline: 12px; } .form { flex-wrap: wrap; } .input { flex: 1 1 180px; } .submit { flex: 1 1 auto; } }",
+    ".pill { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--gimik-accent, #111827) 6%, var(--g-chip-bg)); color: var(--g-muted); border: 1px solid var(--g-border); }",
+    ".feedback { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--g-muted); }",
+    ".vote-btn { background: transparent; color: var(--g-text); border: 1px solid var(--g-border); border-radius: 6px; padding: 4px 9px; min-height: 32px; cursor: pointer; font-size: 12px; transition: background 0.15s ease; }",
+    ".vote-btn:hover { background: var(--g-chip-hover); }",
+    ".popular { margin-block-start: 10px; font-size: 13px; color: var(--g-answer-text); }",
+    ".nudge { margin-block-start: 8px; font-size: 12px; color: var(--g-muted); background: color-mix(in srgb, var(--gimik-accent, #111827) 6%, var(--g-chip-bg)); border: 1px solid var(--g-border); border-radius: 6px; padding: 6px 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }",
+    ".error { margin-block-start: 10px; font-size: 13px; color: var(--g-muted); }",
+    "@media (max-width: 480px) { .card { padding-block: 12px; padding-inline: 12px; } .form { flex-wrap: wrap; } .input { flex: 1 1 180px; } .submit { flex: 1 1 auto; } .vote-btn { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; } }",
     "@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }",
   ].join("\n");
 
@@ -90,6 +182,7 @@
     var isRtl =
       (document.documentElement && document.documentElement.dir === "rtl") ||
       Boolean(RTL_LOCALES[lang]);
+    var t = UI_STRINGS[lang] || UI_STRINGS.en;
 
     var CONV_STORAGE_KEY = "gimik_conv_" + key;
     var CONV_TTL_MS = 24 * 60 * 60 * 1000;
@@ -144,14 +237,14 @@
     card.innerHTML =
       '<div class="header">' +
       '<span class="sparkle" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/></svg></span>' +
-      '<h3 class="heading">Have a question about this product?</h3></div>' +
+      '<h3 class="heading">' + t.heading + '</h3></div>' +
       '<div class="chips" role="group" aria-label="Quick questions"></div>' +
       '<div class="thread" role="log" aria-live="polite" dir="auto" hidden></div>' +
-      '<form class="form"><input class="input" type="text" dir="auto" maxlength="500" aria-label="Ask a product question" placeholder="Ask about sizing, shipping, returns..." required /><button class="submit" type="submit">Ask</button></form>' +
+      '<form class="form"><input class="input" type="text" dir="auto" maxlength="500" aria-label="Ask a product question" placeholder="' + t.placeholder + '" required /><button class="submit" type="submit">' + t.ask + '</button></form>' +
       '<p class="answer" dir="auto" role="status" aria-live="polite" hidden></p>' +
-      '<div class="answer-footer" hidden><div class="citations"></div><div class="feedback"><button type="button" class="vote-btn" data-vote="1" aria-label="Helpful">Helpful</button><button type="button" class="vote-btn" data-vote="-1" aria-label="Not helpful">Not helpful</button></div></div>' +
-      '<details class="popular" hidden><summary>Popular questions</summary><div class="popular-list"></div></details>' +
-      '<div class="nudge" hidden><span>Need help with sizing or shipping? Ask above!</span><button type="button" class="vote-btn nudge-close">Dismiss</button></div>' +
+      '<div class="answer-footer" hidden><div class="citations"></div><div class="feedback"><button type="button" class="vote-btn" data-vote="1" aria-label="Helpful">' + t.helpful + '</button><button type="button" class="vote-btn" data-vote="-1" aria-label="Not helpful">' + t.notHelpful + '</button></div></div>' +
+      '<details class="popular" hidden><summary>' + t.popular + '</summary><div class="popular-list"></div></details>' +
+      '<div class="nudge" hidden><span>' + t.nudge + '</span><button type="button" class="vote-btn nudge-close">' + t.dismiss + '</button></div>' +
       '<p class="error" role="alert" hidden></p>';
     shadow.appendChild(card);
 
@@ -191,15 +284,19 @@
         btn.addEventListener("click", function () {
           if (!currentLogId) return;
           var vote = Number(btn.dataset.vote);
+          var voteHeaders = {
+            "Content-Type": "application/json",
+            "x-gimik-key": key,
+          };
+          if (widgetToken) {
+            voteHeaders["x-gimik-widget-token"] = widgetToken;
+          }
           fetch(apiBase + "/api/v1/widget/ask", {
             method: "PATCH",
-            headers: {
-              "Content-Type": "application/json",
-              "x-gimik-key": key,
-            },
+            headers: voteHeaders,
             body: JSON.stringify({ logId: currentLogId, helpfulVote: vote }),
           }).catch(function () {});
-          feedbackEl.textContent = "Thanks for your feedback!";
+          feedbackEl.textContent = t.thanks;
         });
       });
     }
@@ -266,7 +363,7 @@
         cta.href = checkoutUrl;
         cta.target = "_blank";
         cta.rel = "noopener noreferrer";
-        cta.textContent = "Complete Checkout →";
+        cta.textContent = t.checkout;
         if (
           typeof window !== "undefined" &&
           window.Shopify &&
@@ -436,7 +533,7 @@
           var replyText = res.data.reply || res.data.answer;
           if (!res.ok || !replyText) {
             errorEl.textContent =
-              res.data.error || "Unable to answer right now.";
+              res.data.error || t.errGeneric;
             errorEl.hidden = false;
             return;
           }
@@ -459,7 +556,7 @@
         .catch(function (err) {
           reportClientError("gimik_sdk_ask_failed", err);
           submitEl.disabled = false;
-          errorEl.textContent = "Unable to connect right now.";
+          errorEl.textContent = t.errConnect;
           errorEl.hidden = false;
         });
     }
@@ -523,8 +620,11 @@
             host.style.display = "none";
             return;
           }
-          if (cfg.headingText) headingEl.textContent = cfg.headingText;
-          if (cfg.placeholderText) inputEl.placeholder = cfg.placeholderText;
+          if (cfg.canUseAgentChat === false && isChatMode) {
+            isChatMode = false;
+          }
+          if (cfg.headingText && lang === "en") headingEl.textContent = cfg.headingText;
+          if (cfg.placeholderText && lang === "en") inputEl.placeholder = cfg.placeholderText;
           if (cfg.accentColor)
             card.style.setProperty("--gimik-accent", cfg.accentColor);
           if (typeof cfg.borderRadiusPx === "number")
@@ -592,7 +692,21 @@
   }
 
   function boot() {
-    document.querySelectorAll("[data-gimik-key]").forEach(mountWidget);
+    if (typeof window !== "undefined" && !window.__gimikErrorBound) {
+      window.__gimikErrorBound = true;
+      window.addEventListener("error", function (ev) {
+        if (ev && ev.filename && ev.filename.indexOf("gimik-sdk") !== -1) {
+          reportClientError("gimik_sdk_unhandled", ev.error || ev.message);
+        }
+      });
+    }
+    document.querySelectorAll("[data-gimik-key]").forEach(function (el) {
+      try {
+        mountWidget(el);
+      } catch (err) {
+        reportClientError("gimik_sdk_mount_failed", err);
+      }
+    });
   }
 
   if (document.readyState === "loading") {

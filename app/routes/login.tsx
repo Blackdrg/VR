@@ -1,11 +1,13 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
+import { checkRateLimitAsync } from "../services/ratelimit.server";
 import {
   createMagicLink,
   getTrustedOrigin,
   resolveStandaloneSession,
 } from "../utils/auth-context.server";
+import { getClientIp } from "../utils/proxy-hmac.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
@@ -28,8 +30,19 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const email = String(form.get("email") || "").trim().toLowerCase();
   const publishableKey = String(form.get("publishableKey") || "").trim();
 
+  const ip = getClientIp(request);
+  const ipRate = await checkRateLimitAsync(`login:${ip}`, 10, 60_000);
+  if (!ipRate.allowed) {
+    return { error: "Too many sign-in attempts. Please wait a minute and try again." };
+  }
+
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return { error: "Please enter a valid email address." };
+  }
+
+  const emailRate = await checkRateLimitAsync(`login-email:${email}`, 5, 15 * 60_000);
+  if (!emailRate.allowed) {
+    return { error: "Too many magic links requested for this email. Please wait 15 minutes." };
   }
 
   let tenantId: string | null = null;

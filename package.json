@@ -16,6 +16,7 @@
     "test": "vitest run --exclude tests/e2e/**",
     "test:e2e": "playwright test",
     "test:stress:local": "npx tsx scripts/stress-5000-stores.ts",
+    "preflight": "npx tsx scripts/preflight-check.ts",
     "shopify": "shopify",
     "prisma": "prisma",
     "graphql-codegen": "graphql-codegen",

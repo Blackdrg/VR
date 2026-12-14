@@ -1,95 +1,70 @@
 import prisma from "../db.server";
 
-export type PlanTier = "FREE" | "PRO" | "GROWTH";
+export type PlanTier = "PRO" | "GROWTH";
 export type BillingPlanTier = PlanTier | "ENTERPRISE";
 
-export const FREE_MONTHLY_CAP = 50;
 export const PRO_MONTHLY_CAP = 3_000;
 export const GROWTH_MONTHLY_CAP = 8_000;
 export const ENTERPRISE_MONTHLY_CAP = 25_000;
 
 export const SAAS_PLAN_DETAILS = {
-  FREE: {
-    name: "Free",
-    priceLabel: "$0 / month",
-    monthlyCap: FREE_MONTHLY_CAP,
-    features: [
-      "50 AI Credits / month",
-      "Unlimited cached FAQ hits ($0 cost)",
-      "Theme App Extension & Shadow DOM SDK",
-      "Product & policy auto-sync",
-    ],
-  },
   PRO: {
     name: "Pro",
-    priceLabel: "$29 / month (7-day free trial)",
+    priceLabel: "$29 / month (14-day free trial)",
     monthlyCap: PRO_MONTHLY_CAP,
     features: [
       "3,000 AI Credits / month + Unlimited cached hits",
-      "Custom tone & store instructions",
-      "Manual answer pinning & Q&A override",
-      "Priority support & full analytics",
+      "PDP FAQ widget (Theme Extension + Universal Shadow DOM SDK)",
+      "L1/L2 semantic caching",
+      "PDF / Size Chart / Judge.me / Loox ingestion",
+      "Q&A Inbox & manual FAQ pinning",
     ],
   },
   GROWTH: {
     name: "Growth",
-    priceLabel: "$49 / month (7-day free trial)",
+    priceLabel: "$49 / month (14-day free trial)",
     monthlyCap: GROWTH_MONTHLY_CAP,
     features: [
       "8,000 AI Credits / month + Unlimited cached hits",
-      "Product metafields & store pages AI sync",
-      "Auto-translated multi-language replies",
-      "Add-to-Cart conversion attribution & weekly digest",
-    ],
-  },
-  ENTERPRISE: {
-    name: "Enterprise",
-    priceLabel: "$149 / month",
-    monthlyCap: ENTERPRISE_MONTHLY_CAP,
-    features: [
-      "25,000 AI Credits / month + Unlimited cached hits",
-      "Omnichannel WhatsApp + MCP Agent APIs",
-      "Dedicated rate-limit & SLA support",
-      "Stripe & Razorpay invoicing",
+      "Everything in Pro + 24h ATC & GMV attribution",
+      "Multi-Turn Shopping Agent & WhatsApp Cloud API",
+      "Helpdesk Handoff (Gorgias, Zendesk, Freshdesk)",
+      "Objection Intelligence, 1-click PDP patch, UCP/MCP & CSV/JSON exports",
     ],
   },
 } as const;
 
 export const PLAN_DETAILS = {
-  FREE: {
-    name: "Free",
-    priceLabel: "$0 / month",
-    monthlyCap: FREE_MONTHLY_CAP,
-    features: [
-      "50 AI-answered shopper questions / month",
-      "Unlimited cached FAQ hits ($0 cost)",
-      "Theme App Extension widget",
-      "Product & policy auto-sync",
-    ],
-  },
   PRO: {
     name: "Pro",
-    priceLabel: "$29 / month (7-day free trial)",
+    priceLabel: "$29 / month (14-day free trial)",
     monthlyCap: PRO_MONTHLY_CAP,
-    features: [
-      "Unlimited AI-answered shopper questions",
-      "Custom tone & store instructions",
-      "Manual answer pinning & Q&A override",
-      "Priority support & full analytics",
-    ],
+    features: SAAS_PLAN_DETAILS.PRO.features,
   },
   GROWTH: {
     name: "Growth",
-    priceLabel: "$49 / month (7-day free trial)",
+    priceLabel: "$49 / month (14-day free trial)",
     monthlyCap: GROWTH_MONTHLY_CAP,
-    features: [
-      "Everything in Pro",
-      "Product metafields & store pages AI sync",
-      "Auto-translated multi-language replies",
-      "Add-to-Cart conversion attribution & weekly digest",
-    ],
+    features: SAAS_PLAN_DETAILS.GROWTH.features,
   },
 } as const;
+
+export function isPaidPlanTier(planTier: string | null | undefined): boolean {
+  const tier = (planTier || "").toUpperCase();
+  return tier === "PRO" || tier === "GROWTH" || tier === "ENTERPRISE";
+}
+
+export function isGrowthOrAbove(planTier: string | null | undefined): boolean {
+  const tier = (planTier || "").toUpperCase();
+  return tier === "GROWTH" || tier === "ENTERPRISE";
+}
+
+export function isSubscriptionActiveOrTrialing(
+  status: string | null | undefined,
+): boolean {
+  const normalized = (status || "").toUpperCase();
+  return normalized === "ACTIVE" || normalized === "TRIALING";
+}
 
 export async function ensureShopRecord(shopDomain: string) {
   const existing = await prisma.shop.findUnique({
@@ -104,8 +79,8 @@ export async function ensureShopRecord(shopDomain: string) {
   return prisma.shop.create({
     data: {
       shopDomain,
-      planTier: "FREE",
-      monthlyQuestionCap: FREE_MONTHLY_CAP,
+      planTier: "PRO",
+      monthlyQuestionCap: PRO_MONTHLY_CAP,
       widgetConfig: {
         create: {},
       },
@@ -140,8 +115,8 @@ export async function checkShopQuota(shopDomain: string) {
   const ensured = await ensureShopRecord(shopDomain);
   const shop = (await resetBillingCycleIfNeeded(ensured.id)) ?? ensured;
 
-  const isPaid = shop.planTier === "PRO" || shop.planTier === "GROWTH";
-  const limitReached = !isPaid && shop.monthlyQuestionsUsed >= shop.monthlyQuestionCap;
+  const isPaid = isPaidPlanTier(shop.planTier);
+  const limitReached = !isPaid || shop.monthlyQuestionsUsed >= shop.monthlyQuestionCap;
 
   return {
     allowed: !limitReached,
@@ -160,11 +135,12 @@ export async function incrementShopUsage(shopId: string) {
   });
 }
 
-export function getCapForPlan(planTier: BillingPlanTier): number {
-  if (planTier === "ENTERPRISE") return ENTERPRISE_MONTHLY_CAP;
-  if (planTier === "GROWTH") return GROWTH_MONTHLY_CAP;
-  if (planTier === "PRO") return PRO_MONTHLY_CAP;
-  return FREE_MONTHLY_CAP;
+export function getCapForPlan(planTier: string): number {
+  const tier = (planTier || "").toUpperCase();
+  if (tier === "ENTERPRISE") return ENTERPRISE_MONTHLY_CAP;
+  if (tier === "GROWTH") return GROWTH_MONTHLY_CAP;
+  if (tier === "PRO") return PRO_MONTHLY_CAP;
+  return 0;
 }
 
 export interface PlanEntitlements {
@@ -177,7 +153,7 @@ export interface PlanEntitlements {
 }
 
 export function getPlanEntitlements(planTier: string | null | undefined): PlanEntitlements {
-  const tier = (planTier || "FREE").toUpperCase();
+  const tier = (planTier || "").toUpperCase();
   const isProOrAbove =
     tier === "PRO" || tier === "GROWTH" || tier === "ENTERPRISE";
   const isGrowthOrAbove = tier === "GROWTH" || tier === "ENTERPRISE";
@@ -206,14 +182,11 @@ export async function checkTenantQuota(tenantId: string) {
     });
   }
 
-  const isPaid =
-    tenant.planTier === "PRO" ||
-    tenant.planTier === "GROWTH" ||
-    tenant.planTier === "ENTERPRISE";
-  const isActive = tenant.subscriptionStatus !== "CANCELED";
+  const isPaid = isPaidPlanTier(tenant.planTier);
+  const isActive = isSubscriptionActiveOrTrialing(tenant.subscriptionStatus);
+  const effectiveCap = isPaid && isActive ? tenant.monthlyQuestionCap : 0;
   const limitReached =
-    (!isPaid || !isActive) &&
-    tenant.monthlyQuestionsUsed >= tenant.monthlyQuestionCap;
+    !isPaid || !isActive || tenant.monthlyQuestionsUsed >= effectiveCap;
 
   return {
     allowed: !limitReached,
@@ -270,7 +243,7 @@ export async function recordTenantUsageDaily(params: {
 
 export async function updateTenantSubscription(params: {
   tenantId: string;
-  planTier: BillingPlanTier;
+  planTier: BillingPlanTier | "PAUSED";
   paymentProvider?: "STRIPE" | "RAZORPAY" | "SHOPIFY";
   externalCustomerId?: string | null;
   externalSubscriptionId?: string | null;
@@ -279,6 +252,7 @@ export async function updateTenantSubscription(params: {
     | "ACTIVE"
     | "PAST_DUE"
     | "CACHE_ONLY"
+    | "PAUSED"
     | "CANCELED";
   graceEndsAt?: Date | null;
   resetCycleUsage?: boolean;
@@ -381,7 +355,7 @@ export function resolvePlanFromName(name?: string | null): PlanTier {
 
 export async function updateShopPlanTier(
   shopId: string,
-  planTier: PlanTier,
+  planTier: PlanTier | "PAUSED",
 ) {
   return prisma.shop.update({
     where: { id: shopId },
@@ -424,7 +398,7 @@ const ACTIVE_SUBSCRIPTIONS_QUERY = `#graphql
 export async function syncShopSubscription(
   admin: AdminGraphqlClient,
   shopDomain: string,
-): Promise<PlanTier> {
+): Promise<PlanTier | "PAUSED"> {
   const shop = await ensureShopRecord(shopDomain);
   const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
   const json = (await res.json()) as {
@@ -443,9 +417,9 @@ export async function syncShopSubscription(
   const activeSub = subs.find(
     (sub) => sub.status?.toUpperCase() === "ACTIVE",
   );
-  const targetTier: PlanTier = activeSub
+  const targetTier: PlanTier | "PAUSED" = activeSub
     ? resolvePlanFromName(activeSub.name)
-    : "FREE";
+    : "PAUSED";
 
   if (shop.planTier !== targetTier) {
     await updateShopPlanTier(shop.id, targetTier);
@@ -558,7 +532,7 @@ export async function runBillingMaintenance(
     }),
   ]);
 
-  // 3. Enforce expired dunning grace windows
+  // 3. Enforce expired dunning grace windows by pausing the tenant with 0 AI credits
   const expiredGraceTenants = await prisma.tenant.findMany({
     where: {
       subscriptionStatus: "PAST_DUE",
@@ -575,7 +549,8 @@ export async function runBillingMaintenance(
         subscriptionStatus: "PAST_DUE",
       },
       data: {
-        subscriptionStatus: "CACHE_ONLY",
+        subscriptionStatus: "PAUSED",
+        monthlyQuestionCap: 0,
         graceEndsAt: null,
       },
     });
@@ -590,7 +565,10 @@ export async function runBillingMaintenance(
               actor: "cron:billing-maintenance",
               action: "BILLING_GRACE_EXPIRED",
               resource: t.id,
-              metadataJson: JSON.stringify({ newStatus: "CACHE_ONLY" }),
+              metadataJson: JSON.stringify({
+                newStatus: "PAUSED",
+                monthlyQuestionCap: 0,
+              }),
             },
           })
           .catch(() => {}),

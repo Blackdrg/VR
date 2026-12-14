@@ -16,7 +16,11 @@
     {{ block.shopify_attributes }}
   >
     <div class="faq-buster-header">
-      <span class="faq-buster-badge">AI</span>
+      <span class="faq-buster-badge" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <path d="M12 3l1.9 5.8a2 2 0 0 0 1.3 1.3L21 12l-5.8 1.9a2 2 0 0 0-1.3 1.3L12 21l-1.9-5.8a2 2 0 0 0-1.3-1.3L3 12l5.8-1.9a2 2 0 0 0 1.3-1.3L12 3z"/>
+        </svg>
+      </span>
       <h3 class="faq-buster-heading" data-faq-heading>
         {{ block.settings.heading_text | default: 'Have a question about this product?' }}
       </h3>
@@ -52,13 +56,30 @@
       <p class="faq-buster-answer" data-faq-answer></p>
       <div class="faq-buster-feedback" data-faq-feedback hidden>
         <span>Was this helpful?</span>
-        <button type="button" class="faq-buster-vote" data-vote="1" aria-label="Yes, helpful">👍</button>
-        <button type="button" class="faq-buster-vote" data-vote="-1" aria-label="No, not helpful">👎</button>
+        <button type="button" class="faq-buster-vote" data-vote="1" aria-label="Helpful">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M7 10v12"/>
+            <path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>
+          </svg>
+        </button>
+        <button type="button" class="faq-buster-vote" data-vote="-1" aria-label="Not helpful">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M17 14V2"/>
+            <path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>
+          </svg>
+        </button>
         <span class="faq-buster-vote-thanks" data-vote-thanks hidden>Thanks!</span>
       </div>
     </div>
 
     <p class="faq-buster-fallback" data-faq-fallback aria-live="polite" hidden></p>
+
+    {% assign pdp_patch_val = product.metafields.gimik_faq.pdp_patch.value | strip %}
+    {% if pdp_patch_val != blank %}
+      <div class="faq-buster-patch">
+        <strong>Quick Product Note:</strong> {{ pdp_patch_val | escape }}
+      </div>
+    {% endif %}
 
     <details class="faq-buster-popular" data-faq-popular hidden>
       <summary class="faq-buster-popular-summary">Popular questions</summary>

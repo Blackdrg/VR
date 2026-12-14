@@ -2,7 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import type { PlatformType } from "../adapters/commerce.types";
 import prisma from "../db.server";
 import { runAgentTurn } from "../services/agent.server";
-import { recordTenantUsageDaily } from "../services/billing.server";
+import { isGrowthOrAbove, recordTenantUsageDaily } from "../services/billing.server";
 import { resolveExecutionMode } from "../services/quota.server";
 import * as quotaService from "../services/quota.server";
 
@@ -14,6 +14,7 @@ async function safeRefundAgentCredits(tenantId: string): Promise<void> {
   }
 }
 import { checkRateLimitAsync } from "../services/ratelimit.server";
+import * as ratelimitService from "../services/ratelimit.server";
 import { decryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import {
@@ -49,13 +50,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const rate = await checkRateLimitAsync(getClientIp(request));
-  if (!rate.allowed) {
+  const tenantBurst = await checkRateLimitAsync(`tenant:${auth.tenant.id}`, 60, 60_000);
+  if (!rate.allowed || !tenantBurst.allowed) {
     return new Response(
       JSON.stringify({
         error: "Too many requests. Please wait a minute and try again.",
       }),
       { status: 429, headers: corsHeaders },
     );
+  }
+
+  const contentLength = Number(request.headers.get("content-length") || 0);
+  if (contentLength > 16_384) {
+    return new Response(JSON.stringify({ error: "Payload too large" }), {
+      status: 413,
+      headers: corsHeaders,
+    });
   }
 
   let body: Record<string, unknown>;
@@ -85,6 +95,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
+  if (tenant.planTier && !isGrowthOrAbove(tenant.planTier)) {
+    return new Response(
+      JSON.stringify({
+        error: "Upgrade to Growth ($49/mo) to use the Multi-Turn Shopping Agent.",
+      }),
+      { status: 403, headers: corsHeaders },
+    );
+  }
+
   const decision = await resolveExecutionMode(tenant.id, 2);
   if (decision.mode !== "FULL_AI") {
     return new Response(
@@ -99,6 +118,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       }),
       { status: 200, headers: corsHeaders },
     );
+  }
+
+  if (typeof ratelimitService.checkDailyTenantLlmCircuitBreaker === "function") {
+    const cb = await ratelimitService.checkDailyTenantLlmCircuitBreaker(tenant.id);
+    if (!cb.allowed) {
+      await safeRefundAgentCredits(tenant.id);
+      return new Response(
+        JSON.stringify({
+          limitReached: true,
+          mode: "CACHE_ONLY",
+          reason: "DAILY_CIRCUIT_BREAKER",
+          fallbackEmail:
+            tenant.supportEmail ||
+            shop.supportEmail ||
+            `support@${shop.shopDomain}`,
+        }),
+        { status: 200, headers: corsHeaders },
+      );
+    }
   }
 
   const primaryConnection = await prisma.storeConnection.findFirst({

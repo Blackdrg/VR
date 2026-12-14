@@ -4,7 +4,7 @@ import prisma from "../db.server";
 import { invalidateProductCache } from "../services/cache.server";
 import { recordDeadLetterJob } from "../services/tasks.server";
 import { verifyInternalOrCronAuth } from "../utils/internal-auth.server";
-import { logError } from "../utils/logger.server";
+import { getRequestId, logError } from "../utils/logger.server";
 
 const MAX_ATTEMPTS = 8;
 
@@ -45,6 +45,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return new Response("Unauthorized", { status: 401 });
   }
 
+  const requestId = getRequestId(request);
   const retryCount = Number(
     request.headers.get("x-cloudtasks-taskretrycount") || "0",
   );
@@ -69,6 +70,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       payload: {},
       error: "400 Malformed JSON payload",
       attempts: retryCount + 1,
+      requestId,
     });
     return new Response(JSON.stringify({ ok: false, dlq: true }), {
       status: 200,
@@ -85,6 +87,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         payload: payload as Record<string, unknown>,
         error: "400 Missing shopId, platform, or body",
         attempts: retryCount + 1,
+        requestId,
       });
       return new Response(JSON.stringify({ ok: false, dlq: true }), {
         status: 200,

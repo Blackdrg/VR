@@ -1,0 +1,14 @@
+{
+  "faq_box": {
+    "name": "FAQ Produit IA",
+    "default_heading": "Une question sur ce produit ?",
+    "default_placeholder": "Taille, livraison, retours...",
+    "ask_button": "Demander",
+    "helpful_prompt": "Cela vous a-t-il aidé ?",
+    "popular_questions": "Questions fréquentes"
+  },
+  "floating_launcher": {
+    "name": "Assistant Shopping IA",
+    "button_label": "Demander à l'IA"
+  }
+}

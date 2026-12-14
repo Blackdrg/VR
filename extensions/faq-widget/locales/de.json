@@ -1,0 +1,14 @@
+{
+  "faq_box": {
+    "name": "KI-Produkt-FAQ",
+    "default_heading": "Frage zu diesem Produkt?",
+    "default_placeholder": "Fragen zu Größe, Versand, Rückgabe...",
+    "ask_button": "Fragen",
+    "helpful_prompt": "War das hilfreich?",
+    "popular_questions": "Häufige Fragen"
+  },
+  "floating_launcher": {
+    "name": "KI-Shopping-Assistent",
+    "button_label": "KI fragen"
+  }
+}

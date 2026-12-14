@@ -118,6 +118,6 @@ describe("Admin guards and backward-compatible redirects", () => {
       context: {},
     } as never)) as Response;
     expect(sRes.headers.get("Location")).toContain("shop=demo.myshopify.com");
-    expect(sRes.headers.get("Location")).toContain("tab=ai");
+    expect(sRes.headers.get("Location")).toContain("/app/ai");
   });
 });

@@ -21,7 +21,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const status = subscription?.status?.toUpperCase();
   const targetTier =
-    status === "ACTIVE" ? resolvePlanFromName(subscription?.name) : "FREE";
+    status === "ACTIVE" ? resolvePlanFromName(subscription?.name) : "PAUSED";
 
   const shopRecord = await ensureShopRecord(shop);
   if (shopRecord.planTier !== targetTier) {

@@ -12,6 +12,19 @@ export interface EnqueueTaskInput {
   path: string;
   payload: Record<string, unknown>;
   taskName?: string;
+  requestId?: string;
+}
+
+export function isCloudTasksConfigured(): boolean {
+  if (isStressMockExternal()) return false;
+  const project = process.env.CLOUD_TASKS_PROJECT;
+  const baseUrl = (
+    process.env.CLOUD_TASKS_SERVICE_URL ||
+    process.env.SHOPIFY_APP_URL ||
+    ""
+  ).replace(/\/$/, "");
+  const accessToken = process.env.CLOUD_TASKS_ACCESS_TOKEN;
+  return Boolean(project && baseUrl && accessToken);
 }
 
 /**
@@ -56,6 +69,7 @@ export async function enqueueCloudTask(
         url,
         headers: {
           "Content-Type": "application/json",
+          ...(input.requestId ? { "X-Request-Id": input.requestId } : {}),
           ...(process.env.INTERNAL_TASK_SECRET
             ? { "X-Internal-Task-Secret": process.env.INTERNAL_TASK_SECRET }
             : {}),
@@ -104,7 +118,11 @@ export async function recordDeadLetterJob(params: {
   payload: Record<string, unknown>;
   error: string;
   attempts: number;
+  requestId?: string;
 }) {
+  const storedPayload = params.requestId
+    ? { ...params.payload, _requestId: params.requestId }
+    : params.payload;
   return prisma.deadLetterJob.upsert({
     where: { taskName: params.taskName },
     update: {
@@ -116,7 +134,7 @@ export async function recordDeadLetterJob(params: {
       queueName: params.queueName,
       taskName: params.taskName,
       tenantId: params.tenantId ?? null,
-      payload: params.payload as never,
+      payload: storedPayload as never,
       error: params.error.slice(0, 2000),
       attempts: params.attempts,
     },

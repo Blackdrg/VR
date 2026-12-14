@@ -1,9 +1,6 @@
 import type { ActionFunctionArgs } from "react-router";
 import db from "../db.server";
-import {
-  FREE_MONTHLY_CAP,
-  cancelExternalSubscriptionIfAny,
-} from "../services/billing.server";
+import { cancelExternalSubscriptionIfAny } from "../services/billing.server";
 import { authenticate } from "../shopify.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
@@ -28,8 +25,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       await tx.shop.update({
         where: { id: shopRecord.id },
         data: {
-          planTier: "FREE",
-          monthlyQuestionCap: FREE_MONTHLY_CAP,
+          planTier: "PAUSED",
+          monthlyQuestionCap: 0,
           syncStatus: "IDLE",
         },
       });
@@ -46,8 +43,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         await tx.tenant.update({
           where: { id: shopRecord.tenantId },
           data: {
-            planTier: "FREE",
-            monthlyQuestionCap: FREE_MONTHLY_CAP,
+            planTier: "PAUSED",
+            monthlyQuestionCap: 0,
             subscriptionStatus: "CANCELED",
           },
         });

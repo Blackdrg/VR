@@ -1,0 +1,14 @@
+{
+  "faq_box": {
+    "name": "الأسئلة الشائعة بالذكاء الاصطناعي",
+    "default_heading": "هل لديك سؤال حول هذا المنتج؟",
+    "default_placeholder": "اسأل عن المقاس، الشحن، الإرجاع...",
+    "ask_button": "اسأل",
+    "helpful_prompt": "هل كان هذا مفيداً؟",
+    "popular_questions": "الأسئلة الشائعة"
+  },
+  "floating_launcher": {
+    "name": "مساعد التسوق الذكي",
+    "button_label": "اسأل المساعد"
+  }
+}

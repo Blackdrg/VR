@@ -36,6 +36,10 @@ vi.mock("../../services/cache.server", () => ({
 vi.mock("../../services/agent.server", () => ({
   runAgentTurn: mocks.runAgentTurn,
 }));
+vi.mock("../../services/quota.server", () => ({
+  resolveExecutionMode: vi.fn().mockResolvedValue({ mode: "FULL_AI", remaining: 100 }),
+  refundExecutionCredits: vi.fn().mockResolvedValue(undefined),
+}));
 vi.mock("../../channels/whatsapp.adapter", () => ({
   verifyWhatsAppSignature: mocks.verifyWhatsAppSignature,
   parseWhatsAppWebhook: mocks.parseWhatsAppWebhook,
@@ -285,6 +289,7 @@ describe("webhooks.whatsapp", () => {
     ]);
     mocks.tenantFindUnique.mockResolvedValue({
       id: "t1",
+      planTier: "GROWTH",
       supportEmail: "help@shop.com",
       shop: {
         id: "s1",
@@ -323,5 +328,27 @@ describe("webhooks.whatsapp", () => {
       },
       {},
     );
+
+    // PRO tenants are skipped cleanly with 200
+    mocks.tenantFindUnique.mockResolvedValueOnce({
+      id: "t_pro",
+      planTier: "PRO",
+      shop: { id: "s_pro", shopDomain: "pro.myshopify.com", widgetConfig: null },
+    });
+    const proRes = await waWebhookAction({
+      request: new Request("https://app.example.com/webhooks/whatsapp?key=pk_live_pro", {
+        method: "POST",
+        body: JSON.stringify({ entry: [] }),
+      }),
+      params: {},
+      context: {},
+      url: new URL("https://app.example.com/webhooks/whatsapp?key=pk_live_pro"),
+      pattern: "/webhooks/whatsapp",
+    });
+    expect(proRes.status).toBe(200);
+    expect(await proRes.json()).toEqual({
+      ok: true,
+      skipped: "growth_plan_required",
+    });
   });
 });

@@ -4,7 +4,7 @@ import type {
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
-import { useFetcher, useLoaderData } from "react-router";
+import { Link, useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Check,
@@ -14,11 +14,14 @@ import {
   Pin,
   PinOff,
   Search,
+  Sparkles,
   Ticket,
   Trash2,
   UserCheck,
 } from "lucide-react";
+import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
+import { getManagedPricingUrl } from "../services/billing.server";
 import {
   hashQuestion,
   normalizeQuestion,
@@ -63,8 +66,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     ]);
 
   const productMap = new Map(products.map((p) => [p.shopifyProductId, p]));
+  const effectivePlan = (shop.planTier || "PRO").toUpperCase();
+  const isGrowthPlan =
+    effectivePlan === "GROWTH" || effectivePlan === "ENTERPRISE";
+  const upgradeUrl =
+    ctx.platform === "SHOPIFY" ? getManagedPricingUrl(ctx.shopDomain) : "/pricing";
 
   return {
+    platform: ctx.platform,
+    isGrowthPlan,
+    upgradeUrl,
     unansweredLogs: unansweredLogs.map((l) => ({
       ...l,
       createdAt: l.createdAt.toISOString(),
@@ -293,10 +304,10 @@ export default function InboxPage() {
       >
         <div>
           <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
-            Inbox &amp; Q&amp;A
+            Inbox &amp; Chats
           </h1>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-            Resolve unanswered shopper questions, pin canonical FAQs, and inspect Web &amp; WhatsApp agent conversations.
+            Resolve unanswered shopper questions, review helpdesk FAQ drafts, and manage Web &amp; WhatsApp agent conversations.
           </p>
         </div>
         <a
@@ -411,9 +422,27 @@ export default function InboxPage() {
             )}
 
             {activeLogs.length === 0 ? (
-              <div style={{ padding: "24px", textAlign: "center", color: "#64748b", fontSize: "13px" }}>
-                <Inbox size={20} style={{ marginBottom: "6px" }} />
-                <div>No questions in this queue.</div>
+              <div style={{ padding: "28px 20px", textAlign: "center", color: "#64748b", fontSize: "13px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                <Inbox size={22} />
+                <div>No shopper questions in this queue yet.</div>
+                <Link
+                  to="/app/knowledge?tab=ai"
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "7px 12px",
+                    borderRadius: "8px",
+                    background: "#0f172a",
+                    color: "#ffffff",
+                    fontSize: "12.5px",
+                    fontWeight: 600,
+                    textDecoration: "none",
+                  }}
+                >
+                  <Sparkles size={13} />
+                  Send a test question in AI Studio
+                </Link>
               </div>
             ) : (
               <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "560px", overflowY: "auto" }}>
@@ -539,6 +568,7 @@ export default function InboxPage() {
                   </label>
                   <button
                     type="submit"
+                    disabled={fetcher.state !== "idle"}
                     style={{
                       alignSelf: "flex-start",
                       display: "inline-flex",
@@ -551,11 +581,12 @@ export default function InboxPage() {
                       color: "#ffffff",
                       fontSize: "13px",
                       fontWeight: 600,
-                      cursor: "pointer",
+                      cursor: fetcher.state !== "idle" ? "wait" : "pointer",
+                      opacity: fetcher.state !== "idle" ? 0.7 : 1,
                     }}
                   >
                     <Pin size={14} />
-                    Pin Answer Live
+                    {fetcher.state !== "idle" ? "Pinning..." : "Pin Answer Live"}
                   </button>
                 </fetcher.Form>
               </div>
@@ -617,7 +648,8 @@ export default function InboxPage() {
         </div>
       )}
 
-      {(tab === "chats" || tab === "handed_off") && (
+      {(tab === "chats" || tab === "handed_off") && (() => {
+        const chatsContent = (
         <div className="gimik-master-detail-grid">
           <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "hidden" }}>
             {filteredChats.length === 0 ? (
@@ -760,7 +792,18 @@ export default function InboxPage() {
             )}
           </div>
         </div>
-      )}
+        );
+        return data.isGrowthPlan ? chatsContent : (
+          <GrowthUpsellPreview
+            featureName="Multi-Turn Shopping Agent & Helpdesk Escalations"
+            roiSummary="Inspect full Web & WhatsApp agent conversations, tool calls, and escalated support tickets in real time."
+            platform={data.platform}
+            upgradeUrl={data.upgradeUrl}
+          >
+            {chatsContent}
+          </GrowthUpsellPreview>
+        );
+      })()}
     </div>
   );
 }

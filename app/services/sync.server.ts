@@ -7,6 +7,7 @@ import {
   invalidateShopCache,
 } from "./cache.server";
 import { saveProductEmbedding } from "./embeddings.server";
+import { enqueueCloudTask, isCloudTasksConfigured } from "./tasks.server";
 
 interface AdminGraphqlClient {
   graphql: (
@@ -111,6 +112,100 @@ const STORE_PAGES_QUERY = `#graphql
     }
   }
 `;
+
+const SHOP_GID_QUERY = `#graphql
+  query ShopGidForMetafields {
+    shop {
+      id
+    }
+  }
+`;
+
+const LAUNCHER_METAFIELDS_SET_MUTATION = `#graphql
+  mutation SetGimikLauncherMetafields($metafields: [MetafieldsSetInput!]!) {
+    metafieldsSet(metafields: $metafields) {
+      userErrors {
+        field
+        message
+      }
+    }
+  }
+`;
+
+/**
+ * Writes the tenant's publishableKey and SHOPIFY_APP_URL to Shopify Shop metafields
+ * (`gimik_faq.publishable_key` and `gimik_faq.api_base`) so Theme Editor embeds
+ * auto-populate with zero manual copy-pasting. Non-fatal on error.
+ */
+export async function syncShopLauncherMetafields(
+  admin: AdminGraphqlClient,
+  shopId: string,
+  tenantId?: string | null,
+): Promise<void> {
+  try {
+    let resolvedTenantId = tenantId ?? null;
+    if (!resolvedTenantId) {
+      const shopRow = await prisma.shop.findUnique({
+        where: { id: shopId },
+        select: { tenantId: true },
+      });
+      resolvedTenantId = shopRow?.tenantId ?? null;
+    }
+
+    const tenant = resolvedTenantId
+      ? await prisma.tenant.findUnique({
+          where: { id: resolvedTenantId },
+          select: { publishableKey: true },
+        })
+      : null;
+
+    const publishableKey = tenant?.publishableKey?.trim() || "";
+    const apiBase = (process.env.SHOPIFY_APP_URL || "").trim().replace(/\/$/, "");
+    if (!publishableKey && !apiBase) return;
+
+    const shopRes = await admin.graphql(SHOP_GID_QUERY);
+    const shopJson = (await shopRes.json()) as {
+      data?: { shop?: { id?: string } };
+    };
+    const shopGid = shopJson.data?.shop?.id;
+    if (!shopGid) return;
+
+    const metafields: Array<{
+      ownerId: string;
+      namespace: string;
+      key: string;
+      type: string;
+      value: string;
+    }> = [];
+
+    if (publishableKey) {
+      metafields.push({
+        ownerId: shopGid,
+        namespace: "gimik_faq",
+        key: "publishable_key",
+        type: "single_line_text_field",
+        value: publishableKey,
+      });
+    }
+    if (apiBase) {
+      metafields.push({
+        ownerId: shopGid,
+        namespace: "gimik_faq",
+        key: "api_base",
+        type: "single_line_text_field",
+        value: apiBase,
+      });
+    }
+
+    if (metafields.length > 0) {
+      await admin.graphql(LAUNCHER_METAFIELDS_SET_MUTATION, {
+        variables: { metafields },
+      });
+    }
+  } catch (err) {
+    logError("sync_launcher_metafields_failed", err, { shopId });
+  }
+}
 
 function formatMetafieldsSummary(
   metafields: Array<{ namespace: string; key: string; value: string }>,
@@ -282,6 +377,9 @@ export async function syncShopAndCatalog(
       shop.supportEmail,
     );
 
+    // 1b. Auto-populate Theme Extension launcher metafields (non-fatal)
+    await syncShopLauncherMetafields(admin, shop.id, shop.tenantId);
+
     // 2. Sync products with cursor pagination + GraphQL throttle backoff
     let cursor: string | null = null;
     let hasNextPage = true;
@@ -408,6 +506,14 @@ export async function syncShopAndCatalog(
         lastSyncedAt: new Date(),
       },
     });
+
+    if (allPagesSucceeded && syncedCount > 0 && isCloudTasksConfigured()) {
+      void enqueueCloudTask({
+        queue: "catalog-sync",
+        path: "/internal/tasks/cron-worker",
+        payload: { job: "cache_warm", shopId: shop.id },
+      }).catch(() => {});
+    }
 
     return { syncedCount, supportEmail, allPagesSucceeded };
   } catch (err) {

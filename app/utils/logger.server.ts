@@ -1,3 +1,10 @@
+export function getRequestId(request?: Request | null): string {
+  const headerId =
+    request?.headers.get("x-request-id")?.trim() ||
+    request?.headers.get("x-cloud-trace-context")?.split("/")[0]?.trim();
+  return headerId || (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `req_${Date.now()}`);
+}
+
 function reportToSentry(
   event: string,
   errObj: { name?: string; message: string; stack?: string },
@@ -24,6 +31,7 @@ function reportToSentry(
         level: "error",
         logger: event,
         message: `${event}: ${errObj.message}`,
+        tags: context.requestId ? { requestId: String(context.requestId) } : undefined,
         extra: { ...context, stack: errObj.stack },
       }),
       signal: AbortSignal.timeout(2000),

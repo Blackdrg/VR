@@ -15,15 +15,19 @@ import {
   KeyRound,
   MessageSquare,
   Monitor,
+  Moon,
   Palette,
   RefreshCw,
   Save,
   Send,
   Smartphone,
   Sparkles,
+  Sun,
 } from "lucide-react";
 import crypto from "node:crypto";
+import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
+import { getManagedPricingUrl } from "../services/billing.server";
 import { resolveAdminContext } from "../utils/admin-session.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
@@ -32,11 +36,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
   const { shop, tenantId, platform } = ctx;
 
-  const [tenant, helpdesk, whatsappContacts, products] = await Promise.all([
+  const [tenant, helpdesk, whatsappContacts, products, sdkPrefsAudit] = await Promise.all([
     prisma.tenant.findUnique({
       where: { id: tenantId },
       select: {
         id: true,
+        planTier: true,
         publishableKey: true,
         allowedOrigins: true,
       },
@@ -58,7 +63,27 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       take: 25,
       select: { id: true, shopifyProductId: true, title: true },
     }),
+    prisma.auditLog.findFirst({
+      where: { tenantId, action: "WIDGET_SDK_PREFS_UPDATED" },
+      orderBy: { createdAt: "desc" },
+      select: { metadataJson: true },
+    }),
   ]);
+
+  let sdkPrefs = {
+    defaultTheme: "auto",
+    defaultLocale: "en",
+    buttonLabel: "Ask Store AI",
+    enableNudge: true,
+    enableStream: true,
+  };
+  if (sdkPrefsAudit?.metadataJson) {
+    try {
+      sdkPrefs = { ...sdkPrefs, ...JSON.parse(sdkPrefsAudit.metadataJson) };
+    } catch {
+      // ignore
+    }
+  }
 
   const wc = shop.widgetConfig;
   let quickChips = ["Shipping time?", "Return policy?", "Size & fit?"];
@@ -82,9 +107,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   const appUrl = new URL(request.url).origin;
+  const effectivePlan = (tenant?.planTier || shop.planTier || "PRO").toUpperCase();
+  const isGrowthPlan =
+    effectivePlan === "GROWTH" || effectivePlan === "ENTERPRISE";
+  const upgradeUrl =
+    platform === "SHOPIFY" ? getManagedPricingUrl(ctx.shopDomain) : "/pricing";
 
   return {
     platform,
+    isGrowthPlan,
+    upgradeUrl,
     appUrl,
     shopDomain: ctx.shopDomain,
     publishableKey: tenant?.publishableKey ?? "",
@@ -97,6 +129,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       accentColor: wc?.accentColor ?? "#111827",
       borderRadiusPx: wc?.borderRadiusPx ?? 8,
       quickChips,
+      ...sdkPrefs,
     },
     helpdesk: helpdesk ?? {
       provider: "GORGIAS",
@@ -154,7 +187,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         quickChips,
       },
     });
-    return { ok: true, message: "Widget appearance saved." };
+    const defaultTheme = String(formData.get("defaultTheme") || "auto");
+    const defaultLocale = String(formData.get("defaultLocale") || "en");
+    const buttonLabel = String(formData.get("buttonLabel") || "Ask Store AI").slice(0, 40);
+    const enableNudge = formData.get("enableNudge") === "on";
+    const enableStream = formData.get("enableStream") === "on";
+    await recordAuditLog({
+      shopId: shop.id,
+      tenantId,
+      actor: ctx.userId ?? "merchant",
+      action: "WIDGET_SDK_PREFS_UPDATED",
+      resource: shop.id,
+      metadata: {
+        defaultTheme,
+        defaultLocale,
+        buttonLabel,
+        enableNudge,
+        enableStream,
+      },
+    });
+    return { ok: true, message: "Widget appearance and SDK settings saved." };
   }
 
   if (intent === "saveOrigins") {
@@ -286,14 +338,16 @@ type SubTab = "studio" | "sdk" | "whatsapp" | "helpdesk";
 
 const cardStyle: React.CSSProperties = {
   background: "#ffffff",
-  border: "1px solid #e2e8f0",
+  border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
+  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
 };
 
 export default function ChannelsPage() {
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
+  const isBusy = fetcher.state !== "idle";
   const [tab, setTab] = useState<SubTab>("studio");
 
   const [isEnabled, setIsEnabled] = useState(data.widget.isEnabled);
@@ -302,16 +356,63 @@ export default function ChannelsPage() {
   const [accent, setAccent] = useState(data.widget.accentColor);
   const [radius, setRadius] = useState(data.widget.borderRadiusPx);
   const [chipsText, setChipsText] = useState(data.widget.quickChips.join(", "));
+  const [defaultTheme, setDefaultTheme] = useState(data.widget.defaultTheme);
+  const [defaultLocale, setDefaultLocale] = useState(data.widget.defaultLocale);
+  const [buttonLabel, setButtonLabel] = useState(data.widget.buttonLabel);
+  const [enableNudge, setEnableNudge] = useState(data.widget.enableNudge);
+  const [enableStream, setEnableStream] = useState(data.widget.enableStream);
   const [previewMode, setPreviewMode] = useState<"desktop" | "mobile">("desktop");
+  const [previewTheme, setPreviewTheme] = useState<"light" | "dark">(
+    data.widget.defaultTheme === "dark" ? "dark" : "light",
+  );
+  const [previewSurface, setPreviewSurface] = useState<"inline" | "floating">("inline");
   const [previewProduct, setPreviewProduct] = useState(
     data.products[0]?.title ?? "Classic Everyday Backpack",
   );
+  const [previewInput, setPreviewInput] = useState("");
+  const [previewAnswer, setPreviewAnswer] = useState<{
+    question: string;
+    answer: string;
+  } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [activeHelpdeskProvider, setActiveHelpdeskProvider] = useState<string>(
     data.helpdesk.provider || "GORGIAS",
   );
+  const [dismissedData, setDismissedData] = useState<unknown>(null);
+  const banner =
+    fetcher.data?.message && fetcher.data !== dismissedData
+      ? { ok: Boolean(fetcher.data.ok), message: fetcher.data.message }
+      : null;
 
-  const embedCode = `<div data-gimik-key="${data.publishableKey}" data-product-id="{{PRODUCT_ID}}" data-api-base="${data.appUrl}"></div>\n<script src="${data.appUrl}/sdk/gimik-sdk.js" defer></script>`;
+  const LOCALE_LABELS: Record<string, { ask: string; rtl?: boolean; label: string }> = {
+    en: { ask: "Ask", label: "English (en)" },
+    fr: { ask: "Demander", label: "Français (fr)" },
+    de: { ask: "Fragen", label: "Deutsch (de)" },
+    es: { ask: "Preguntar", label: "Español (es)" },
+    hi: { ask: "पूछें", label: "हिन्दी (hi)" },
+    ar: { ask: "اسأل", rtl: true, label: "العربية (ar)" },
+  };
+  const activeLocaleMeta = LOCALE_LABELS[defaultLocale] || LOCALE_LABELS.en;
+
+  const runSimulatedPreview = (q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed) return;
+    setPreviewInput(trimmed);
+    const lower = trimmed.toLowerCase();
+    let answer = `For ${previewProduct}, our store policy and product specs confirm full coverage under our 30-day trail-tested guarantee.`;
+    if (lower.includes("waterproof") || lower.includes("rain")) {
+      answer = `${previewProduct} is built with a 28,000mm waterproof membrane and fully taped seams for sustained heavy rain.`;
+    } else if (lower.includes("size") || lower.includes("fit")) {
+      answer = `${previewProduct} follows an athletic true-to-size fit. Size up if you plan to wear a heavy mid-layer underneath.`;
+    } else if (lower.includes("return") || lower.includes("refund")) {
+      answer = `We offer a 30-day trail-tested return guarantee with free return shipping labels on unworn or defective gear.`;
+    } else if (lower.includes("ship") || lower.includes("deliver")) {
+      answer = `Orders ship within 24 hours from our Denver warehouse and arrive in 2–4 business days (free express over $75).`;
+    }
+    setPreviewAnswer({ question: trimmed, answer });
+  };
+
+  const embedCode = `<div data-gimik-key="${data.publishableKey}" data-product-id="{{PRODUCT_ID}}" data-api-base="${data.appUrl}" data-theme="${defaultTheme}" data-locale="${defaultLocale}" data-nudge="${enableNudge}" data-stream="${enableStream}" data-button-label="${buttonLabel}"></div>\n<script src="${data.appUrl}/sdk/v1/gimik-sdk.js" defer></script>`;
   const themeEditorProductUrl = `https://${data.shopDomain}/admin/themes/current/editor?template=product&context=apps`;
   const themeEditorEmbedUrl = `https://${data.shopDomain}/admin/themes/current/editor?context=apps`;
 
@@ -327,7 +428,10 @@ export default function ChannelsPage() {
       <button
         key={id}
         type="button"
-        onClick={() => setTab(id)}
+        onClick={() => {
+          setTab(id);
+          setDismissedData(fetcher.data);
+        }}
         style={{
           display: "inline-flex",
           alignItems: "center",
@@ -352,16 +456,16 @@ export default function ChannelsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <div>
         <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
-          Channels &amp; Widget
+          Storefront &amp; Channels
         </h1>
         <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-          Customize your storefront widget, manage Web SDK keys &amp; allowed origins, and configure WhatsApp &amp; Helpdesk handoff.
+          Design your storefront widget, install the embed snippet, and configure WhatsApp &amp; Helpdesk handoff.
         </p>
       </div>
 
       <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
         {tabBtn("studio", "Widget Studio", Palette)}
-        {tabBtn("sdk", data.platform === "SHOPIFY" ? "Theme & SDK" : "Web SDK & Keys", Code2)}
+        {tabBtn("sdk", data.platform === "SHOPIFY" ? "Install & Developer" : "Install & Developer", Code2)}
         {tabBtn("whatsapp", "WhatsApp", MessageSquare)}
         {tabBtn("helpdesk", "Helpdesk", Headphones)}
       </div>
@@ -430,14 +534,14 @@ export default function ChannelsPage() {
         </section>
       )}
 
-      {fetcher.data?.message && (
+      {banner && (
         <div
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            background: banner.ok ? "#f0fdf4" : "#fef2f2",
+            border: `1px solid ${banner.ok ? "#bbf7d0" : "#fecaca"}`,
+            color: banner.ok ? "#166534" : "#991b1b",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -445,7 +549,7 @@ export default function ChannelsPage() {
           }}
         >
           <CheckCircle2 size={15} />
-          <span>{fetcher.data.message}</span>
+          <span>{banner.message}</span>
         </div>
       )}
 
@@ -523,8 +627,77 @@ export default function ChannelsPage() {
                 </label>
               </div>
 
+              <div className="gimik-2col-fields">
+                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                  Default Theme
+                  <select
+                    name="defaultTheme"
+                    value={defaultTheme}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setDefaultTheme(val);
+                      if (val === "dark" || val === "light") setPreviewTheme(val);
+                    }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box", background: "#fff" }}
+                  >
+                    <option value="auto">Auto (System)</option>
+                    <option value="light">Light</option>
+                    <option value="dark">Dark</option>
+                  </select>
+                </label>
+                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                  Storefront Locale
+                  <select
+                    name="defaultLocale"
+                    value={defaultLocale}
+                    onChange={(e) => setDefaultLocale(e.target.value)}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box", background: "#fff" }}
+                  >
+                    {Object.entries(LOCALE_LABELS).map(([code, meta]) => (
+                      <option key={code} value={code}>
+                        {meta.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+
+              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                Floating Button Label
+                <input
+                  type="text"
+                  name="buttonLabel"
+                  value={buttonLabel}
+                  onChange={(e) => setButtonLabel(e.target.value)}
+                  maxLength={40}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                />
+              </label>
+
+              <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    name="enableNudge"
+                    checked={enableNudge}
+                    onChange={(e) => setEnableNudge(e.target.checked)}
+                  />
+                  Proactive Nudge
+                </label>
+                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: 600 }}>
+                  <input
+                    type="checkbox"
+                    name="enableStream"
+                    checked={enableStream}
+                    onChange={(e) => setEnableStream(e.target.checked)}
+                  />
+                  Streaming Responses
+                </label>
+              </div>
+
               <button
                 type="submit"
+                disabled={isBusy}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -537,11 +710,12 @@ export default function ChannelsPage() {
                   color: "#ffffff",
                   fontSize: "13px",
                   fontWeight: 600,
-                  cursor: "pointer",
+                  cursor: isBusy ? "wait" : "pointer",
+                  opacity: isBusy ? 0.7 : 1,
                 }}
               >
                 <Save size={14} />
-                Save Widget Settings
+                {isBusy ? "Saving..." : "Save Widget Settings"}
               </button>
             </fetcher.Form>
           </section>
@@ -562,7 +736,44 @@ export default function ChannelsPage() {
                   ))
                 )}
               </select>
-              <div style={{ display: "flex", gap: "4px" }}>
+              <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  onClick={() => setPreviewSurface(previewSurface === "inline" ? "floating" : "inline")}
+                  style={{
+                    padding: "5px 9px",
+                    borderRadius: "6px",
+                    border: "1px solid #d1d5db",
+                    background: previewSurface === "floating" ? "#0f172a" : "#fff",
+                    color: previewSurface === "floating" ? "#fff" : "#334155",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                >
+                  {previewSurface === "floating" ? "Floating Drawer" : "Inline PDP"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewTheme(previewTheme === "light" ? "dark" : "light")}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    padding: "5px 8px",
+                    borderRadius: "6px",
+                    border: "1px solid #d1d5db",
+                    background: previewTheme === "dark" ? "#18181b" : "#fff",
+                    color: previewTheme === "dark" ? "#f4f4f5" : "#334155",
+                    fontSize: "12px",
+                    fontWeight: 600,
+                    cursor: "pointer",
+                  }}
+                  aria-label="Toggle preview theme"
+                >
+                  {previewTheme === "dark" ? <Moon size={13} /> : <Sun size={13} />}
+                  {previewTheme === "dark" ? "Dark" : "Light"}
+                </button>
                 <button
                   type="button"
                   onClick={() => setPreviewMode("desktop")}
@@ -596,62 +807,146 @@ export default function ChannelsPage() {
               </div>
             </div>
 
-            <div style={{ background: "#f8fafc", padding: "16px", borderRadius: "10px", display: "flex", justifyContent: "center" }}>
+            <div
+              style={{
+                background: previewTheme === "dark" ? "#09090b" : "#f8fafc",
+                padding: "16px",
+                borderRadius: "10px",
+                display: "flex",
+                flexDirection: "column",
+                alignItems: previewSurface === "floating" ? "flex-end" : "center",
+                gap: "10px",
+              }}
+              dir={activeLocaleMeta.rtl ? "rtl" : "ltr"}
+            >
               <div
                 style={{
-                  width: previewMode === "mobile" ? "min(320px, 100%)" : "100%",
-                  border: "1px solid rgba(0,0,0,0.08)",
-                  boxShadow: "0 2px 10px rgba(0,0,0,0.04)",
+                  width: previewSurface === "floating" ? "min(340px, 100%)" : previewMode === "mobile" ? "min(320px, 100%)" : "100%",
+                  border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "rgba(0,0,0,0.08)"}`,
+                  boxShadow: previewSurface === "floating" ? "0 12px 32px rgba(0,0,0,0.22)" : "0 2px 10px rgba(0,0,0,0.04)",
                   borderRadius: `${radius}px`,
-                  background: "#ffffff",
-                  padding: "16px",
+                  background: previewTheme === "dark" ? "#18181b" : "#ffffff",
+                  color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a",
+                  overflow: "hidden",
                   transition: "width 0.2s ease",
                 }}
               >
-                <div style={{ fontSize: "11px", color: "#64748b", marginBottom: "6px" }}>
-                  Previewing on: {previewProduct}
+                {previewSurface === "floating" && (
+                  <div
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      padding: "10px 14px",
+                      background: accent,
+                      color: "#ffffff",
+                      fontSize: "13px",
+                      fontWeight: 600,
+                    }}
+                  >
+                    <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                      <Sparkles size={14} />
+                      {buttonLabel || "Ask Store AI"}
+                    </span>
+                    <span style={{ fontSize: "16px", lineHeight: 1, opacity: 0.9 }}>×</span>
+                  </div>
+                )}
+                <div style={{ padding: "16px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: previewTheme === "dark" ? "#a1a1aa" : "#64748b", marginBottom: "6px" }}>
+                  <span>{previewSurface === "floating" ? "Floating Drawer" : "Interactive Preview"}: {previewProduct}</span>
+                  <span>{defaultLocale.toUpperCase()}</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
                   <Sparkles size={16} color={accent} />
-                  <strong style={{ fontSize: "15px", color: "#0f172a" }}>{heading}</strong>
+                  <strong style={{ fontSize: "15px", color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a" }}>{heading}</strong>
                 </div>
-                <div style={{ display: "flex", gap: "6px", overflowX: "auto", marginBottom: "10px", paddingBottom: "2px" }}>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
                   {chipsText
                     .split(",")
                     .map((s) => s.trim())
                     .filter(Boolean)
                     .map((chip) => (
-                      <span
+                      <button
+                        type="button"
                         key={chip}
+                        onClick={() => runSimulatedPreview(chip)}
                         style={{
-                          whiteSpace: "nowrap",
                           padding: "5px 10px",
                           borderRadius: "999px",
-                          border: "1px solid #e2e8f0",
-                          background: "#f8fafc",
+                          border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#e2e8f0"}`,
+                          background: previewTheme === "dark" ? "#27272a" : "#f8fafc",
                           fontSize: "12px",
-                          color: "#334155",
+                          color: previewTheme === "dark" ? "#f4f4f5" : "#334155",
+                          cursor: "pointer",
                         }}
                       >
                         {chip}
-                      </span>
+                      </button>
                     ))}
                 </div>
+                {previewSurface === "floating" && (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "8px", marginBottom: "10px" }}>
+                    <div
+                      style={{
+                        alignSelf: "flex-start",
+                        maxWidth: "85%",
+                        padding: "8px 10px",
+                        borderRadius: "10px",
+                        background: previewTheme === "dark" ? "#27272a" : "#f1f5f9",
+                        fontSize: "12.5px",
+                      }}
+                    >
+                      Hi! Ask anything about <strong>{previewProduct}</strong>.
+                    </div>
+                  </div>
+                )}
+                {previewAnswer && (
+                  <div
+                    style={{
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: previewTheme === "dark" ? "#27272a" : "#f0fdf4",
+                      border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#bbf7d0"}`,
+                      fontSize: "12.5px",
+                      marginBottom: "10px",
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    <div style={{ fontWeight: 600, marginBottom: "4px" }}>
+                      {previewAnswer.question}
+                    </div>
+                    <div>{previewAnswer.answer}</div>
+                    <div style={{ fontSize: "11px", color: previewTheme === "dark" ? "#a1a1aa" : "#15803d", marginTop: "6px" }}>
+                      Simulated Preview · Grounded in Product Specs
+                    </div>
+                  </div>
+                )}
                 <div style={{ display: "flex", gap: "8px" }}>
                   <input
                     type="text"
-                    readOnly
+                    value={previewInput}
+                    onChange={(e) => setPreviewInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        runSimulatedPreview(previewInput);
+                      }
+                    }}
                     placeholder={placeholder}
                     style={{
                       flex: 1,
+                      minWidth: 0,
                       padding: "8px 10px",
-                      border: "1px solid #d1d5db",
+                      border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#d1d5db"}`,
+                      background: previewTheme === "dark" ? "#09090b" : "#ffffff",
+                      color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a",
                       borderRadius: `${radius}px`,
                       fontSize: "13px",
                     }}
                   />
                   <button
                     type="button"
+                    onClick={() => runSimulatedPreview(previewInput)}
                     style={{
                       padding: "8px 14px",
                       border: "none",
@@ -660,12 +955,34 @@ export default function ChannelsPage() {
                       color: "#ffffff",
                       fontSize: "13px",
                       fontWeight: 600,
+                      cursor: "pointer",
+                      whiteSpace: "nowrap",
                     }}
                   >
-                    Ask
+                    {activeLocaleMeta.ask}
                   </button>
                 </div>
+                </div>
               </div>
+              {previewSurface === "floating" && (
+                <div
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "6px",
+                    padding: "10px 14px",
+                    borderRadius: "999px",
+                    background: accent,
+                    color: "#ffffff",
+                    fontSize: "13px",
+                    fontWeight: 600,
+                    boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
+                  }}
+                >
+                  <Sparkles size={14} />
+                  {buttonLabel || "Ask Store AI"}
+                </div>
+              )}
             </div>
           </section>
         </div>
@@ -682,7 +999,7 @@ export default function ChannelsPage() {
             <div style={{ fontSize: "13px", marginBottom: "10px" }}>
               Key: <code>{data.publishableKey || "Not generated"}</code>
             </div>
-            <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "12px", borderRadius: "8px", fontSize: "12px", overflowX: "auto" }}>
+            <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "14px", borderRadius: "8px", fontSize: "12px", whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.55, minHeight: "88px", margin: 0 }}>
               {embedCode}
             </pre>
             <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
@@ -764,6 +1081,44 @@ export default function ChannelsPage() {
               </button>
             </fetcher.Form>
           </section>
+
+          <details style={{ ...cardStyle, gridColumn: "1 / -1" }}>
+            <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontSize: "14.5px", fontWeight: 700, color: "#0f172a" }}>
+              <Sparkles size={16} color="#0f766e" />
+              <span>Developer &amp; Agentic Commerce Settings (UCP Discovery &amp; MCP Endpoint)</span>
+            </summary>
+            <p style={{ margin: "10px 0 10px", fontSize: "12.5px", color: "#64748b" }}>
+              Expose verified product truth, pinned FAQs, and cart links to external AI shopping agents.
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "10px", fontSize: "12.5px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>UCP Discovery URL</div>
+                  <code style={{ wordBreak: "break-all" }}>{data.appUrl}/.well-known/ucp?key={data.publishableKey}</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyText("ucpUrl", `${data.appUrl}/.well-known/ucp?key=${data.publishableKey}`)}
+                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                >
+                  {copied === "ucpUrl" ? "Copied" : "Copy URL"}
+                </button>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>MCP Endpoint (JSON-RPC)</div>
+                  <code style={{ wordBreak: "break-all" }}>{data.appUrl}/api/ucp/mcp</code>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => copyText("mcpUrl", `${data.appUrl}/api/ucp/mcp`)}
+                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                >
+                  {copied === "mcpUrl" ? "Copied" : "Copy URL"}
+                </button>
+              </div>
+            </div>
+          </details>
         </div>
         );
         if (data.platform === "SHOPIFY") {
@@ -782,27 +1137,28 @@ export default function ChannelsPage() {
         return sdkGrid;
       })()}
 
-      {tab === "whatsapp" && (
+      {tab === "whatsapp" && (() => {
+        const waContent = (
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px" }}>
           <section style={cardStyle}>
             <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>WhatsApp Cloud API</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px", marginBottom: "14px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px", background: "#f8fafc", borderRadius: "6px" }}>
-                <code>{data.appUrl}/webhooks/whatsapp</code>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+                <code style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>{data.appUrl}/webhooks/whatsapp</code>
                 <button
                   type="button"
                   onClick={() => copyText("waUrl", `${data.appUrl}/webhooks/whatsapp`)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "3px 8px", fontSize: "11.5px", cursor: "pointer" }}
+                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "waUrl" ? "Copied" : "Copy URL"}
                 </button>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px", background: "#f8fafc", borderRadius: "6px" }}>
-                <span>Verify Token: <code>{data.verifyToken}</code></span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+                <span style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>Verify Token: <code>{data.verifyToken}</code></span>
                 <button
                   type="button"
                   onClick={() => copyText("waTok", data.verifyToken)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "3px 8px", fontSize: "11.5px", cursor: "pointer" }}
+                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "waTok" ? "Copied" : "Copy Token"}
                 </button>
@@ -882,9 +1238,21 @@ export default function ChannelsPage() {
             )}
           </section>
         </div>
-      )}
+        );
+        return data.isGrowthPlan ? waContent : (
+          <GrowthUpsellPreview
+            featureName="WhatsApp Cloud API Shopping Agent"
+            roiSummary="Answer pre-purchase questions and recover abandoned carts directly on WhatsApp with 8,000 monthly AI credits."
+            platform={data.platform}
+            upgradeUrl={data.upgradeUrl}
+          >
+            {waContent}
+          </GrowthUpsellPreview>
+        );
+      })()}
 
-      {tab === "helpdesk" && (
+      {tab === "helpdesk" && (() => {
+        const hdContent = (
         <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           {/* 3 Integration Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "12px" }}>
@@ -970,7 +1338,7 @@ export default function ChannelsPage() {
                 <input type="checkbox" name="autoEscalate" defaultChecked />
                 Auto-escalate on 2 consecutive fallbacks or shopper request
               </label>
-              <div style={{ display: "flex", gap: "8px" }}>
+              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "center" }}>
                 <button
                   type="submit"
                   style={{
@@ -992,6 +1360,8 @@ export default function ChannelsPage() {
                 </button>
                 <button
                   type="button"
+                  disabled={!data.helpdesk.baseUrl}
+                  title={data.helpdesk.baseUrl ? "Test saved helpdesk connection" : "Save a helpdesk provider first"}
                   onClick={() => fetcher.submit({ intent: "testHelpdesk" }, { method: "POST" })}
                   style={{
                     display: "inline-flex",
@@ -1000,11 +1370,11 @@ export default function ChannelsPage() {
                     padding: "9px 14px",
                     borderRadius: "8px",
                     border: "1px solid #d1d5db",
-                    background: "#ffffff",
-                    color: "#0f172a",
+                    background: data.helpdesk.baseUrl ? "#ffffff" : "#f8fafc",
+                    color: data.helpdesk.baseUrl ? "#0f172a" : "#94a3b8",
                     fontSize: "13px",
                     fontWeight: 600,
-                    cursor: "pointer",
+                    cursor: data.helpdesk.baseUrl ? "pointer" : "not-allowed",
                   }}
                 >
                   <Send size={13} />
@@ -1013,8 +1383,45 @@ export default function ChannelsPage() {
               </div>
             </fetcher.Form>
           </section>
+
+          <section style={{ ...cardStyle, maxWidth: "640px" }}>
+            <h2 style={{ margin: "0 0 6px", fontSize: "15px", fontWeight: 600 }}>
+              Closed-Ticket Resolution Webhook
+            </h2>
+            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "#64748b" }}>
+              Configure {activeHelpdeskProvider} to POST closed/resolved tickets here so Gimik automatically drafts verified FAQs for your Inbox.
+            </p>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+                <code style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>
+                  {data.appUrl}/webhooks/helpdesk?key={data.publishableKey}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => copyText("hdWebhook", `${data.appUrl}/webhooks/helpdesk?key=${data.publishableKey}`)}
+                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                >
+                  {copied === "hdWebhook" ? "Copied" : "Copy URL"}
+                </button>
+              </div>
+              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "6px", color: "#475569" }}>
+                Required Header: <code>x-gimik-webhook-secret</code> = your saved Helpdesk API Token (or <code>HELPDESK_WEBHOOK_SECRET</code>).
+              </div>
+            </div>
+          </section>
         </div>
-      )}
+        );
+        return data.isGrowthPlan ? hdContent : (
+          <GrowthUpsellPreview
+            featureName="Gorgias, Zendesk & Freshdesk Handoff"
+            roiSummary="Automatically escalate unanswered or high-intent shopper chats to your support desk with full transcript context."
+            platform={data.platform}
+            upgradeUrl={data.upgradeUrl}
+          >
+            {hdContent}
+          </GrowthUpsellPreview>
+        );
+      })()}
     </div>
   );
 }

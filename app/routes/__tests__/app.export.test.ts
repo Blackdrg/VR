@@ -10,9 +10,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../shopify.server", () => ({
   authenticate: { admin: mocks.authenticateAdmin },
 }));
-vi.mock("../../services/billing.server", () => ({
-  ensureShopRecord: mocks.ensureShopRecord,
-}));
+vi.mock("../../services/billing.server", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../services/billing.server")>();
+  return {
+    ...actual,
+    ensureShopRecord: mocks.ensureShopRecord,
+  };
+});
 vi.mock("../../services/auth.server", () => ({
   requireDashboardAuth: vi.fn(),
 }));
@@ -35,7 +40,7 @@ describe("app.export.$type", () => {
     mocks.authenticateAdmin.mockResolvedValue({
       session: { shop: "demo.myshopify.com" },
     });
-    mocks.ensureShopRecord.mockResolvedValue({ id: "shop_1" });
+    mocks.ensureShopRecord.mockResolvedValue({ id: "shop_1", planTier: "GROWTH" });
   });
 
   it("neutralizes CSV formula injection prefixes", () => {

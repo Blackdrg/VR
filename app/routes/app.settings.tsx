@@ -22,7 +22,7 @@ import {
 import prisma from "../db.server";
 import {
   PLAN_DETAILS,
-  type PlanTier,
+  getCapForPlan,
   getManagedPricingUrl,
   syncShopSubscription,
 } from "../services/billing.server";
@@ -89,13 +89,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }
   }
 
+  const rawPlanTier = (tenant?.planTier || shop.planTier || "PAUSED").toUpperCase();
+  const displayPlanTier = rawPlanTier === "FREE" ? "PAUSED" : rawPlanTier;
+  const effectiveStatus =
+    rawPlanTier === "FREE" ? "PAUSED" : (tenant?.subscriptionStatus ?? "ACTIVE");
+
   return {
     platform,
     currentUserId: ctx.userId,
-    planTier: (tenant?.planTier || shop.planTier || "FREE") as PlanTier,
+    planTier: displayPlanTier,
     monthlyQuestionsUsed: tenant?.monthlyQuestionsUsed ?? shop.monthlyQuestionsUsed,
-    monthlyQuestionCap: tenant?.monthlyQuestionCap ?? shop.monthlyQuestionCap,
-    subscriptionStatus: tenant?.subscriptionStatus ?? "ACTIVE",
+    monthlyQuestionCap:
+      displayPlanTier === "PAUSED"
+        ? 0
+        : Math.max(
+            tenant?.monthlyQuestionCap ?? 0,
+            shop.monthlyQuestionCap ?? 0,
+            getCapForPlan(displayPlanTier),
+          ),
+    subscriptionStatus: effectiveStatus,
     supportEmail: tenant?.supportEmail || shop.supportEmail || "",
     retentionDays: tenant?.retentionDays ?? 90,
     managedPricingUrl: platform === "SHOPIFY" ? getManagedPricingUrl(ctx.shopDomain) : null,
@@ -262,9 +274,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 const cardStyle: React.CSSProperties = {
   background: "#ffffff",
-  border: "1px solid #e2e8f0",
+  border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
+  boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
 };
 
 export default function SettingsAndBillingPage() {
@@ -358,9 +371,12 @@ export default function SettingsAndBillingPage() {
         <div style={{ height: "8px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden", marginTop: "8px" }}>
           <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#d97706" : "#059669" }} />
         </div>
+        <p style={{ margin: "10px 0 0", fontSize: "12.5px", color: "#64748b" }}>
+          Available plans: Pro ($29/mo · 3,000 AI credits) &amp; Growth ($49/mo · 8,000 AI credits) — 14-day free trial included.
+        </p>
       </section>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px", alignItems: "start" }}>
         {/* Support Email & Retention */}
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
@@ -592,7 +608,7 @@ export default function SettingsAndBillingPage() {
       </section>
 
       {/* Self-Service Data Export & Hard Delete + Audit Log */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px", alignItems: "start" }}>
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
             <ShieldAlert size={16} color="#dc2626" />
@@ -619,6 +635,44 @@ export default function SettingsAndBillingPage() {
             >
               <Download size={13} />
               Export Q&amp;A CSV
+            </a>
+            <a
+              href="/app/export/objections"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <Download size={13} />
+              Export Objections CSV
+            </a>
+            <a
+              href="/app/export/attribution"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                padding: "7px 12px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontSize: "12.5px",
+                fontWeight: 600,
+                textDecoration: "none",
+              }}
+            >
+              <Download size={13} />
+              Export Attribution CSV
             </a>
             <a
               href="/app/export/tenant"
@@ -677,7 +731,7 @@ export default function SettingsAndBillingPage() {
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
             <History size={16} />
             <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
-              Recent Audit Log
+              Activity Log
             </h2>
           </div>
           {data.auditLogs.length === 0 ? (
@@ -686,7 +740,29 @@ export default function SettingsAndBillingPage() {
             </p>
           ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "220px", overflowY: "auto", fontSize: "12.5px" }}>
-              {data.auditLogs.map((a) => (
+              {data.auditLogs.map((a) => {
+                const actionLabels: Record<string, string> = {
+                  OBJECTION_PINNED_AS_FAQ: "Pinned Objection as FAQ",
+                  PDP_PATCH_APPLIED: "Applied 1-Click PDP Patch",
+                  SETTINGS_UPDATED: "Updated General Settings",
+                  TAX_PROFILE_UPDATED: "Updated Tax & GSTIN Profile",
+                  HELPDESK_CONFIGURED: "Configured Helpdesk Handoff",
+                  WHATSAPP_CONFIGURED: "Configured WhatsApp Cloud API",
+                  API_KEY_ROTATED: "Rotated Publishable API Key",
+                  ALLOWED_ORIGINS_UPDATED: "Updated Allowed Origins",
+                  TEAM_MEMBER_INVITED: "Invited Team Member",
+                  TEAM_MEMBER_REMOVED: "Removed Team Member",
+                  WIDGET_SDK_PREFS_UPDATED: "Updated Widget SDK Preferences",
+                  WIDGET_IMPRESSION_BATCH: "Recorded Storefront Impressions",
+                  TENANT_CREATED: "Store Workspace Created",
+                };
+                const label =
+                  actionLabels[a.action] ??
+                  a.action
+                    .toLowerCase()
+                    .replace(/_/g, " ")
+                    .replace(/\b\w/g, (c) => c.toUpperCase());
+                return (
                 <li
                   key={a.id}
                   style={{
@@ -694,15 +770,17 @@ export default function SettingsAndBillingPage() {
                     borderBottom: "1px solid #f1f5f9",
                     display: "flex",
                     justifyContent: "space-between",
-                    gap: "8px",
+                    alignItems: "center",
+                    gap: "12px",
                   }}
                 >
-                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{a.action}</span>
-                  <span style={{ color: "#64748b" }}>
+                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{label}</span>
+                  <span style={{ color: "#64748b", whiteSpace: "nowrap", flexShrink: 0, fontSize: "11.5px" }}>
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           )}
         </section>

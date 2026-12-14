@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
 import {
   Form,
@@ -12,8 +12,11 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { AppProvider } from "@shopify/shopify-app-react-router/react";
 import {
+  AlertTriangle,
   BarChart3,
   BookOpen,
+  Bot,
+  Clock,
   Inbox,
   LayoutDashboard,
   LogOut,
@@ -25,11 +28,40 @@ import {
   X,
 } from "lucide-react";
 
+import { TestAiDrawer } from "../components/TestAiDrawer";
+
 import prisma from "../db.server";
 import { requireDashboardAuth } from "../services/auth.server";
+import {
+  getCapForPlan,
+  getManagedPricingUrl,
+} from "../services/billing.server";
 import { authenticate } from "../shopify.server";
 import { SESSION_COOKIE_NAME } from "../utils/auth-context.server";
 import "../styles/gimik-admin.css";
+
+function computeEffectiveStatus(
+  planTier: string | null | undefined,
+  subscriptionStatus: string | null | undefined,
+): string {
+  const tier = (planTier || "").toUpperCase();
+  const status = (subscriptionStatus || "").toUpperCase();
+  if (tier === "FREE" || tier === "PAUSED" || status === "PAUSED" || status === "CANCELED") {
+    return "PAUSED";
+  }
+  if (status === "TRIALING" || status === "ACTIVE" || status === "PAST_DUE" || status === "CACHE_ONLY") {
+    return status;
+  }
+  return tier === "PRO" || tier === "GROWTH" || tier === "ENTERPRISE" ? "ACTIVE" : "PAUSED";
+}
+
+function computeTrialDaysLeft(
+  status: string,
+  graceEndsAt: Date | null | undefined,
+): number | null {
+  if (status !== "TRIALING" || !graceEndsAt) return null;
+  return Math.max(0, Math.ceil((graceEndsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
@@ -54,14 +86,34 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           where: { shopId: tenant.shop.id, wasFallback: true },
         })
       : 0;
+    const rawPlanTier = tenant?.planTier || tenant?.shop?.planTier || "PAUSED";
+    const subscriptionStatus = computeEffectiveStatus(
+      rawPlanTier,
+      tenant?.subscriptionStatus,
+    );
+    const trialDaysLeft = computeTrialDaysLeft(
+      subscriptionStatus,
+      tenant?.graceEndsAt,
+    );
+    const resolvedCap =
+      rawPlanTier === "FREE" || rawPlanTier === "PAUSED"
+        ? 0
+        : Math.max(
+            tenant?.monthlyQuestionCap ?? 0,
+            tenant?.shop?.monthlyQuestionCap ?? 0,
+            getCapForPlan(rawPlanTier),
+          );
     return {
       apiKey: "",
       platform: auth.platform,
       storeName: tenant?.name || tenant?.shop?.shopDomain || "Store",
-      planTier: tenant?.planTier || tenant?.shop?.planTier || "FREE",
-      creditsUsed: tenant?.shop?.monthlyQuestionsUsed ?? 0,
-      creditsCap: tenant?.shop?.monthlyQuestionCap ?? 50,
+      planTier: rawPlanTier === "FREE" ? "PAUSED" : rawPlanTier,
+      creditsUsed: tenant?.monthlyQuestionsUsed ?? tenant?.shop?.monthlyQuestionsUsed ?? 0,
+      creditsCap: resolvedCap,
       unansweredCount,
+      subscriptionStatus,
+      trialDaysLeft,
+      billingUrl: "/pricing",
     };
   }
 
@@ -69,36 +121,194 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     throw redirect("/login");
   }
 
-  await authenticate.admin(request);
+  const adminCtx = await authenticate.admin(request);
+  const shopDomain = adminCtx?.session?.shop || "";
+  const shopRecord =
+    shopDomain && typeof prisma.shop?.findUnique === "function"
+      ? await prisma.shop
+          .findUnique({
+            where: { shopDomain },
+            select: {
+              planTier: true,
+              monthlyQuestionsUsed: true,
+              monthlyQuestionCap: true,
+              tenant: {
+                select: {
+                  planTier: true,
+                  subscriptionStatus: true,
+                  graceEndsAt: true,
+                },
+              },
+            },
+          })
+          .catch(() => null)
+      : null;
+
+  const rawPlanTier =
+    shopRecord?.tenant?.planTier || shopRecord?.planTier || "PAUSED";
+  const subscriptionStatus = shopRecord
+    ? computeEffectiveStatus(rawPlanTier, shopRecord.tenant?.subscriptionStatus)
+    : "ACTIVE";
+  const trialDaysLeft = computeTrialDaysLeft(
+    subscriptionStatus,
+    shopRecord?.tenant?.graceEndsAt,
+  );
+
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
     platform: "SHOPIFY" as const,
     storeName: "",
-    planTier: "FREE",
-    creditsUsed: 0,
-    creditsCap: 50,
+    planTier: rawPlanTier === "FREE" ? "PAUSED" : rawPlanTier,
+    creditsUsed: shopRecord?.monthlyQuestionsUsed ?? 0,
+    creditsCap: shopRecord?.monthlyQuestionCap ?? 0,
     unansweredCount: 0,
+    subscriptionStatus,
+    trialDaysLeft,
+    billingUrl: shopDomain ? getManagedPricingUrl(shopDomain) : "/app/settings",
   };
 };
 
-const NAV_ITEMS = [
-  { href: "/app", label: "Overview", icon: LayoutDashboard, matchExact: true },
-  { href: "/app/inbox", label: "Inbox & Q&A", icon: Inbox, matchExact: false },
-  { href: "/app/knowledge", label: "Knowledge & AI", icon: BookOpen, matchExact: false },
-  { href: "/app/channels", label: "Channels & Widget", icon: Palette, matchExact: false },
-  { href: "/app/insights", label: "Insights", icon: BarChart3, matchExact: false },
-  { href: "/app/settings", label: "Settings & Billing", icon: Settings, matchExact: false },
+const NAV_GROUPS = [
+  {
+    label: "Core",
+    items: [
+      { href: "/app", label: "Overview", icon: LayoutDashboard, matchExact: true },
+      { href: "/app/ai", label: "AI Studio", icon: Bot, matchExact: false },
+      { href: "/app/inbox", label: "Inbox & Chats", icon: Inbox, matchExact: false },
+    ],
+  },
+  {
+    label: "Train & Deploy",
+    items: [
+      { href: "/app/knowledge", label: "Knowledge Base", icon: BookOpen, matchExact: false },
+      { href: "/app/channels", label: "Storefront & Channels", icon: Palette, matchExact: false },
+      { href: "/app/insights", label: "Revenue & Insights", icon: BarChart3, matchExact: false },
+    ],
+  },
+  {
+    label: "Workspace",
+    items: [
+      { href: "/app/settings", label: "Settings & Billing", icon: Settings, matchExact: false },
+    ],
+  },
 ];
 
+export function SubscriptionStatusBanner({
+  status,
+  trialDaysLeft,
+  billingUrl,
+  isShopify,
+}: {
+  status: string;
+  trialDaysLeft: number | null;
+  billingUrl: string;
+  isShopify: boolean;
+}) {
+  if (status === "ACTIVE") return null;
+
+  const isPaused = status === "PAUSED" || status === "CANCELED";
+  const isTrial = status === "TRIALING";
+  if (!isPaused && !isTrial) return null;
+
+  const message = isPaused
+    ? "Your storefront widget is paused. Activate Pro ($29/mo) or Growth ($49/mo) to resume."
+    : `You're on your 14-day free trial${trialDaysLeft !== null ? ` (${trialDaysLeft} ${trialDaysLeft === 1 ? "day" : "days"} left)` : ""}. Choose Pro ($29/mo) or Growth ($49/mo) to avoid interruption.`;
+
+  const ctaLabel = isPaused ? "Activate Plan" : "Choose Plan";
+
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "12px",
+        flexWrap: "wrap",
+        padding: "10px 14px",
+        marginBottom: "16px",
+        borderRadius: "8px",
+        background: isPaused ? "#fef2f2" : "#fffbeb",
+        border: `1px solid ${isPaused ? "#fecaca" : "#fde68a"}`,
+        color: isPaused ? "#991b1b" : "#92400e",
+        fontSize: "13px",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: "220px" }}>
+        {isPaused ? <AlertTriangle size={16} /> : <Clock size={16} />}
+        <span>{message}</span>
+      </div>
+      {isShopify ? (
+        <a
+          href={billingUrl}
+          target="_top"
+          rel="noopener noreferrer"
+          style={{
+            padding: "6px 12px",
+            borderRadius: "6px",
+            background: isPaused ? "#991b1b" : "#92400e",
+            color: "#ffffff",
+            fontSize: "12.5px",
+            fontWeight: 600,
+            textDecoration: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {ctaLabel}
+        </a>
+      ) : (
+        <Link
+          to={billingUrl}
+          style={{
+            padding: "6px 12px",
+            borderRadius: "6px",
+            background: isPaused ? "#991b1b" : "#92400e",
+            color: "#ffffff",
+            fontSize: "12.5px",
+            fontWeight: 600,
+            textDecoration: "none",
+            whiteSpace: "nowrap",
+          }}
+        >
+          {ctaLabel}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
-  const { apiKey, platform, storeName, planTier, creditsUsed, creditsCap, unansweredCount } =
-    useLoaderData<typeof loader>();
+  const {
+    apiKey,
+    platform,
+    storeName,
+    planTier,
+    creditsUsed,
+    creditsCap,
+    unansweredCount,
+    subscriptionStatus,
+    trialDaysLeft,
+    billingUrl,
+  } = useLoaderData<typeof loader>();
   const location = useLocation();
   const [mobileNavOpenPath, setMobileNavOpenPath] = useState<string | null>(null);
+  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const mobileNavOpen = mobileNavOpenPath === location.pathname;
   const setMobileNavOpen = (open: boolean) =>
     setMobileNavOpenPath(open ? location.pathname : null);
   const usagePct = Math.min(100, Math.round((creditsUsed / Math.max(1, creditsCap)) * 100));
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setAiDrawerOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   if (platform === "STANDALONE") {
     return (
@@ -158,49 +368,45 @@ export default function App() {
 
           <nav
             aria-label="Dashboard Navigation"
-            style={{ display: "flex", flexDirection: "column", gap: "4px", flex: 1 }}
+            style={{ display: "flex", flexDirection: "column", gap: "2px", flex: 1, overflowY: "auto" }}
           >
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const active = item.matchExact
-                ? location.pathname === item.href
-                : location.pathname.startsWith(item.href);
-              return (
-                <Link
-                  key={item.href}
-                  to={item.href}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "10px",
-                    padding: "9px 10px",
-                    borderRadius: "8px",
-                    fontSize: "13.5px",
-                    fontWeight: active ? 600 : 500,
-                    color: active ? "#0f172a" : "#475569",
-                    background: active ? "#f1f5f9" : "transparent",
-                    textDecoration: "none",
-                  }}
-                >
-                  <Icon size={16} />
-                  <span style={{ flex: 1 }}>{item.label}</span>
-                  {item.href === "/app/inbox" && unansweredCount > 0 && (
-                    <span
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label} style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                <div className="gimik-nav-group-label">{group.label}</div>
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = item.matchExact
+                    ? location.pathname === item.href
+                    : location.pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      to={item.href}
                       style={{
-                        fontSize: "11px",
-                        fontWeight: 700,
-                        padding: "1px 6px",
-                        borderRadius: "999px",
-                        background: "#fef3c7",
-                        color: "#92400e",
+                        display: "flex",
+                        alignItems: "center",
+                        gap: "10px",
+                        padding: "8px 10px",
+                        borderRadius: "8px",
+                        fontSize: "13.5px",
+                        fontWeight: active ? 600 : 500,
+                        color: active ? "#0f172a" : "#475569",
+                        background: active ? "#f1f5f9" : "transparent",
+                        textDecoration: "none",
                       }}
                     >
-                      {unansweredCount}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
+                      <Icon size={16} />
+                      <span style={{ flex: 1 }}>{item.label}</span>
+                      {item.href === "/app/inbox" && unansweredCount > 0 && (
+                        <span className="gimik-pill-badge is-warn">
+                          {unansweredCount}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            ))}
           </nav>
 
           <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -251,39 +457,56 @@ export default function App() {
               </button>
               <Store size={15} style={{ flexShrink: 0 }} />
               <strong style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{storeName}</strong>
-              <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  padding: "2px 8px",
-                  borderRadius: "999px",
-                  background: "#f1f5f9",
-                  color: "#334155",
-                  flexShrink: 0,
-                }}
-              >
+              <span className="gimik-pill-badge is-neutral">
                 {planTier}
               </span>
             </div>
-            <div
+            <button
+              type="button"
+              onClick={() => setAiDrawerOpen(true)}
               style={{
-                fontSize: "12px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "6px 12px",
+                borderRadius: "8px",
+                border: "1px solid #d1d5db",
+                background: "#ffffff",
+                color: "#0f172a",
+                fontSize: "12.5px",
                 fontWeight: 600,
-                padding: "4px 10px",
-                borderRadius: "999px",
-                background: "#f8fafc",
-                border: "1px solid #e2e8f0",
-                color: "#334155",
+                cursor: "pointer",
                 whiteSpace: "nowrap",
               }}
             >
-              AI Credits: {creditsUsed.toLocaleString()} / {creditsCap.toLocaleString()}
-            </div>
+              <Sparkles size={14} color="#0f766e" />
+              <span>Test AI</span>
+              <kbd
+                style={{
+                  fontSize: "10.5px",
+                  padding: "1px 5px",
+                  borderRadius: "4px",
+                  background: "#f1f5f9",
+                  border: "1px solid #e2e8f0",
+                  color: "#64748b",
+                  fontFamily: "inherit",
+                }}
+              >
+                ⌘K
+              </kbd>
+            </button>
           </header>
           <main className="gimik-main-content">
+            <SubscriptionStatusBanner
+              status={subscriptionStatus}
+              trialDaysLeft={trialDaysLeft}
+              billingUrl={billingUrl}
+              isShopify={false}
+            />
             <Outlet />
           </main>
         </div>
+        <TestAiDrawer open={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
       </div>
     );
   }
@@ -292,12 +515,21 @@ export default function App() {
     <AppProvider apiKey={apiKey}>
       <s-app-nav>
         <s-link href="/app">Overview</s-link>
-        <s-link href="/app/inbox">Inbox &amp; Q&amp;A</s-link>
-        <s-link href="/app/knowledge">Knowledge &amp; AI</s-link>
-        <s-link href="/app/channels">Channels &amp; Widget</s-link>
-        <s-link href="/app/insights">Insights</s-link>
+        <s-link href="/app/ai">AI Studio</s-link>
+        <s-link href="/app/inbox">Inbox &amp; Chats</s-link>
+        <s-link href="/app/knowledge">Knowledge Base</s-link>
+        <s-link href="/app/channels">Storefront &amp; Channels</s-link>
+        <s-link href="/app/insights">Revenue &amp; Insights</s-link>
         <s-link href="/app/settings">Settings &amp; Billing</s-link>
       </s-app-nav>
+      <div style={{ padding: "12px 20px 0" }}>
+        <SubscriptionStatusBanner
+          status={subscriptionStatus}
+          trialDaysLeft={trialDaysLeft}
+          billingUrl={billingUrl}
+          isShopify={true}
+        />
+      </div>
       <Outlet />
     </AppProvider>
   );

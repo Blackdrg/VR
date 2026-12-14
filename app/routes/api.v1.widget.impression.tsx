@@ -1,5 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { recordAuditLog } from "../utils/audit.server";
+import { getClientIp } from "../utils/proxy-hmac.server";
 import {
   authenticateSdkTenant,
   buildSdkCorsHeaders,
@@ -28,6 +30,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (!auth.ok) {
     return new Response(JSON.stringify({ error: auth.error }), {
       status: auth.status,
+      headers: corsHeaders,
+    });
+  }
+
+  const rate = await checkRateLimitAsync(`imp:${getClientIp(request)}`, 30, 60_000);
+  if (!rate.allowed) {
+    return new Response(JSON.stringify({ error: "Too many impression requests" }), {
+      status: 429,
       headers: corsHeaders,
     });
   }

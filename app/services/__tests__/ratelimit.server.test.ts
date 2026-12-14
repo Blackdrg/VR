@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkRateLimit, checkRateLimitAsync } from "../ratelimit.server";
+import {
+  checkDailyTenantLlmCircuitBreaker,
+  checkRateLimit,
+  checkRateLimitAsync,
+} from "../ratelimit.server";
 
 describe("ratelimit.server", () => {
   afterEach(() => {
@@ -83,5 +87,21 @@ describe("ratelimit.server", () => {
     await expect(checkRateLimitAsync("127.0.0.1", 10, 60_000)).rejects.toThrow(
       /STRESS_MOCK_EXTERNAL=1 is strictly forbidden/,
     );
+  });
+
+  it("trips per-tenant daily LLM circuit breaker once daily cap is exceeded", async () => {
+    delete process.env.UPSTASH_REDIS_REST_URL;
+    delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const tid = `t_cb_${Date.now()}`;
+    const r1 = await checkDailyTenantLlmCircuitBreaker(tid, 2);
+    const r2 = await checkDailyTenantLlmCircuitBreaker(tid, 2);
+    const r3 = await checkDailyTenantLlmCircuitBreaker(tid, 2);
+
+    expect(r1.allowed).toBe(true);
+    expect(r2.allowed).toBe(true);
+    expect(r3.allowed).toBe(false);
+    expect(r3.count).toBe(3);
   });
 });
