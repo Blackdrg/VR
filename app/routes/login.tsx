@@ -154,10 +154,10 @@ export default function StandaloneLoginPage() {
           type="submit"
           style={{
             padding: "10px 14px",
-            background: "#111827",
+            background: "#4f46e5",
             color: "#fff",
             border: 0,
-            borderRadius: "6px",
+            borderRadius: "8px",
             fontWeight: 600,
             cursor: "pointer",
           }}

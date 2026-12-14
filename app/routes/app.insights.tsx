@@ -16,6 +16,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { ConversionFunnelBar } from "../components/Charts";
 import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
 import {
@@ -366,6 +367,24 @@ export default function InsightsPage() {
         </div>
       </div>
 
+      {/* Visual Conversion Funnel Bar */}
+      <section className="gimik-card-elevated">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+            30-Day Conversion Funnel
+          </h2>
+          <span className="gimik-pill-badge is-indigo">Step-to-step conversion</span>
+        </div>
+        <ConversionFunnelBar
+          steps={[
+            { label: "Widget Views", value: data.funnel.impressions, color: "#6366f1" },
+            { label: "Questions Asked", value: data.funnel.questions, color: "#4f46e5" },
+            { label: "Add-to-Cart Events", value: data.funnel.atcEvents, color: "#10b981" },
+            { label: "Attributed Orders", value: data.funnel.orders, color: "#059669" },
+          ]}
+        />
+      </section>
+
       {/* Objection Clusters */}
       {(() => {
         const clustersSection = (
@@ -541,12 +560,13 @@ export default function InsightsPage() {
                     )}
                   </div>
                 </div>
-                <p style={{ margin: "8px 0 6px", fontSize: "13px", color: "#334155" }}>
+                <p style={{ margin: "10px 0 8px", fontSize: "13px", color: "#334155", lineHeight: 1.5 }}>
                   <strong>Suggested Patch:</strong> {cluster.pdpPatchSuggestion}
                 </p>
                 {cluster.sampleQuestions.length > 0 && (
-                  <div style={{ fontSize: "12px", color: "#64748b" }}>
-                    Samples: {cluster.sampleQuestions.slice(0, 3).map((q) => `"${q}"`).join(" · ")}
+                  <div className="gimik-inset-panel" style={{ padding: "8px 12px", fontSize: "12px", color: "#475569" }}>
+                    <strong style={{ color: "#0f172a" }}>Sample shopper quotes:</strong>{" "}
+                    {cluster.sampleQuestions.slice(0, 3).map((q) => `"${q}"`).join(" · ")}
                   </div>
                 )}
               </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CheckCircle2, Loader2, Pin, Sparkles, X, Zap } from "lucide-react";
+import { Bot, CheckCircle2, Loader2, Pin, Sparkles, X, Zap } from "lucide-react";
 
 interface DrawerProduct {
   id: string;
@@ -118,23 +118,38 @@ export function TestAiDrawer({
         aria-modal="true"
         aria-label="Test AI Drawer"
       >
+        {/* Sleek AI Gradient Header */}
         <div
           style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
             padding: "16px 20px",
-            borderBottom: "1px solid var(--g-border)",
+            background: "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 60%, #ffffff 100%)",
+            borderBottom: "1px solid rgba(99, 102, 241, 0.16)",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Sparkles size={16} color="#0f766e" />
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <span
+              style={{
+                width: "32px",
+                height: "32px",
+                borderRadius: "8px",
+                background: "#4f46e5",
+                color: "#ffffff",
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <Sparkles size={16} />
+            </span>
             <div>
               <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
                 Quick Test AI
               </div>
-              <div style={{ fontSize: "12px", color: "#64748b" }}>
-                Test live grounded answers from anywhere (Esc to close)
+              <div style={{ fontSize: "12px", color: "#475569" }}>
+                Live grounded simulator · Esc to close
               </div>
             </div>
           </div>
@@ -142,37 +157,21 @@ export function TestAiDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close Test AI drawer"
-            style={{
-              width: "32px",
-              height: "32px",
-              borderRadius: "8px",
-              border: "1px solid #e2e8f0",
-              background: "#ffffff",
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              cursor: "pointer",
-            }}
+            className="gimik-btn-secondary"
+            style={{ padding: "6px", width: "32px", height: "32px" }}
           >
             <X size={16} />
           </button>
         </div>
 
-        <div style={{ padding: "20px", display: "flex", flexDirection: "column", gap: "14px", flex: 1 }}>
+        <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: "14px", flex: 1 }}>
           <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
             Product Context
             <select
+              className="gimik-select"
               value={selectedProductId}
               onChange={(e) => setSelectedProductId(e.target.value)}
-              style={{
-                width: "100%",
-                marginTop: "6px",
-                padding: "9px 10px",
-                borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                fontSize: "13px",
-              }}
+              style={{ marginTop: "6px" }}
             >
               {products.length === 0 ? (
                 <option value="">Storewide Context</option>
@@ -186,26 +185,133 @@ export function TestAiDrawer({
             </select>
           </label>
 
-          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            {["Is this waterproof?", "What is the return policy?", "Does it run true to size?"].map(
-              (chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => runTest(chip)}
+          {/* Full-Height Interactive Chat Response Stage */}
+          <div
+            className="gimik-inset-panel"
+            style={{
+              flex: 1,
+              minHeight: "240px",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "space-between",
+              gap: "12px",
+              background: "#f8fafc",
+            }}
+          >
+            {!result && !loading ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px", margin: "auto 0", textAlign: "center", padding: "12px" }}>
+                <div
                   style={{
-                    padding: "5px 10px",
-                    borderRadius: "999px",
-                    border: "1px solid #e2e8f0",
-                    background: "#f8fafc",
-                    fontSize: "12px",
-                    color: "#334155",
-                    cursor: "pointer",
+                    width: "40px",
+                    height: "40px",
+                    borderRadius: "10px",
+                    background: "#eef2ff",
+                    color: "#4f46e5",
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    margin: "0 auto",
                   }}
                 >
-                  {chip}
-                </button>
-              ),
+                  <Bot size={20} />
+                </div>
+                <div>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
+                    Ready to simulate a shopper question
+                  </div>
+                  <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px" }}>
+                    Pick a prompt below or type any pre-purchase question.
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
+                  {["Is this waterproof?", "What is the return policy?", "Does it run true to size?"].map(
+                    (chip) => (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => runTest(chip)}
+                        className="gimik-btn-secondary"
+                        style={{ borderRadius: "999px", padding: "5px 11px", fontSize: "12px" }}
+                      >
+                        {chip}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+            ) : loading ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "8px" }}>
+                <div className="gimik-skeleton" style={{ height: "18px", width: "45%" }} />
+                <div className="gimik-skeleton" style={{ height: "14px", width: "92%" }} />
+                <div className="gimik-skeleton" style={{ height: "14px", width: "78%" }} />
+              </div>
+            ) : result?.ok && result.sandboxReply ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+                <div
+                  style={{
+                    alignSelf: "flex-end",
+                    maxWidth: "88%",
+                    padding: "9px 13px",
+                    borderRadius: "12px 12px 2px 12px",
+                    background: "#4f46e5",
+                    color: "#ffffff",
+                    fontSize: "13px",
+                    fontWeight: 500,
+                  }}
+                >
+                  {result.sandboxQuestion || question}
+                </div>
+                <div
+                  style={{
+                    alignSelf: "flex-start",
+                    maxWidth: "94%",
+                    padding: "12px 14px",
+                    borderRadius: "12px 12px 12px 2px",
+                    background: "#ffffff",
+                    border: "1px solid var(--g-border)",
+                    boxShadow: "var(--g-shadow-sm)",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "10px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
+                    <span className={`gimik-pill-badge ${result.sandboxModel === "CACHE_HIT" ? "is-success" : "is-indigo"}`}>
+                      <Zap size={11} />
+                      {result.sandboxModel}
+                    </span>
+                    <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                      {result.sandboxLatencyMs} ms
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
+                    {result.sandboxReply}
+                  </p>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--g-border)" }}>
+                    <span className="gimik-pill-badge is-neutral">Grounded in Catalog</span>
+                    <button
+                      type="button"
+                      disabled={pinned || pinning}
+                      onClick={handlePin}
+                      className="gimik-btn-secondary"
+                      style={{
+                        padding: "5px 10px",
+                        fontSize: "12px",
+                        borderColor: pinned ? "#86efac" : undefined,
+                        background: pinned ? "#ecfdf5" : undefined,
+                        color: pinned ? "#065f46" : undefined,
+                      }}
+                    >
+                      {pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
+                      {pinned ? "Pinned ✓" : "Pin to FAQ"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ color: "#991b1b", fontSize: "13px", padding: "8px" }}>
+                {result?.message || "Unable to generate answer."}
+              </div>
             )}
           </div>
 
@@ -217,101 +323,37 @@ export function TestAiDrawer({
             style={{ display: "flex", flexDirection: "column", gap: "10px" }}
           >
             <textarea
-              rows={3}
+              rows={2}
+              className="gimik-textarea"
               value={question}
               onChange={(e) => setQuestion(e.target.value)}
               placeholder="Ask any shopper question..."
               maxLength={500}
-              style={{
-                width: "100%",
-                padding: "10px",
-                borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                fontSize: "13px",
-                boxSizing: "border-box",
-                resize: "vertical",
-              }}
             />
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#475569" }}>
-                <input
-                  type="checkbox"
-                  checked={bypassCache}
-                  onChange={(e) => setBypassCache(e.target.checked)}
-                />
-                Bypass L1/L2 cache (fresh LLM)
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
+              <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "#475569" }}>
+                <span className="gimik-switch">
+                  <input
+                    type="checkbox"
+                    checked={bypassCache}
+                    onChange={(e) => setBypassCache(e.target.checked)}
+                  />
+                  <span className="gimik-switch-track">
+                    <span className="gimik-switch-thumb" />
+                  </span>
+                </span>
+                Bypass L1/L2 cache
               </label>
               <button
                 type="submit"
                 disabled={loading || !question.trim()}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "9px 16px",
-                  borderRadius: "8px",
-                  border: "none",
-                  background: "#0f172a",
-                  color: "#ffffff",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: loading ? "wait" : "pointer",
-                  opacity: loading || !question.trim() ? 0.65 : 1,
-                }}
+                className="gimik-btn-primary"
               >
                 {loading ? <Loader2 size={14} className="gimik-spin" /> : <Sparkles size={14} />}
                 {loading ? "Thinking..." : "Ask AI"}
               </button>
             </div>
           </form>
-
-          {result && (
-            <div className="gimik-inset-panel" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {result.ok && result.sandboxReply ? (
-                <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
-                    <span className={`gimik-pill-badge ${result.sandboxModel === "CACHE_HIT" ? "is-success" : "is-neutral"}`}>
-                      <Zap size={11} />
-                      {result.sandboxModel}
-                    </span>
-                    <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
-                      {result.sandboxLatencyMs} ms
-                    </span>
-                  </div>
-                  <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
-                    {result.sandboxReply}
-                  </p>
-                  <div style={{ display: "flex", justifyContent: "flex-end" }}>
-                    <button
-                      type="button"
-                      disabled={pinned || pinning}
-                      onClick={handlePin}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "5px",
-                        padding: "6px 10px",
-                        borderRadius: "6px",
-                        border: pinned ? "1px solid #86efac" : "1px solid #d1d5db",
-                        background: pinned ? "#f0fdf4" : "#ffffff",
-                        color: pinned ? "#166534" : "#0f172a",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: pinned ? "default" : "pointer",
-                      }}
-                    >
-                      {pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
-                      {pinned ? "Pinned ✓" : "Pin to FAQ"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div style={{ color: "#991b1b", fontSize: "13px" }}>
-                  {result.message || "Unable to generate answer."}
-                </div>
-              )}
-            </div>
-          )}
         </div>
       </div>
     </div>

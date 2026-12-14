@@ -432,19 +432,7 @@ export default function ChannelsPage() {
           setTab(id);
           setDismissedData(fetcher.data);
         }}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "7px",
-          padding: "8px 14px",
-          borderRadius: "8px",
-          border: active ? "1px solid #0f172a" : "1px solid #e2e8f0",
-          background: active ? "#0f172a" : "#ffffff",
-          color: active ? "#ffffff" : "#334155",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-        }}
+        className={`gimik-seg-tab${active ? " is-active" : ""}`}
       >
         <Icon size={15} />
         <span>{label}</span>
@@ -463,9 +451,9 @@ export default function ChannelsPage() {
         </p>
       </div>
 
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="gimik-seg-tabs">
         {tabBtn("studio", "Widget Studio", Palette)}
-        {tabBtn("sdk", data.platform === "SHOPIFY" ? "Install & Developer" : "Install & Developer", Code2)}
+        {tabBtn("sdk", "Install & Developer", Code2)}
         {tabBtn("whatsapp", "WhatsApp", MessageSquare)}
         {tabBtn("helpdesk", "Helpdesk", Headphones)}
       </div>
@@ -558,14 +546,19 @@ export default function ChannelsPage() {
           <section style={cardStyle}>
             <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <input type="hidden" name="intent" value="saveWidget" />
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13.5px", fontWeight: 600 }}>
-                <input
-                  type="checkbox"
-                  name="isEnabled"
-                  checked={isEnabled}
-                  onChange={(e) => setIsEnabled(e.target.checked)}
-                />
-                Widget Enabled on Storefront
+              <label className="gimik-switch-row">
+                <span>Widget Enabled on Storefront</span>
+                <span className="gimik-switch">
+                  <input
+                    type="checkbox"
+                    name="isEnabled"
+                    checked={isEnabled}
+                    onChange={(e) => setIsEnabled(e.target.checked)}
+                  />
+                  <span className="gimik-switch-track">
+                    <span className="gimik-switch-thumb" />
+                  </span>
+                </span>
               </label>
 
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -602,17 +595,17 @@ export default function ChannelsPage() {
               </label>
 
               <div className="gimik-2col-fields">
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label style={{ fontSize: "12.5px", fontWeight: 600, minWidth: 0 }}>
                   Accent Color
                   <input
                     type="color"
                     name="accentColor"
                     value={accent}
                     onChange={(e) => setAccent(e.target.value)}
-                    style={{ width: "100%", height: "38px", marginTop: "4px", borderRadius: "6px", border: "1px solid #d1d5db" }}
+                    style={{ width: "100%", maxWidth: "100%", height: "38px", marginTop: "4px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
                   />
                 </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label style={{ fontSize: "12.5px", fontWeight: 600, minWidth: 0 }}>
                   Corner Radius ({radius}px)
                   <input
                     type="range"
@@ -622,7 +615,7 @@ export default function ChannelsPage() {
                     step={2}
                     value={radius}
                     onChange={(e) => setRadius(Number(e.target.value))}
-                    style={{ width: "100%", marginTop: "12px" }}
+                    style={{ width: "100%", maxWidth: "100%", marginTop: "12px", boxSizing: "border-box" }}
                   />
                 </label>
               </div>
@@ -674,24 +667,34 @@ export default function ChannelsPage() {
                 />
               </label>
 
-              <div style={{ display: "flex", gap: "16px", flexWrap: "wrap" }}>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: 600 }}>
-                  <input
-                    type="checkbox"
-                    name="enableNudge"
-                    checked={enableNudge}
-                    onChange={(e) => setEnableNudge(e.target.checked)}
-                  />
-                  Proactive Nudge
+              <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                <label className="gimik-switch-row" style={{ fontSize: "12.5px" }}>
+                  <span>Proactive Nudge</span>
+                  <span className="gimik-switch">
+                    <input
+                      type="checkbox"
+                      name="enableNudge"
+                      checked={enableNudge}
+                      onChange={(e) => setEnableNudge(e.target.checked)}
+                    />
+                    <span className="gimik-switch-track">
+                      <span className="gimik-switch-thumb" />
+                    </span>
+                  </span>
                 </label>
-                <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12.5px", fontWeight: 600 }}>
-                  <input
-                    type="checkbox"
-                    name="enableStream"
-                    checked={enableStream}
-                    onChange={(e) => setEnableStream(e.target.checked)}
-                  />
-                  Streaming Responses
+                <label className="gimik-switch-row" style={{ fontSize: "12.5px" }}>
+                  <span>Streaming Responses</span>
+                  <span className="gimik-switch">
+                    <input
+                      type="checkbox"
+                      name="enableStream"
+                      checked={enableStream}
+                      onChange={(e) => setEnableStream(e.target.checked)}
+                    />
+                    <span className="gimik-switch-track">
+                      <span className="gimik-switch-thumb" />
+                    </span>
+                  </span>
                 </label>
               </div>
 
@@ -807,18 +810,92 @@ export default function ChannelsPage() {
               </div>
             </div>
 
+            {/* Mini Storefront PDP Browser Frame */}
             <div
               style={{
+                border: "1px solid var(--g-border-strong)",
+                borderRadius: "12px",
+                overflow: "hidden",
                 background: previewTheme === "dark" ? "#09090b" : "#f8fafc",
-                padding: "16px",
-                borderRadius: "10px",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: previewSurface === "floating" ? "flex-end" : "center",
-                gap: "10px",
               }}
               dir={activeLocaleMeta.rtl ? "rtl" : "ltr"}
             >
+              {/* macOS Browser Chrome */}
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "10px",
+                  padding: "8px 12px",
+                  background: previewTheme === "dark" ? "#18181b" : "#e2e8f0",
+                  borderBottom: `1px solid ${previewTheme === "dark" ? "#27272a" : "#cbd5e1"}`,
+                }}
+              >
+                <div style={{ display: "flex", gap: "5px" }}>
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#ef4444" }} />
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#f59e0b" }} />
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#10b981" }} />
+                </div>
+                <div
+                  style={{
+                    flex: 1,
+                    background: previewTheme === "dark" ? "#09090b" : "#ffffff",
+                    color: previewTheme === "dark" ? "#a1a1aa" : "#64748b",
+                    borderRadius: "6px",
+                    padding: "3px 10px",
+                    fontSize: "11px",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  yourstore.com/products/{previewProduct.toLowerCase().replace(/[^a-z0-9]+/g, "-")}
+                </div>
+              </div>
+
+              {/* Mini Product Hero Strip */}
+              <div
+                style={{
+                  padding: "14px 16px 6px",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: "12px",
+                  flexWrap: "wrap",
+                  borderBottom: `1px dashed ${previewTheme === "dark" ? "#27272a" : "#e2e8f0"}`,
+                }}
+              >
+                <div>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a" }}>
+                    {previewProduct}
+                  </div>
+                  <div style={{ fontSize: "12px", color: previewTheme === "dark" ? "#a1a1aa" : "#64748b" }}>
+                    $189.00 · In Stock
+                  </div>
+                </div>
+                <span
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "6px",
+                    background: previewTheme === "dark" ? "#27272a" : "#0f172a",
+                    color: "#ffffff",
+                    fontSize: "11.5px",
+                    fontWeight: 600,
+                  }}
+                >
+                  Add to Cart
+                </span>
+              </div>
+
+              <div
+                style={{
+                  padding: "14px 16px 16px",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: previewSurface === "floating" ? "flex-end" : "center",
+                  gap: "10px",
+                }}
+              >
               <div
                 style={{
                   width: previewSurface === "floating" ? "min(340px, 100%)" : previewMode === "mobile" ? "min(320px, 100%)" : "100%",
@@ -983,6 +1060,7 @@ export default function ChannelsPage() {
                   {buttonLabel || "Ask Store AI"}
                 </div>
               )}
+              </div>
             </div>
           </section>
         </div>
@@ -999,9 +1077,15 @@ export default function ChannelsPage() {
             <div style={{ fontSize: "13px", marginBottom: "10px" }}>
               Key: <code>{data.publishableKey || "Not generated"}</code>
             </div>
-            <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "14px", borderRadius: "8px", fontSize: "12px", whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.55, minHeight: "88px", margin: 0 }}>
-              {embedCode}
-            </pre>
+            <div style={{ borderRadius: "10px", overflow: "hidden", border: "1px solid #1e293b", background: "#0f172a" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 12px", background: "#1e293b", color: "#94a3b8", fontSize: "11.5px", fontWeight: 600 }}>
+                <span>gimik-embed.html</span>
+                <span>Script Tag</span>
+              </div>
+              <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "14px", fontSize: "12px", whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.55, minHeight: "88px", margin: 0 }}>
+                {embedCode}
+              </pre>
+            </div>
             <div style={{ display: "flex", gap: "8px", marginTop: "10px" }}>
               <button
                 type="button"

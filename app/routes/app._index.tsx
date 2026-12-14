@@ -21,6 +21,12 @@ import {
   ThumbsUp,
   Zap,
 } from "lucide-react";
+import {
+  ActivityAreaChart,
+  CacheHitRing,
+  KpiSparkline,
+  type ActivityPoint,
+} from "../components/Charts";
 import { OnboardingChecklist } from "../components/OnboardingChecklist";
 import prisma from "../db.server";
 import { buildObjectionReport } from "../services/objection-intelligence.server";
@@ -73,7 +79,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
     prisma.questionLog.findMany({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
-      select: { wasCacheHit: true, helpfulVote: true },
+      select: { wasCacheHit: true, helpfulVote: true, createdAt: true },
     }),
     prisma.orderAttribution.aggregate({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
@@ -109,6 +115,29 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const helpfulRating =
     rated.length > 0 ? Math.round((positive / rated.length) * 100) : null;
 
+  // Build 14-day activity series for ActivityAreaChart & KPI sparklines
+  const dayBuckets = new Map<string, { total: number; cached: number }>();
+  for (let i = 13; i >= 0; i--) {
+    const d = new Date(Date.now() - i * 24 * 60 * 60 * 1000);
+    const key = d.toISOString().slice(0, 10);
+    dayBuckets.set(key, { total: 0, cached: 0 });
+  }
+  for (const log of logs30d) {
+    const key = log.createdAt.toISOString().slice(0, 10);
+    const bucket = dayBuckets.get(key);
+    if (bucket) {
+      bucket.total += 1;
+      if (log.wasCacheHit) bucket.cached += 1;
+    }
+  }
+  const activitySeries: ActivityPoint[] = Array.from(dayBuckets.entries()).map(
+    ([iso, counts]) => ({
+      label: iso.slice(5),
+      total: counts.total,
+      cached: counts.cached,
+    }),
+  );
+
   const attributedGmv = Number(orderAgg._sum?.totalPrice ?? 0);
   const currency = latestOrder?.currencyCode || "USD";
   const apiKey = process.env.SHOPIFY_API_KEY || "";
@@ -132,6 +161,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     currency,
     atcCount30d,
     helpfulRating,
+    activitySeries,
+    widgetLive: Boolean(shop.widgetConfig?.isEnabled ?? true),
     unansweredCount,
     unansweredTop: unansweredTop.map((q) => ({
       ...q,
@@ -223,6 +254,7 @@ export default function OverviewPage() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
+      {/* Top Hero Command Strip */}
       <div
         style={{
           display: "flex",
@@ -233,36 +265,36 @@ export default function OverviewPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
-            Overview
-          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
+            <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a", letterSpacing: "-0.015em" }}>
+              Overview
+            </h1>
+            <span className={`gimik-pill-badge ${data.widgetLive ? "is-success" : "is-warn"}`}>
+              {data.widgetLive && <span className="gimik-live-dot" />}
+              {data.widgetLive ? "Storefront AI Live" : "Widget Paused"}
+            </span>
+          </div>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-            30-day storefront Q&amp;A performance and items needing your attention.
+            30-day storefront Q&amp;A performance, cache efficiency, and shopper objection insights.
           </p>
         </div>
-        {data.platform === "SHOPIFY" && (
-          <button
-            type="button"
-            disabled={isSyncing}
-            onClick={() => syncFetcher.submit({}, { method: "POST" })}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "9px 14px",
-              borderRadius: "8px",
-              border: "none",
-              background: "#0f172a",
-              color: "#ffffff",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: isSyncing ? "wait" : "pointer",
-            }}
-          >
-            <RefreshCw size={14} />
-            {isSyncing ? "Syncing..." : "Sync Catalog & Policies"}
-          </button>
-        )}
+        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+          {data.platform === "SHOPIFY" && (
+            <button
+              type="button"
+              disabled={isSyncing}
+              onClick={() => syncFetcher.submit({}, { method: "POST" })}
+              className="gimik-btn-dark"
+            >
+              <RefreshCw size={14} className={isSyncing ? "gimik-spin" : undefined} />
+              {isSyncing ? "Syncing..." : "Sync Catalog & Policies"}
+            </button>
+          )}
+          <Link to="/app/ai" className="gimik-btn-primary">
+            <Sparkles size={14} />
+            Open AI Studio
+          </Link>
+        </div>
       </div>
 
       {syncFetcher.data?.message && (
@@ -284,91 +316,96 @@ export default function OverviewPage() {
         </div>
       )}
 
-      {/* 4-Card KPI Strip */}
+      {/* 4-Card KPI Strip with Sparklines & Rings */}
       <div className="gimik-kpi-4col">
-        <div className="gimik-card-elevated">
+        <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <MessageSquare size={14} />
+            <MessageSquare size={14} color="#4f46e5" />
             <span>Questions (30d)</span>
           </div>
-          <div className="gimik-kpi-value">
-            {data.total30d.toLocaleString()}
-          </div>
-          <div className="gimik-kpi-sub">
-            {data.atcCount30d} add-to-cart events
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
+            <div>
+              <div className="gimik-kpi-value">{data.total30d.toLocaleString()}</div>
+              <div className="gimik-kpi-sub">{data.atcCount30d} add-to-cart events</div>
+            </div>
+            <KpiSparkline id="kpi-q" color="#4f46e5" data={data.activitySeries.map((p) => p.total)} />
           </div>
         </div>
 
-        <div className="gimik-card-elevated">
+        <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <Zap size={14} />
+            <Zap size={14} color="#10b981" />
             <span>Cache Hit Rate</span>
           </div>
-          <div className="gimik-kpi-value">
-            {data.cacheHitRate}%
-          </div>
-          <div className="gimik-kpi-sub">
-            Instant $0 cached replies
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
+            <div>
+              <div className="gimik-kpi-value">{data.cacheHitRate}%</div>
+              <div className="gimik-kpi-sub">Instant $0 cached replies</div>
+            </div>
+            <CacheHitRing percent={data.cacheHitRate} color="#10b981" />
           </div>
         </div>
 
-        <div className="gimik-card-elevated">
+        <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            {data.currency === "INR" ? <IndianRupee size={14} /> : <DollarSign size={14} />}
+            {data.currency === "INR" ? <IndianRupee size={14} color="#4f46e5" /> : <DollarSign size={14} color="#4f46e5" />}
             <span>Attributed GMV (30d)</span>
           </div>
-          <div className="gimik-kpi-value">
-            {data.currency === "INR" ? "₹" : "$"}
-            {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-          </div>
-          <div className="gimik-kpi-sub">
-            Revenue from Q&amp;A-assisted orders
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
+            <div>
+              <div className="gimik-kpi-value">
+                {data.currency === "INR" ? "₹" : "$"}
+                {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
+              <div className="gimik-kpi-sub">Revenue from Q&amp;A-assisted orders</div>
+            </div>
+            <KpiSparkline id="kpi-gmv" color="#6366f1" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
           </div>
         </div>
 
-        <div className="gimik-card-elevated">
+        <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <ThumbsUp size={14} />
+            <ThumbsUp size={14} color="#4f46e5" />
             <span>Helpful Rating</span>
           </div>
-          <div className="gimik-kpi-value">
-            {data.helpfulRating === null ? "—" : `${data.helpfulRating}%`}
-          </div>
-          <div className="gimik-kpi-sub">
-            Shopper thumbs-up ratio
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
+            <div>
+              <div className="gimik-kpi-value">
+                {data.helpfulRating === null ? "—" : `${data.helpfulRating}%`}
+              </div>
+              <div className="gimik-kpi-sub">Shopper thumbs-up ratio</div>
+            </div>
+            <CacheHitRing percent={data.helpfulRating ?? 0} color="#4f46e5" />
           </div>
         </div>
       </div>
 
-      {/* Hero "Try Your Live AI" Quick-Ask Bar */}
-      <section className="gimik-card-elevated" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+      {/* Signature AI Spotlight Card ("Try Your Live AI") */}
+      <section className="gimik-ai-spotlight" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Sparkles size={16} color="#0f766e" />
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700 }}>
+            <span style={{ width: "26px", height: "26px", borderRadius: "7px", background: "#4f46e5", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <Sparkles size={14} />
+            </span>
+            <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
               Try Your Live AI
             </h2>
+            <span className="gimik-pill-badge is-indigo">Instant Simulator</span>
           </div>
           <Link
             to="/app/ai"
-            style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f766e", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
+            style={{ fontSize: "12.5px", fontWeight: 600, color: "#4f46e5", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
           >
             Open Full AI Studio <ArrowUpRight size={14} />
           </Link>
         </div>
         <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <select
+            className="gimik-select"
             value={quickProductId}
             onChange={(e) => setQuickProductId(e.target.value)}
             aria-label="Select product for quick ask"
-            style={{
-              padding: "9px 10px",
-              borderRadius: "8px",
-              border: "1px solid #d1d5db",
-              background: "#ffffff",
-              fontSize: "13px",
-              minWidth: "180px",
-            }}
+            style={{ width: "auto", minWidth: "200px" }}
           >
             {data.products.length === 0 ? (
               <option value="">Storewide Context</option>
@@ -382,70 +419,73 @@ export default function OverviewPage() {
           </select>
           <input
             type="text"
+            className="gimik-input"
             value={quickQuestion}
             onChange={(e) => setQuickQuestion(e.target.value)}
             placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
             maxLength={500}
-            style={{
-              flex: 1,
-              minWidth: "220px",
-              padding: "9px 12px",
-              borderRadius: "8px",
-              border: "1px solid #d1d5db",
-              fontSize: "13px",
-            }}
+            style={{ flex: 1, minWidth: "220px" }}
           />
           <button
             type="submit"
             disabled={quickLoading || !quickQuestion.trim()}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "9px 16px",
-              borderRadius: "8px",
-              border: "none",
-              background: "#0f766e",
-              color: "#ffffff",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: quickLoading ? "wait" : "pointer",
-              opacity: quickLoading || !quickQuestion.trim() ? 0.65 : 1,
-              whiteSpace: "nowrap",
-            }}
+            className="gimik-btn-primary"
           >
             {quickLoading ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
             {quickLoading ? "Testing..." : "Ask AI"}
           </button>
         </form>
+        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+          {["Is this jacket waterproof?", "What is the return policy?", "Does it run true to size?"].map((sample) => (
+            <button
+              key={sample}
+              type="button"
+              onClick={() => setQuickQuestion(sample)}
+              className="gimik-btn-secondary"
+              style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "11.5px" }}
+            >
+              {sample}
+            </button>
+          ))}
+        </div>
         {quickResult && (
-          <div className="gimik-inset-panel" style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div style={{ background: "#ffffff", border: "1px solid rgba(99, 102, 241, 0.2)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-              <span className={`gimik-pill-badge ${quickResult.model === "CACHE_HIT" ? "is-success" : "is-neutral"}`}>
+              <span className={`gimik-pill-badge ${quickResult.model === "CACHE_HIT" ? "is-success" : "is-indigo"}`}>
                 {quickResult.model}
               </span>
               <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
                 {quickResult.latencyMs} ms
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: "13px", color: "#0f172a", lineHeight: 1.5 }}>
+            <p style={{ margin: 0, fontSize: "13.5px", color: "#0f172a", lineHeight: 1.55 }}>
               {quickResult.reply}
             </p>
           </div>
         )}
       </section>
 
-      {/* Collapsible Launch Checklist */}
-      <OnboardingChecklist state={data.onboarding} />
+      {/* 2-Column Analytics & Action Grid */}
+      <div className="gimik-overview-grid">
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+          <section className="gimik-card-elevated">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
+                  AI Traffic &amp; Cache Efficiency (14d)
+                </h2>
+                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+                  Daily shopper questions vs. zero-cost instant cache hits
+                </p>
+              </div>
+            </div>
+            <ActivityAreaChart points={data.activitySeries} />
+          </section>
 
-      {/* Needs Attention Queue */}
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))",
-          gap: "16px",
-        }}
-      >
+          <OnboardingChecklist state={data.onboarding} />
+        </div>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
         <section style={cardStyle}>
           <div
             style={{
@@ -569,6 +609,7 @@ export default function OverviewPage() {
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

@@ -146,10 +146,10 @@ export default function ConnectStorePage() {
           fontWeight: 600,
         }}
       >
-        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#f0fdf4" : "#0f172a", color: data?.created ? "#166534" : "#ffffff", border: "1px solid #e2e8f0" }}>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#ecfdf5" : "#4f46e5", color: data?.created ? "#065f46" : "#ffffff", border: "1px solid #e2e8f0" }}>
           1. Store Info
         </div>
-        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#0f172a" : "#f8fafc", color: data?.created ? "#ffffff" : "#64748b", border: "1px solid #e2e8f0" }}>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#4f46e5" : "#f8fafc", color: data?.created ? "#ffffff" : "#64748b", border: "1px solid #e2e8f0" }}>
           2. Copy Snippet
         </div>
         <div style={{ padding: "8px 10px", borderRadius: "8px", background: "#f8fafc", color: "#64748b", border: "1px solid #e2e8f0" }}>
@@ -272,10 +272,10 @@ export default function ConnectStorePage() {
           type="submit"
           style={{
             padding: "10px 16px",
-            background: "#111827",
+            background: "#4f46e5",
             color: "#fff",
             border: 0,
-            borderRadius: "6px",
+            borderRadius: "8px",
             fontWeight: 600,
             cursor: "pointer",
           }}

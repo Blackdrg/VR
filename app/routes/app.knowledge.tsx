@@ -430,19 +430,7 @@ export default function KnowledgeAndAiPage() {
         key={id}
         type="button"
         onClick={() => setTab(id)}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "7px",
-          padding: "8px 14px",
-          borderRadius: "8px",
-          border: active ? "1px solid #0f172a" : "1px solid #e2e8f0",
-          background: active ? "#0f172a" : "#ffffff",
-          color: active ? "#ffffff" : "#334155",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-        }}
+        className={`gimik-seg-tab${active ? " is-active" : ""}`}
       >
         <Icon size={15} />
         <span>{label}</span>
@@ -512,7 +500,7 @@ export default function KnowledgeAndAiPage() {
         </div>
       </div>
 
-      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+      <div className="gimik-seg-tabs">
         {tabBtn("catalog", "Catalog & Policies", Database)}
         {tabBtn("documents", "Documents & Reviews", FileText)}
       </div>
@@ -538,6 +526,7 @@ export default function KnowledgeAndAiPage() {
 
       {/* Sub-tab 1: Catalog & Policies */}
       {tab === "catalog" && (
+        <>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "16px" }}>
           <section style={cardStyle}>
             <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
@@ -621,6 +610,65 @@ export default function KnowledgeAndAiPage() {
             </div>
           </section>
         </div>
+        <section className="gimik-card-elevated" style={{ marginTop: "16px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
+                Synced Products &amp; Grounding ({data.products.length})
+              </h2>
+              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+                Products indexed into your AI knowledge context
+              </p>
+            </div>
+            <Link to="/app/ai" className="gimik-btn-secondary">
+              Test Any Product in AI Studio →
+            </Link>
+          </div>
+          {data.products.length === 0 ? (
+            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              No products synced yet. Connect your store or run a catalog sync above.
+            </p>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              {data.products.map((p) => {
+                const prodChunks = data.chunks.filter((c) => c.productId === p.shopifyProductId).length;
+                return (
+                  <div
+                    key={p.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "10px",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      background: "#f8fafc",
+                      border: "1px solid var(--g-border)",
+                    }}
+                  >
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 600, color: "#0f172a" }}>
+                        {p.title}
+                      </div>
+                      <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
+                        ID: <code>{p.shopifyProductId}</code> · Updated {new Date(p.updatedAt).toLocaleDateString()}
+                      </div>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                      <span className="gimik-pill-badge is-success">Grounded ✓</span>
+                      <span className="gimik-pill-badge is-neutral">{prodChunks} chunks</span>
+                      <Link to="/app/ai" className="gimik-btn-secondary" style={{ padding: "5px 10px", fontSize: "12px" }}>
+                        Test in AI Studio
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+        </>
       )}
 
       {/* Sub-tab 2: Documents & Reviews */}

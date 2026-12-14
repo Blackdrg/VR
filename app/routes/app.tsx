@@ -226,17 +226,17 @@ export function SubscriptionStatusBanner({
         justifyContent: "space-between",
         gap: "12px",
         flexWrap: "wrap",
-        padding: "10px 14px",
+        padding: "8px 14px",
         marginBottom: "16px",
-        borderRadius: "8px",
-        background: isPaused ? "#fef2f2" : "#fffbeb",
-        border: `1px solid ${isPaused ? "#fecaca" : "#fde68a"}`,
-        color: isPaused ? "#991b1b" : "#92400e",
-        fontSize: "13px",
+        borderRadius: "10px",
+        background: isPaused ? "#fef2f2" : "#eef2ff",
+        border: `1px solid ${isPaused ? "#fecaca" : "#c7d2fe"}`,
+        color: isPaused ? "#991b1b" : "#3730a3",
+        fontSize: "12.5px",
       }}
     >
       <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: "220px" }}>
-        {isPaused ? <AlertTriangle size={16} /> : <Clock size={16} />}
+        {isPaused ? <AlertTriangle size={15} /> : <Clock size={15} />}
         <span>{message}</span>
       </div>
       {isShopify ? (
@@ -245,11 +245,11 @@ export function SubscriptionStatusBanner({
           target="_top"
           rel="noopener noreferrer"
           style={{
-            padding: "6px 12px",
+            padding: "5px 11px",
             borderRadius: "6px",
-            background: isPaused ? "#991b1b" : "#92400e",
+            background: isPaused ? "#991b1b" : "#4f46e5",
             color: "#ffffff",
-            fontSize: "12.5px",
+            fontSize: "12px",
             fontWeight: 600,
             textDecoration: "none",
             whiteSpace: "nowrap",
@@ -335,14 +335,15 @@ export default function App() {
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
               <span
                 style={{
-                  width: "28px",
-                  height: "28px",
+                  width: "30px",
+                  height: "30px",
                   borderRadius: "8px",
-                  background: "#0f172a",
+                  background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
                   color: "#fff",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
+                  boxShadow: "0 2px 6px rgba(79, 70, 229, 0.25)",
                 }}
               >
                 <Sparkles size={15} />
@@ -390,12 +391,14 @@ export default function App() {
                         borderRadius: "8px",
                         fontSize: "13.5px",
                         fontWeight: active ? 600 : 500,
-                        color: active ? "#0f172a" : "#475569",
-                        background: active ? "#f1f5f9" : "transparent",
+                        color: active ? "#4f46e5" : "#475569",
+                        background: active ? "#eef2ff" : "transparent",
+                        borderLeft: active ? "3px solid #4f46e5" : "3px solid transparent",
                         textDecoration: "none",
+                        transition: "background 0.15s ease, color 0.15s ease",
                       }}
                     >
-                      <Icon size={16} />
+                      <Icon size={16} color={active ? "#4f46e5" : "#64748b"} />
                       <span style={{ flex: 1 }}>{item.label}</span>
                       {item.href === "/app/inbox" && unansweredCount > 0 && (
                         <span className="gimik-pill-badge is-warn">
@@ -410,13 +413,13 @@ export default function App() {
           </nav>
 
           <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
-            <div style={{ padding: "8px 10px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #e2e8f0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "#475569", marginBottom: "5px" }}>
+            <div className="gimik-credit-card-dark">
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "#cbd5e1", marginBottom: "6px" }}>
                 <span>Monthly Credits</span>
-                <strong>{creditsUsed} / {creditsCap}</strong>
+                <strong style={{ color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{creditsUsed} / {creditsCap}</strong>
               </div>
-              <div style={{ height: "5px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#d97706" : "#059669" }} />
+              <div style={{ height: "5px", background: "rgba(255,255,255,0.14)", borderRadius: "999px", overflow: "hidden" }}>
+                <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#f59e0b" : "#6366f1", borderRadius: "999px" }} />
               </div>
             </div>
             <Form method="post" action="/logout">
@@ -464,31 +467,18 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAiDrawerOpen(true)}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                padding: "6px 12px",
-                borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#0f172a",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                cursor: "pointer",
-                whiteSpace: "nowrap",
-              }}
+              className="gimik-btn-secondary"
             >
-              <Sparkles size={14} color="#0f766e" />
+              <Sparkles size={14} color="#4f46e5" />
               <span>Test AI</span>
               <kbd
                 style={{
                   fontSize: "10.5px",
                   padding: "1px 5px",
                   borderRadius: "4px",
-                  background: "#f1f5f9",
-                  border: "1px solid #e2e8f0",
-                  color: "#64748b",
+                  background: "#eef2ff",
+                  border: "1px solid #c7d2fe",
+                  color: "#4338ca",
                   fontFamily: "inherit",
                 }}
               >

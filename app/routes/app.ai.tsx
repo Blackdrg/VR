@@ -8,6 +8,7 @@ import { useFetcher, useLoaderData } from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Bot,
+  Check,
   CheckCircle2,
   Loader2,
   Pin,
@@ -345,10 +346,12 @@ export default function AiStudioPage() {
 
       {/* 40% Controls / 60% Interactive Simulator */}
       <div className="gimik-ai-split">
-        {/* Left: AI Brain Controls */}
+        {/* Left: AI Brain Controls (42%) */}
         <section className="gimik-card-elevated" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <Bot size={17} color="#0f766e" />
+            <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <Bot size={16} />
+            </span>
             <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
               AI Brain &amp; Guardrails
             </h2>
@@ -362,7 +365,7 @@ export default function AiStudioPage() {
               <div style={{ fontSize: "12.5px", fontWeight: 600, marginBottom: "8px", color: "#0f172a" }}>
                 Assistant Tone
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 {TONE_OPTIONS.map((opt) => {
                   const active = tone === opt.id;
                   return (
@@ -373,18 +376,29 @@ export default function AiStudioPage() {
                       style={{
                         textAlign: "left",
                         padding: "10px 12px",
-                        borderRadius: "8px",
-                        border: active ? "1.5px solid #0f172a" : "1px solid #e2e8f0",
-                        background: active ? "#f8fafc" : "#ffffff",
+                        borderRadius: "10px",
+                        border: active ? "1.5px solid #4f46e5" : "1px solid var(--g-border)",
+                        background: active ? "#eef2ff" : "#ffffff",
                         cursor: "pointer",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        gap: "10px",
                       }}
                     >
-                      <div style={{ fontSize: "13px", fontWeight: 700, color: "#0f172a" }}>
-                        {opt.title}
+                      <div>
+                        <div style={{ fontSize: "13px", fontWeight: 700, color: active ? "#3730a3" : "#0f172a" }}>
+                          {opt.title}
+                        </div>
+                        <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                          {opt.desc}
+                        </div>
                       </div>
-                      <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
-                        {opt.desc}
-                      </div>
+                      {active && (
+                        <span style={{ width: "20px", height: "20px", borderRadius: "999px", background: "#4f46e5", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                          <Check size={12} />
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -402,21 +416,14 @@ export default function AiStudioPage() {
               </div>
               <textarea
                 id="ai-instructions"
+                className="gimik-textarea"
                 name="customInstructions"
                 rows={4}
                 maxLength={480}
                 value={instructions}
                 onChange={(e) => setInstructions(e.target.value)}
                 placeholder="e.g. Always mention our 30-day trail-tested return guarantee..."
-                style={{
-                  width: "100%",
-                  padding: "10px",
-                  borderRadius: "8px",
-                  border: "1px solid #d1d5db",
-                  fontSize: "13px",
-                  boxSizing: "border-box",
-                  resize: "vertical",
-                }}
+                style={{ resize: "vertical" }}
               />
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
                 {INSTRUCTION_TEMPLATES.map((tpl) => (
@@ -428,15 +435,8 @@ export default function AiStudioPage() {
                         prev ? `${prev} ${tpl.text}`.slice(0, 480) : tpl.text,
                       )
                     }
-                    style={{
-                      padding: "4px 9px",
-                      borderRadius: "999px",
-                      border: "1px solid #e2e8f0",
-                      background: "#f8fafc",
-                      fontSize: "11.5px",
-                      color: "#334155",
-                      cursor: "pointer",
-                    }}
+                    className="gimik-btn-secondary"
+                    style={{ padding: "4px 9px", borderRadius: "999px", fontSize: "11.5px" }}
                   >
                     + {tpl.label}
                   </button>
@@ -447,20 +447,7 @@ export default function AiStudioPage() {
             <button
               type="submit"
               disabled={isSaving}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "6px",
-                padding: "10px 14px",
-                borderRadius: "8px",
-                border: "none",
-                background: "#0f172a",
-                color: "#ffffff",
-                fontSize: "13px",
-                fontWeight: 600,
-                cursor: isSaving ? "wait" : "pointer",
-              }}
+              className="gimik-btn-primary"
             >
               {isSaving ? <Loader2 size={14} className="gimik-spin" /> : <Save size={14} />}
               {isSaving ? "Saving & Refreshing Cache..." : "Save AI Rules"}
@@ -468,21 +455,25 @@ export default function AiStudioPage() {
           </saveFetcher.Form>
         </section>
 
-        {/* Right: Interactive Simulator */}
-        <section className="gimik-card-elevated" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+        {/* Right: Full-Height Storefront AI Simulator (58%) */}
+        <section className="gimik-ai-spotlight" style={{ display: "flex", flexDirection: "column", gap: "14px", justifyContent: "space-between" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <Sparkles size={17} color="#0f766e" />
+              <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#4f46e5", color: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                <Sparkles size={15} />
+              </span>
               <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
                 Interactive Simulator
               </h2>
             </div>
-            <span className="gimik-pill-badge is-neutral">
-              Tone: {tone} · {locale.toUpperCase()}
-            </span>
+            <div style={{ display: "flex", gap: "6px", alignItems: "center" }}>
+              <span className="gimik-pill-badge is-indigo">
+                Tone: {tone} · {locale.toUpperCase()}
+              </span>
+            </div>
           </div>
 
-          <simFetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
+          <simFetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "12px", flex: 1 }}>
             <input type="hidden" name="intent" value="testSandbox" />
             <input type="hidden" name="tone" value={tone} />
             <input type="hidden" name="customInstructions" value={instructions} />
@@ -491,18 +482,11 @@ export default function AiStudioPage() {
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                 Product
                 <select
+                  className="gimik-select"
                   name="productId"
                   value={selectedProductId}
                   onChange={(e) => setSelectedProductId(e.target.value)}
-                  style={{
-                    width: "100%",
-                    marginTop: "4px",
-                    padding: "8px 10px",
-                    borderRadius: "8px",
-                    border: "1px solid #d1d5db",
-                    background: "#ffffff",
-                    fontSize: "13px",
-                  }}
+                  style={{ marginTop: "4px" }}
                 >
                   {data.products.length === 0 ? (
                     <option value="">Storewide Policies</option>
@@ -519,18 +503,11 @@ export default function AiStudioPage() {
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                 Shopper Locale
                 <select
+                  className="gimik-select"
                   name="locale"
                   value={locale}
                   onChange={(e) => setLocale(e.target.value)}
-                  style={{
-                    width: "100%",
-                    marginTop: "4px",
-                    padding: "8px 10px",
-                    borderRadius: "8px",
-                    border: "1px solid #d1d5db",
-                    background: "#ffffff",
-                    fontSize: "13px",
-                  }}
+                  style={{ marginTop: "4px" }}
                 >
                   {LOCALES.map((loc) => (
                     <option key={loc.code} value={loc.code}>
@@ -541,153 +518,159 @@ export default function AiStudioPage() {
               </label>
             </div>
 
-            <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-              {[
-                "Is this jacket waterproof?",
-                "How does sizing run?",
-                "What is the return policy?",
-                "How long does shipping take?",
-              ].map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  onClick={() => setQuestion(sample)}
-                  style={{
-                    padding: "5px 10px",
-                    borderRadius: "999px",
-                    border: "1px solid #e2e8f0",
-                    background: "#f8fafc",
-                    fontSize: "12px",
-                    color: "#334155",
-                    cursor: "pointer",
-                  }}
-                >
-                  {sample}
-                </button>
-              ))}
+            {/* Conversation Stage */}
+            <div
+              style={{
+                flex: 1,
+                minHeight: "230px",
+                background: "#ffffff",
+                border: "1px solid rgba(99, 102, 241, 0.16)",
+                borderRadius: "10px",
+                padding: "16px",
+                display: "flex",
+                flexDirection: "column",
+                justifyContent: "center",
+                gap: "12px",
+              }}
+            >
+              {isSimulating ? (
+                <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                  <div className="gimik-skeleton" style={{ height: "18px", width: "40%" }} />
+                  <div className="gimik-skeleton" style={{ height: "14px", width: "90%" }} />
+                  <div className="gimik-skeleton" style={{ height: "14px", width: "75%" }} />
+                </div>
+              ) : simData ? (
+                simData.ok && simData.sandboxReply ? (
+                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: "12px 12px 2px 12px", background: "#4f46e5", color: "#fff", fontSize: "13px", fontWeight: 500 }}>
+                      {simData.sandboxQuestion || question}
+                    </div>
+                    <div style={{ background: "#f8fafc", border: "1px solid var(--g-border)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                        <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
+                          <span className={`gimik-pill-badge ${simData.sandboxModel === "CACHE_HIT" ? "is-success" : "is-indigo"}`}>
+                            <Zap size={11} />
+                            {simData.sandboxModel}
+                          </span>
+                          {simData.sandboxFallback && (
+                            <span className="gimik-pill-badge is-warn">Fallback Triggered</span>
+                          )}
+                        </div>
+                        <span style={{ fontSize: "12px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                          {simData.sandboxLatencyMs} ms
+                        </span>
+                      </div>
+
+                      <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
+                        {simData.sandboxReply}
+                      </p>
+
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--g-border)" }}>
+                        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+                          <span className="gimik-pill-badge is-neutral">Product Specs</span>
+                          {data.hasShippingPolicy && <span className="gimik-pill-badge is-neutral">Shipping Policy</span>}
+                          {data.hasRefundPolicy && <span className="gimik-pill-badge is-neutral">Return Policy</span>}
+                        </div>
+                        <button
+                          type="button"
+                          disabled={isPinning || Boolean(pinData?.pinned)}
+                          onClick={() =>
+                            pinFetcher.submit(
+                              {
+                                intent: "pinAnswer",
+                                shopifyProductId: simData.sandboxProductId || "STOREWIDE",
+                                question: simData.sandboxQuestion || question,
+                                answer: simData.sandboxReply || "",
+                              },
+                              { method: "POST" },
+                            )
+                          }
+                          className="gimik-btn-secondary"
+                          style={{
+                            padding: "5px 10px",
+                            fontSize: "12px",
+                            borderColor: pinData?.pinned ? "#86efac" : undefined,
+                            background: pinData?.pinned ? "#ecfdf5" : undefined,
+                            color: pinData?.pinned ? "#065f46" : undefined,
+                          }}
+                        >
+                          {pinData?.pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
+                          {pinData?.pinned ? "Pinned ✓" : "Pin Answer Live"}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ color: "#991b1b", fontSize: "13px" }}>
+                    {simData.message || "Unable to simulate answer."}
+                  </div>
+                )
+              ) : (
+                <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: "10px", padding: "8px" }}>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
+                    Test your AI before shoppers see it
+                  </div>
+                  <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                    Click a sample shopper prompt below or enter your own question.
+                  </div>
+                  <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
+                    {[
+                      "Is this jacket waterproof?",
+                      "How does sizing run?",
+                      "What is the return policy?",
+                      "How long does shipping take?",
+                    ].map((sample) => (
+                      <button
+                        key={sample}
+                        type="button"
+                        onClick={() => setQuestion(sample)}
+                        className="gimik-btn-secondary"
+                        style={{ padding: "5px 11px", borderRadius: "999px", fontSize: "12px" }}
+                      >
+                        {sample}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div style={{ display: "flex", gap: "8px" }}>
               <input
                 type="text"
+                className="gimik-input"
                 name="question"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
                 placeholder="Ask a shopper question to simulate live output..."
                 maxLength={500}
-                style={{
-                  flex: 1,
-                  minWidth: 0,
-                  padding: "9px 12px",
-                  borderRadius: "8px",
-                  border: "1px solid #d1d5db",
-                  fontSize: "13px",
-                }}
+                style={{ flex: 1, minWidth: 0 }}
               />
               <button
                 type="submit"
                 disabled={isSimulating || !question.trim()}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "9px 16px",
-                  borderRadius: "8px",
-                  border: "none",
-                  background: "#0f766e",
-                  color: "#ffffff",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: isSimulating ? "wait" : "pointer",
-                  whiteSpace: "nowrap",
-                  opacity: isSimulating || !question.trim() ? 0.65 : 1,
-                }}
+                className="gimik-btn-primary"
               >
                 {isSimulating ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
                 {isSimulating ? "Running..." : "Run Test"}
               </button>
             </div>
 
-            <label style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", color: "#475569" }}>
-              <input
-                type="checkbox"
-                name="bypassCache"
-                checked={bypassCache}
-                onChange={(e) => setBypassCache(e.target.checked)}
-              />
+            <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "#475569", justifyContent: "flex-start" }}>
+              <span className="gimik-switch">
+                <input
+                  type="checkbox"
+                  name="bypassCache"
+                  checked={bypassCache}
+                  onChange={(e) => setBypassCache(e.target.checked)}
+                />
+                <span className="gimik-switch-track">
+                  <span className="gimik-switch-thumb" />
+                </span>
+              </span>
               Bypass L1/L2 cache to force fresh Gemini generation
             </label>
           </simFetcher.Form>
-
-          {simData && (
-            <div className="gimik-inset-panel" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-              {simData.ok && simData.sandboxReply ? (
-                <>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                    <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
-                      <span className={`gimik-pill-badge ${simData.sandboxModel === "CACHE_HIT" ? "is-success" : "is-neutral"}`}>
-                        <Zap size={11} />
-                        {simData.sandboxModel}
-                      </span>
-                      {simData.sandboxFallback && (
-                        <span className="gimik-pill-badge is-warn">Fallback Triggered</span>
-                      )}
-                    </div>
-                    <span style={{ fontSize: "12px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
-                      {simData.sandboxLatencyMs} ms
-                    </span>
-                  </div>
-
-                  <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
-                    {simData.sandboxReply}
-                  </p>
-
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--g-border)" }}>
-                    <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                      <span className="gimik-pill-badge is-neutral">Product Specs</span>
-                      {data.hasShippingPolicy && <span className="gimik-pill-badge is-neutral">Shipping Policy</span>}
-                      {data.hasRefundPolicy && <span className="gimik-pill-badge is-neutral">Return Policy</span>}
-                    </div>
-                    <button
-                      type="button"
-                      disabled={isPinning || Boolean(pinData?.pinned)}
-                      onClick={() =>
-                        pinFetcher.submit(
-                          {
-                            intent: "pinAnswer",
-                            shopifyProductId: simData.sandboxProductId || "STOREWIDE",
-                            question: simData.sandboxQuestion || question,
-                            answer: simData.sandboxReply || "",
-                          },
-                          { method: "POST" },
-                        )
-                      }
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "5px",
-                        padding: "6px 10px",
-                        borderRadius: "6px",
-                        border: pinData?.pinned ? "1px solid #86efac" : "1px solid #d1d5db",
-                        background: pinData?.pinned ? "#f0fdf4" : "#ffffff",
-                        color: pinData?.pinned ? "#166534" : "#0f172a",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: pinData?.pinned ? "default" : "pointer",
-                      }}
-                    >
-                      {pinData?.pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
-                      {pinData?.pinned ? "Pinned ✓" : "Pin this answer"}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div style={{ color: "#991b1b", fontSize: "13px" }}>
-                  {simData.message || "Unable to simulate answer."}
-                </div>
-              )}
-            </div>
-          )}
         </section>
       </div>
     </div>

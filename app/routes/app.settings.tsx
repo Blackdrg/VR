@@ -284,6 +284,9 @@ export default function SettingsAndBillingPage() {
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [confirmText, setConfirmText] = useState("");
+  const [settingsTab, setSettingsTab] = useState<
+    "plan" | "general" | "team" | "data" | "activity"
+  >("plan");
   const usagePct = Math.min(
     100,
     Math.round(
@@ -298,8 +301,33 @@ export default function SettingsAndBillingPage() {
           Settings &amp; Billing
         </h1>
         <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-          Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and audit logs.
+          Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and activity logs.
         </p>
+      </div>
+
+      <div className="gimik-seg-tabs">
+        {(
+          [
+            { id: "plan", label: "Plan & Usage", icon: CreditCard },
+            { id: "general", label: "General & Tax", icon: Receipt },
+            { id: "team", label: "Team", icon: Users },
+            { id: "data", label: "Data & Privacy", icon: Download },
+            { id: "activity", label: "Activity Log", icon: History },
+          ] as const
+        ).map((t) => {
+          const Icon = t.icon;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setSettingsTab(t.id)}
+              className={`gimik-seg-tab${settingsTab === t.id ? " is-active" : ""}`}
+            >
+              <Icon size={14} />
+              <span>{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {fetcher.data?.message && (
@@ -322,6 +350,7 @@ export default function SettingsAndBillingPage() {
       )}
 
       {/* Plan & Credit Usage Meter */}
+      {settingsTab === "plan" && (
       <section style={cardStyle}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -375,7 +404,9 @@ export default function SettingsAndBillingPage() {
           Available plans: Pro ($29/mo · 3,000 AI credits) &amp; Growth ($49/mo · 8,000 AI credits) — 14-day free trial included.
         </p>
       </section>
+      )}
 
+      {settingsTab === "general" && (
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px", alignItems: "start" }}>
         {/* Support Email & Retention */}
         <section style={cardStyle}>
@@ -519,8 +550,10 @@ export default function SettingsAndBillingPage() {
           </fetcher.Form>
         </section>
       </div>
+      )}
 
       {/* Team Members */}
+      {settingsTab === "team" && (
       <section style={cardStyle}>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
           <Users size={16} />
@@ -606,9 +639,10 @@ export default function SettingsAndBillingPage() {
           </div>
         )}
       </section>
+      )}
 
       {/* Self-Service Data Export & Hard Delete + Audit Log */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px", alignItems: "start" }}>
+      {settingsTab === "data" && (
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
             <ShieldAlert size={16} color="#dc2626" />
@@ -726,11 +760,13 @@ export default function SettingsAndBillingPage() {
             </button>
           </fetcher.Form>
         </section>
+      )}
 
+      {settingsTab === "activity" && (
         <section style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-            <History size={16} />
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+            <History size={16} color="#4f46e5" />
+            <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
               Activity Log
             </h2>
           </div>
@@ -739,7 +775,7 @@ export default function SettingsAndBillingPage() {
               No audit events recorded yet.
             </p>
           ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "220px", overflowY: "auto", fontSize: "12.5px" }}>
+            <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "420px", overflowY: "auto", fontSize: "13px" }}>
               {data.auditLogs.map((a) => {
                 const actionLabels: Record<string, string> = {
                   OBJECTION_PINNED_AS_FAQ: "Pinned Objection as FAQ",
@@ -755,6 +791,8 @@ export default function SettingsAndBillingPage() {
                   WIDGET_SDK_PREFS_UPDATED: "Updated Widget SDK Preferences",
                   WIDGET_IMPRESSION_BATCH: "Recorded Storefront Impressions",
                   TENANT_CREATED: "Store Workspace Created",
+                  AI_INSTRUCTIONS_UPDATED: "Updated AI Brain Instructions",
+                  AI_ANSWER_PINNED: "Pinned AI Studio Answer",
                 };
                 const label =
                   actionLabels[a.action] ??
@@ -766,7 +804,7 @@ export default function SettingsAndBillingPage() {
                 <li
                   key={a.id}
                   style={{
-                    padding: "6px 0",
+                    padding: "10px 0",
                     borderBottom: "1px solid #f1f5f9",
                     display: "flex",
                     justifyContent: "space-between",
@@ -774,8 +812,13 @@ export default function SettingsAndBillingPage() {
                     gap: "12px",
                   }}
                 >
-                  <span style={{ fontWeight: 600, color: "#0f172a" }}>{label}</span>
-                  <span style={{ color: "#64748b", whiteSpace: "nowrap", flexShrink: 0, fontSize: "11.5px" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", fontWeight: 600, color: "#0f172a" }}>
+                    <span style={{ width: "26px", height: "26px", borderRadius: "999px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                      <History size={13} />
+                    </span>
+                    {label}
+                  </span>
+                  <span style={{ color: "#64748b", whiteSpace: "nowrap", flexShrink: 0, fontSize: "12px", fontVariantNumeric: "tabular-nums" }}>
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </li>
@@ -784,7 +827,7 @@ export default function SettingsAndBillingPage() {
             </ul>
           )}
         </section>
-      </div>
+      )}
     </div>
   );
 }

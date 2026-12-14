@@ -259,19 +259,7 @@ export default function InboxPage() {
         key={id}
         type="button"
         onClick={() => setTab(id)}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "6px",
-          padding: "8px 14px",
-          borderRadius: "8px",
-          border: active ? "1px solid #0f172a" : "1px solid #e2e8f0",
-          background: active ? "#0f172a" : "#ffffff",
-          color: active ? "#ffffff" : "#334155",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-        }}
+        className={`gimik-seg-tab${active ? " is-active" : ""}`}
       >
         <span>{label}</span>
         {typeof count === "number" && (
@@ -280,8 +268,9 @@ export default function InboxPage() {
               fontSize: "11px",
               padding: "1px 6px",
               borderRadius: "999px",
-              background: active ? "rgba(255,255,255,0.2)" : "#f1f5f9",
-              color: active ? "#ffffff" : "#475569",
+              background: active ? "#eef2ff" : "#e2e8f0",
+              color: active ? "#4338ca" : "#475569",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
             {count}
@@ -333,7 +322,7 @@ export default function InboxPage() {
 
       {/* Filter Pills + Search */}
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+        <div className="gimik-seg-tabs">
           {tabButton("unanswered", "Unanswered", data.unansweredLogs.length)}
           {tabButton("all", "All Q&As", data.allLogs.length)}
           {tabButton("pinned", "Pinned", data.pinnedFaqs.length)}
@@ -344,21 +333,15 @@ export default function InboxPage() {
             data.conversations.filter((c) => c.status === "HANDED_OFF").length,
           )}
         </div>
-        <div style={{ position: "relative", minWidth: "220px" }}>
-          <Search size={14} color="#64748b" style={{ position: "absolute", left: "10px", top: "10px" }} />
+        <div style={{ position: "relative", minWidth: "230px" }}>
+          <Search size={14} color="#64748b" style={{ position: "absolute", left: "10px", top: "10px", pointerEvents: "none" }} />
           <input
             type="search"
+            className="gimik-input"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search questions or chats..."
-            style={{
-              width: "100%",
-              padding: "7px 10px 7px 30px",
-              borderRadius: "8px",
-              border: "1px solid #d1d5db",
-              fontSize: "13px",
-              boxSizing: "border-box",
-            }}
+            style={{ paddingLeft: "30px" }}
           />
         </div>
       </div>
@@ -422,26 +405,15 @@ export default function InboxPage() {
             )}
 
             {activeLogs.length === 0 ? (
-              <div style={{ padding: "28px 20px", textAlign: "center", color: "#64748b", fontSize: "13px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-                <Inbox size={22} />
+              <div style={{ padding: "36px 24px", textAlign: "center", color: "#64748b", fontSize: "13px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                <span style={{ width: "44px", height: "44px", borderRadius: "12px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                  <Inbox size={20} />
+                </span>
+                <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>All caught up!</div>
                 <div>No shopper questions in this queue yet.</div>
-                <Link
-                  to="/app/knowledge?tab=ai"
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "7px 12px",
-                    borderRadius: "8px",
-                    background: "#0f172a",
-                    color: "#ffffff",
-                    fontSize: "12.5px",
-                    fontWeight: 600,
-                    textDecoration: "none",
-                  }}
-                >
+                <Link to="/app/ai" className="gimik-btn-primary">
                   <Sparkles size={13} />
-                  Send a test question in AI Studio
+                  Open AI Studio
                 </Link>
               </div>
             ) : (
