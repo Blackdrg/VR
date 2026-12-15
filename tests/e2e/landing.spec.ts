@@ -8,9 +8,12 @@ test.describe("Public Landing Page", () => {
 
     await expect(
       page.getByRole("heading", {
-        name: /Turn pre-purchase shopper doubts into Add-to-Cart conversions/i,
+        name: /Plug the conversion leak right below your Add to Cart button/i,
       }),
     ).toBeVisible();
+
+    await expect(page.locator("#compare")).toBeVisible();
+    await expect(page.getByLabel(/Product URL to audit/i)).toBeVisible();
 
     await expect(page.getByText("$29 / month")).toBeVisible();
     await expect(page.getByText("$49 / month")).toBeVisible();

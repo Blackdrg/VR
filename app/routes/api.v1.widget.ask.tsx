@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { action as streamAskAction } from "./api.v1.widget.ask.stream";
 import { generateGroundedAnswer } from "../services/ai.server";
+import { findAlternativeRescueProducts } from "../services/alternative-rescue.server";
 import {
   getPlanEntitlements,
   recordTenantUsageDaily,
@@ -185,24 +186,33 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   ]);
 
   if (cacheLookup.hit) {
-    const log = await prisma.questionLog.create({
-      data: {
+    const [log, alternatives] = await Promise.all([
+      prisma.questionLog.create({
+        data: {
+          shopId: shop.id,
+          shopifyProductId: productId,
+          productTitle: product?.title ?? null,
+          questionText: redactPii(rawQuestion),
+          answerText: cacheLookup.answerText,
+          wasCacheHit: true,
+          wasFallback: false,
+          latencyMs: Date.now() - startedAt,
+        },
+      }),
+      findAlternativeRescueProducts({
         shopId: shop.id,
-        shopifyProductId: productId,
-        productTitle: product?.title ?? null,
-        questionText: redactPii(rawQuestion),
-        answerText: cacheLookup.answerText,
-        wasCacheHit: true,
-        wasFallback: false,
-        latencyMs: Date.now() - startedAt,
-      },
-    });
+        currentProductId: productId,
+        question: rawQuestion,
+        answer: cacheLookup.answerText,
+      }),
+    ]);
 
     return new Response(
       JSON.stringify({
         answer: cacheLookup.answerText,
         cached: true,
         logId: log.id,
+        ...(alternatives.length > 0 ? { alternatives } : {}),
       }),
       { status: 200, headers: corsHeaders },
     );
@@ -335,21 +345,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
 
-  const log = await prisma.questionLog.create({
-    data: {
+  const [log, alternatives] = await Promise.all([
+    prisma.questionLog.create({
+      data: {
+        shopId: shop.id,
+        shopifyProductId: productId,
+        productTitle: product?.title ?? null,
+        questionText: safeQuestion,
+        answerText: aiResult.answer,
+        wasCacheHit: false,
+        wasFallback: aiResult.wasFallback,
+        inputTokens: aiResult.inputTokens ?? null,
+        outputTokens: aiResult.outputTokens ?? null,
+        model: aiResult.model ?? null,
+        latencyMs: Date.now() - startedAt,
+      },
+    }),
+    findAlternativeRescueProducts({
       shopId: shop.id,
-      shopifyProductId: productId,
-      productTitle: product?.title ?? null,
-      questionText: safeQuestion,
-      answerText: aiResult.answer,
-      wasCacheHit: false,
-      wasFallback: aiResult.wasFallback,
-      inputTokens: aiResult.inputTokens ?? null,
-      outputTokens: aiResult.outputTokens ?? null,
-      model: aiResult.model ?? null,
-      latencyMs: Date.now() - startedAt,
-    },
-  });
+      currentProductId: productId,
+      question: rawQuestion,
+      answer: aiResult.answer,
+    }),
+  ]);
 
   return new Response(
     JSON.stringify({
@@ -357,6 +375,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       cached: false,
       wasFallback: aiResult.wasFallback,
       logId: log.id,
+      ...(alternatives.length > 0 ? { alternatives } : {}),
     }),
     { status: 200, headers: corsHeaders },
   );

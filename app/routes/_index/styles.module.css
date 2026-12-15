@@ -375,6 +375,63 @@
   color: #64748b;
 }
 
+.auditHeroForm {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  width: min(640px, 100%);
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}
+
+.auditHeroForm .input {
+  border: none;
+  outline: none;
+  background: transparent;
+}
+
+.compareWrap {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+
+.compareTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  text-align: left;
+}
+
+.compareTable th,
+.compareTable td {
+  padding: 14px 16px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: top;
+  line-height: 1.45;
+}
+
+.compareTable th {
+  background: #f8fafc;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.compareTable tr:last-child td {
+  border-bottom: none;
+}
+
+.compareHighlight {
+  background: #eef2ff;
+  color: #1e1b4b;
+  font-weight: 500;
+}
+
 .footerLinks {
   display: flex;
   gap: 16px;

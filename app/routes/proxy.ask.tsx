@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { generateGroundedAnswer } from "../services/ai.server";
+import { findAlternativeRescueProducts } from "../services/alternative-rescue.server";
 import {
   checkShopQuota,
   getPlanEntitlements,
@@ -196,23 +197,32 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (cacheLookup.hit) {
     const latencyMs = Date.now() - startedAt;
-    const log = await prisma.questionLog.create({
-      data: {
+    const [log, alternatives] = await Promise.all([
+      prisma.questionLog.create({
+        data: {
+          shopId: shop.id,
+          shopifyProductId,
+          productTitle: product?.title ?? null,
+          questionText: redactPii(rawQuestion),
+          answerText: cacheLookup.answerText,
+          wasCacheHit: true,
+          wasFallback: false,
+          latencyMs,
+        },
+      }),
+      findAlternativeRescueProducts({
         shopId: shop.id,
-        shopifyProductId,
-        productTitle: product?.title ?? null,
-        questionText: redactPii(rawQuestion),
-        answerText: cacheLookup.answerText,
-        wasCacheHit: true,
-        wasFallback: false,
-        latencyMs,
-      },
-    });
+        currentProductId: shopifyProductId,
+        question: rawQuestion,
+        answer: cacheLookup.answerText,
+      }),
+    ]);
 
     return jsonResponse({
       answer: cacheLookup.answerText,
       cached: true,
       logId: log.id,
+      ...(alternatives.length > 0 ? { alternatives } : {}),
     });
   }
 
@@ -296,26 +306,35 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const latencyMs = Date.now() - startedAt;
-  const log = await prisma.questionLog.create({
-    data: {
+  const [log, alternatives] = await Promise.all([
+    prisma.questionLog.create({
+      data: {
+        shopId: shop.id,
+        shopifyProductId,
+        productTitle: product?.title ?? null,
+        questionText: safeQuestion,
+        answerText: aiResult.answer,
+        wasCacheHit: false,
+        wasFallback: aiResult.wasFallback,
+        inputTokens: aiResult.inputTokens ?? null,
+        outputTokens: aiResult.outputTokens ?? null,
+        model: aiResult.model ?? null,
+        latencyMs,
+      },
+    }),
+    findAlternativeRescueProducts({
       shopId: shop.id,
-      shopifyProductId,
-      productTitle: product?.title ?? null,
-      questionText: safeQuestion,
-      answerText: aiResult.answer,
-      wasCacheHit: false,
-      wasFallback: aiResult.wasFallback,
-      inputTokens: aiResult.inputTokens ?? null,
-      outputTokens: aiResult.outputTokens ?? null,
-      model: aiResult.model ?? null,
-      latencyMs,
-    },
-  });
+      currentProductId: shopifyProductId,
+      question: rawQuestion,
+      answer: aiResult.answer,
+    }),
+  ]);
 
   return jsonResponse({
     answer: aiResult.answer,
     cached: false,
     wasFallback: aiResult.wasFallback,
     logId: log.id,
+    ...(alternatives.length > 0 ? { alternatives } : {}),
   });
 };

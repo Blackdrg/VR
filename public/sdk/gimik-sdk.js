@@ -400,6 +400,59 @@
       threadEl.scrollTop = threadEl.scrollHeight;
     }
 
+    function renderAlternatives(alternatives) {
+      var existing = card.querySelector(".gimik-alt-cards");
+      if (existing) existing.remove();
+      if (!Array.isArray(alternatives) || alternatives.length === 0) return;
+      var wrap = document.createElement("div");
+      wrap.className = "product-cards gimik-alt-cards";
+      alternatives.forEach(function (alt) {
+        var pCard = document.createElement("div");
+        pCard.className = "p-card";
+        var titleEl = document.createElement("div");
+        titleEl.className = "p-title";
+        titleEl.textContent = alt.title || "Alternative product";
+        pCard.appendChild(titleEl);
+        var metaEl = document.createElement("div");
+        metaEl.className = "p-meta";
+        metaEl.textContent = [alt.reason || "In stock", alt.price].filter(Boolean).join(" · ");
+        pCard.appendChild(metaEl);
+        if (alt.variantId) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "p-btn";
+          btn.textContent = "Add to Cart";
+          btn.addEventListener("click", function () {
+            btn.disabled = true;
+            btn.textContent = "Adding...";
+            fetch("/cart/add.js", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: Number(alt.variantId), quantity: 1 }),
+            })
+              .then(function (r) {
+                if (r.ok) btn.textContent = "Added ✓";
+                else if (alt.url) window.location.href = alt.url;
+              })
+              .catch(function () {
+                if (alt.url) window.location.href = alt.url;
+              });
+          });
+          pCard.appendChild(btn);
+        } else if (alt.url) {
+          var link = document.createElement("a");
+          link.className = "p-btn";
+          link.href = alt.url;
+          link.style.textDecoration = "none";
+          link.style.textAlign = "center";
+          link.textContent = "View Option →";
+          pCard.appendChild(link);
+        }
+        wrap.appendChild(pCard);
+      });
+      answerEl.insertAdjacentElement("afterend", wrap);
+    }
+
     function renderCitations(citations) {
       if (!footerEl || !citationsEl) return;
       citationsEl.innerHTML = "";
@@ -509,6 +562,7 @@
                       currentLogId = ev.logId || null;
                       answerEl.textContent = ev.answer || streamed;
                       renderCitations(ev.citations || []);
+                      renderAlternatives(ev.alternatives || []);
                     }
                   } catch (e) {
                     // ignore partial JSON
@@ -551,6 +605,7 @@
             answerEl.textContent = replyText;
             answerEl.hidden = false;
             renderCitations(res.data.citations || []);
+            renderAlternatives(res.data.alternatives || []);
           }
         })
         .catch(function (err) {
@@ -642,6 +697,33 @@
               chipsEl.appendChild(btn);
             });
           }
+          if (Array.isArray(cfg.topFaqs) && cfg.topFaqs.length > 0) {
+            var pinnedFaqs = cfg.topFaqs.filter(function (f) {
+              return Boolean(f && f.isPinned);
+            });
+            var schemaFaqs = (pinnedFaqs.length ? pinnedFaqs : cfg.topFaqs).slice(0, 10);
+            var jsonLdId = "gimik-faq-jsonld-" + (productId || "default");
+            if (!document.getElementById(jsonLdId)) {
+              var ldScript = document.createElement("script");
+              ldScript.type = "application/ld+json";
+              ldScript.id = jsonLdId;
+              ldScript.textContent = JSON.stringify({
+                "@context": "https://schema.org",
+                "@type": "FAQPage",
+                mainEntity: schemaFaqs.map(function (faq) {
+                  return {
+                    "@type": "Question",
+                    name: faq.originalQuestion,
+                    acceptedAnswer: {
+                      "@type": "Answer",
+                      text: faq.answerText,
+                    },
+                  };
+                }),
+              });
+              document.head.appendChild(ldScript);
+            }
+          }
           if (
             popularEl &&
             popularListEl &&
@@ -649,7 +731,7 @@
             cfg.topFaqs.length > 0
           ) {
             popularListEl.innerHTML = "";
-            cfg.topFaqs.forEach(function (faq) {
+            cfg.topFaqs.slice(0, 5).forEach(function (faq) {
               var row = document.createElement("div");
               row.style.marginTop = "8px";
               var q = document.createElement("strong");

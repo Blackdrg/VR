@@ -72,6 +72,7 @@
     var loadingEl = domRoot.querySelector("[data-faq-loading]");
     var answerWrapEl = domRoot.querySelector("[data-faq-answer-wrap]");
     var answerEl = domRoot.querySelector("[data-faq-answer]");
+    var alternativesEl = domRoot.querySelector("[data-faq-alternatives]");
     var feedbackEl = domRoot.querySelector("[data-faq-feedback]");
     var thanksEl = domRoot.querySelector("[data-vote-thanks]");
     var fallbackEl = domRoot.querySelector("[data-faq-fallback]");
@@ -166,15 +167,20 @@
             }
           }
           if (Array.isArray(cfg.topFaqs) && cfg.topFaqs.length) {
+            var pinnedFaqs = cfg.topFaqs.filter(function (item) {
+              return Boolean(item && item.isPinned);
+            });
+            var schemaFaqs = (pinnedFaqs.length ? pinnedFaqs : cfg.topFaqs).slice(0, 10);
+            var liquidLdId = "faq-buster-jsonld-liquid-" + (productId || "default");
             var jsonLdId = "faq-buster-jsonld-" + (productId || "default");
-            if (!document.getElementById(jsonLdId)) {
+            if (!document.getElementById(liquidLdId) && !document.getElementById(jsonLdId)) {
               var ldScript = document.createElement("script");
               ldScript.type = "application/ld+json";
               ldScript.id = jsonLdId;
               ldScript.textContent = JSON.stringify({
                 "@context": "https://schema.org",
                 "@type": "FAQPage",
-                mainEntity: cfg.topFaqs.slice(0, 3).map(function (item) {
+                mainEntity: schemaFaqs.map(function (item) {
                   return {
                     "@type": "Question",
                     name: item.originalQuestion,
@@ -277,6 +283,70 @@
 
           currentLogId = data.logId || null;
           if (answerEl) answerEl.textContent = data.answer;
+          if (alternativesEl) {
+            alternativesEl.innerHTML = "";
+            if (Array.isArray(data.alternatives) && data.alternatives.length > 0) {
+              data.alternatives.forEach(function (alt) {
+                var card = document.createElement("div");
+                card.className = "faq-buster-alt-card";
+
+                var badge = document.createElement("span");
+                badge.className = "faq-buster-alt-badge";
+                badge.textContent = alt.reason || "Recommended alternative";
+                card.appendChild(badge);
+
+                var title = document.createElement("div");
+                title.className = "faq-buster-alt-title";
+                title.textContent = alt.title || "Alternative product";
+                card.appendChild(title);
+
+                if (alt.price || alt.variantTitle) {
+                  var meta = document.createElement("div");
+                  meta.className = "faq-buster-alt-meta";
+                  meta.textContent = [alt.variantTitle, alt.price].filter(Boolean).join(" · ");
+                  card.appendChild(meta);
+                }
+
+                if (alt.variantId) {
+                  var atcBtn = document.createElement("button");
+                  atcBtn.type = "button";
+                  atcBtn.className = "faq-buster-alt-btn";
+                  atcBtn.textContent = "Add Alternative to Cart";
+                  atcBtn.addEventListener("click", function () {
+                    atcBtn.disabled = true;
+                    atcBtn.textContent = "Adding...";
+                    fetch("/cart/add.js", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ id: Number(alt.variantId), quantity: 1 }),
+                    })
+                      .then(function (r) {
+                        if (r.ok) {
+                          atcBtn.textContent = "Added to Cart ✓";
+                        } else if (alt.url) {
+                          window.location.href = alt.url;
+                        }
+                      })
+                      .catch(function () {
+                        if (alt.url) window.location.href = alt.url;
+                      });
+                  });
+                  card.appendChild(atcBtn);
+                } else if (alt.url) {
+                  var link = document.createElement("a");
+                  link.className = "faq-buster-alt-btn";
+                  link.href = alt.url;
+                  link.textContent = "View Alternative →";
+                  card.appendChild(link);
+                }
+
+                alternativesEl.appendChild(card);
+              });
+              alternativesEl.hidden = false;
+            } else {
+              alternativesEl.hidden = true;
+            }
+          }
           if (answerWrapEl) answerWrapEl.hidden = false;
           if (feedbackEl) feedbackEl.hidden = !currentLogId;
           try {

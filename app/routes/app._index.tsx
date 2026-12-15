@@ -51,10 +51,13 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const [
     productCount,
     totalQuestionsCount,
+    answeredQuestionsCount,
     unansweredCount,
     unansweredTop,
     logs30d,
+    ratedAll,
     orderAgg,
+    attributedOrderCount,
     latestOrder,
     atcCount30d,
     storeConnCount,
@@ -63,6 +66,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   ] = await Promise.all([
     prisma.productContext.count({ where: { shopId: shop.id } }),
     prisma.questionLog.count({ where: { shopId: shop.id } }),
+    prisma.questionLog.count({
+      where: { shopId: shop.id, wasFallback: false },
+    }),
     prisma.questionLog.count({
       where: { shopId: shop.id, wasFallback: true },
     }),
@@ -81,10 +87,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
       select: { wasCacheHit: true, helpfulVote: true, createdAt: true },
     }),
+    prisma.questionLog.findMany({
+      where: { shopId: shop.id, helpfulVote: { not: null } },
+      select: { helpfulVote: true },
+    }),
     prisma.orderAttribution.aggregate({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
       _sum: { totalPrice: true },
     }),
+    typeof prisma.orderAttribution?.count === "function"
+      ? prisma.orderAttribution.count({ where: { shopId: shop.id } })
+      : Promise.resolve(0),
     prisma.orderAttribution.findFirst({
       where: { shopId: shop.id },
       orderBy: { createdAt: "desc" },
@@ -114,6 +127,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const positive = rated.filter((l) => l.helpfulVote === 1).length;
   const helpfulRating =
     rated.length > 0 ? Math.round((positive / rated.length) * 100) : null;
+
+  const lifetimePositive = ratedAll.filter((l) => l.helpfulVote === 1).length;
+  const lifetimeHelpfulRating =
+    ratedAll.length > 0
+      ? Math.round((lifetimePositive / ratedAll.length) * 100)
+      : null;
+  const hasOrderWin = attributedOrderCount >= 1;
+  const hasQualityWin =
+    answeredQuestionsCount >= 20 &&
+    lifetimeHelpfulRating !== null &&
+    lifetimeHelpfulRating >= 85;
+  const showReviewBanner =
+    !shop.reviewDismissed && (hasOrderWin || hasQualityWin);
+  const reviewWinReason = hasOrderWin
+    ? `${attributedOrderCount} attributed order${attributedOrderCount === 1 ? "" : "s"}`
+    : `${answeredQuestionsCount} answered questions with ${lifetimeHelpfulRating}% helpful rating`;
+  const shopifyReviewUrl =
+    process.env.SHOPIFY_APP_STORE_URL ||
+    "https://apps.shopify.com/gimik-ai#modal-show=WriteReviewModal";
 
   // Build 14-day activity series for ActivityAreaChart & KPI sparklines
   const dayBuckets = new Map<string, { total: number; cached: number }>();
@@ -164,6 +196,9 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     activitySeries,
     widgetLive: Boolean(shop.widgetConfig?.isEnabled ?? true),
     unansweredCount,
+    showReviewBanner,
+    reviewWinReason,
+    shopifyReviewUrl,
     unansweredTop: unansweredTop.map((q) => ({
       ...q,
       createdAt: q.createdAt.toISOString(),
@@ -188,6 +223,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  const formData = await request.formData().catch(() => null);
+  if (formData?.get("intent") === "dismissReview") {
+    await prisma.shop.update({
+      where: { id: ctx.shop.id },
+      data: { reviewDismissed: true },
+    });
+    return { synced: false, reviewDismissed: true, message: "" };
+  }
   if (!ctx.admin) {
     return { synced: false, message: "Sync from Knowledge & AI for standalone stores." };
   }
@@ -210,7 +253,9 @@ const cardStyle: React.CSSProperties = {
 export default function OverviewPage() {
   const data = useLoaderData<typeof loader>();
   const syncFetcher = useFetcher<typeof action>();
+  const reviewFetcher = useFetcher<typeof action>();
   const isSyncing = syncFetcher.state !== "idle";
+  const [reviewDismissedLocal, setReviewDismissedLocal] = useState(false);
   const [quickProductId, setQuickProductId] = useState(data.products[0]?.id ?? "");
   const [quickQuestion, setQuickQuestion] = useState("");
   const [quickLoading, setQuickLoading] = useState(false);
@@ -275,7 +320,7 @@ export default function OverviewPage() {
             </span>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
-            30-day storefront Q&amp;A performance, cache efficiency, and shopper objection insights.
+            PDP Conversion &amp; Return-Prevention Engine · 30-day Q&amp;A performance, cache efficiency, and shopper objection insights.
           </p>
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
@@ -296,6 +341,58 @@ export default function OverviewPage() {
           </Link>
         </div>
       </div>
+
+      {data.showReviewBanner && !reviewDismissedLocal && (
+        <div
+          role="region"
+          aria-label="Shopify App Store review milestone"
+          style={{
+            padding: "14px 16px",
+            borderRadius: "10px",
+            background: "linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)",
+            border: "1px solid #c7d2fe",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+          }}
+        >
+          <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, color: "#1e1b4b" }}>
+              Milestone unlocked: {data.reviewWinReason}
+            </div>
+            <div style={{ fontSize: "13px", color: "#4338ca" }}>
+              Gimik AI is already converting shoppers on your product pages. Mind sharing a quick 5-star review?
+            </div>
+          </div>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+            <a
+              href={data.shopifyReviewUrl}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => {
+                setReviewDismissedLocal(true);
+                reviewFetcher.submit({ intent: "dismissReview" }, { method: "POST" });
+              }}
+              className="gimik-btn-primary"
+              style={{ textDecoration: "none" }}
+            >
+              Leave a 5-Star Review →
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setReviewDismissedLocal(true);
+                reviewFetcher.submit({ intent: "dismissReview" }, { method: "POST" });
+              }}
+              className="gimik-btn-secondary"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
 
       {syncFetcher.data?.message && (
         <div

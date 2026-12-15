@@ -54,6 +54,7 @@
 
     <div class="faq-buster-answer-wrap" data-faq-answer-wrap aria-live="polite" hidden>
       <p class="faq-buster-answer" data-faq-answer></p>
+      <div class="faq-buster-alternatives" data-faq-alternatives hidden></div>
       <div class="faq-buster-feedback" data-faq-feedback hidden>
         <span>Was this helpful?</span>
         <button type="button" class="faq-buster-vote" data-vote="1" aria-label="Helpful">
@@ -86,6 +87,28 @@
       <div class="faq-buster-popular-list" data-faq-popular-list></div>
     </details>
   </div>
+
+  {% assign pinned_faqs = product.metafields.gimik_faq.pinned_faqs.value %}
+  {% if pinned_faqs != blank and pinned_faqs.size > 0 %}
+    <script type="application/ld+json" id="faq-buster-jsonld-liquid-{{ product.id }}">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {% for item in pinned_faqs %}
+            {
+              "@type": "Question",
+              "name": {{ item.question | json }},
+              "acceptedAnswer": {
+                "@type": "Answer",
+                "text": {{ item.answer | json }}
+              }
+            }{% unless forloop.last %},{% endunless %}
+          {% endfor %}
+        ]
+      }
+    </script>
+  {% endif %}
 {% endif %}
 
 {% schema %}

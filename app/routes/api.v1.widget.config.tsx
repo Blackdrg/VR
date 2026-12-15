@@ -105,12 +105,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             where: {
               shopId: tenant.shop.id,
               shopifyProductId: normalizeProductGid(effectiveProductId),
+              invalidatedAt: null,
             },
-            orderBy: { hitCount: "desc" },
-            take: 3,
+            orderBy: [{ isPinned: "desc" }, { hitCount: "desc" }],
+            take: 10,
             select: {
               originalQuestion: true,
               answerText: true,
+              isPinned: true,
             },
           }),
           isDefaultChips

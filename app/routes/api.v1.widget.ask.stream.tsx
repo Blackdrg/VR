@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { generateGroundedAnswerStream } from "../services/ai.server";
+import { findAlternativeRescueProducts } from "../services/alternative-rescue.server";
 import {
   getPlanEntitlements,
   recordTenantUsageDaily,
@@ -332,6 +333,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           }).catch(() => {});
         }
 
+        const alternatives = await findAlternativeRescueProducts({
+          shopId: shop.id,
+          currentProductId: productId,
+          question: rawQuestion,
+          answer: finalAnswer,
+        });
+
         if (!aborted) {
           controller.enqueue(
             encoder.encode(
@@ -341,6 +349,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
                 cached: false,
                 logId: log?.id ?? null,
                 citations: citations.slice(0, 2),
+                ...(alternatives.length > 0 ? { alternatives } : {}),
               }),
             ),
           );
