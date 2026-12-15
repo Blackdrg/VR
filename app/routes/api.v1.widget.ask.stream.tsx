@@ -338,6 +338,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           currentProductId: productId,
           question: rawQuestion,
           answer: finalAnswer,
+          platform: (shop.shopDomain || "").endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE",
         });
 
         if (!aborted) {

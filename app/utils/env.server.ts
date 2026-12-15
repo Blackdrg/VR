@@ -2,7 +2,6 @@ import { logWarn } from "./logger.server";
 
 const REQUIRED_PROD_ENV_VARS = [
   "DATABASE_URL",
-  "DIRECT_URL",
   "SHOPIFY_API_KEY",
   "SHOPIFY_API_SECRET",
   "SHOPIFY_APP_URL",
@@ -12,6 +11,7 @@ const REQUIRED_PROD_ENV_VARS = [
 ] as const;
 
 const RECOMMENDED_PROD_ENV_VARS = [
+  "DIRECT_URL",
   "UPSTASH_REDIS_REST_URL",
   "UPSTASH_REDIS_REST_TOKEN",
   "RESEND_API_KEY",

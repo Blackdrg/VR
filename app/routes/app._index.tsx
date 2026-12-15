@@ -34,7 +34,7 @@ import {
   startBackgroundSync,
   syncPoliciesIfStale,
 } from "../services/sync.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
@@ -86,10 +86,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.questionLog.findMany({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
       select: { wasCacheHit: true, helpfulVote: true, createdAt: true },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
     }),
     prisma.questionLog.findMany({
       where: { shopId: shop.id, helpfulVote: { not: null } },
       select: { helpfulVote: true },
+      orderBy: { createdAt: "desc" },
+      take: 5000,
     }),
     prisma.orderAttribution.aggregate({
       where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
@@ -223,6 +227,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const formData = await request.formData().catch(() => null);
   if (formData?.get("intent") === "dismissReview") {
     await prisma.shop.update({

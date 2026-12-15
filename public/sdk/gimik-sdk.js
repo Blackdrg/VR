@@ -417,7 +417,7 @@
         metaEl.className = "p-meta";
         metaEl.textContent = [alt.reason || "In stock", alt.price].filter(Boolean).join(" · ");
         pCard.appendChild(metaEl);
-        if (alt.variantId) {
+        if (alt.canAjaxCart && alt.variantId) {
           var btn = document.createElement("button");
           btn.type = "button";
           btn.className = "p-btn";

@@ -15,6 +15,21 @@ export interface AdminRouteContext {
   shopDomain: string;
 }
 
+export function assertRole(
+  ctx: Pick<AdminRouteContext, "role">,
+  allowedRoles: ReadonlyArray<AdminRouteContext["role"]>,
+): void {
+  if (!allowedRoles.includes(ctx.role)) {
+    throw new Response(
+      JSON.stringify({ error: "Forbidden: insufficient role permissions." }),
+      {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      },
+    );
+  }
+}
+
 /**
  * Resolves either a Shopify embedded admin session or a Standalone cookie session
  * into a unified context with tenantId, shop, and optional Shopify admin client.

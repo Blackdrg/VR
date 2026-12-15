@@ -15,6 +15,30 @@ export interface EnqueueTaskInput {
   requestId?: string;
 }
 
+async function getCloudTasksAccessToken(): Promise<string | null> {
+  if (process.env.CLOUD_TASKS_ACCESS_TOKEN) {
+    return process.env.CLOUD_TASKS_ACCESS_TOKEN;
+  }
+  if (process.env.CLOUD_TASKS_ENABLED === "true" && process.env.K_SERVICE) {
+    try {
+      const res = await fetch(
+        "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+        {
+          headers: { "Metadata-Flavor": "Google" },
+          signal: AbortSignal.timeout(2000),
+        },
+      );
+      if (res.ok) {
+        const json = (await res.json()) as { access_token?: string };
+        return json.access_token ?? null;
+      }
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export function isCloudTasksConfigured(): boolean {
   if (isStressMockExternal()) return false;
   const project = process.env.CLOUD_TASKS_PROJECT;
@@ -23,8 +47,11 @@ export function isCloudTasksConfigured(): boolean {
     process.env.SHOPIFY_APP_URL ||
     ""
   ).replace(/\/$/, "");
-  const accessToken = process.env.CLOUD_TASKS_ACCESS_TOKEN;
-  return Boolean(project && baseUrl && accessToken);
+  const hasTokenOrCloudRun = Boolean(
+    process.env.CLOUD_TASKS_ACCESS_TOKEN ||
+      (process.env.CLOUD_TASKS_ENABLED === "true" && process.env.K_SERVICE),
+  );
+  return Boolean(project && baseUrl && hasTokenOrCloudRun);
 }
 
 /**
@@ -48,7 +75,7 @@ export async function enqueueCloudTask(
     process.env.SHOPIFY_APP_URL ||
     ""
   ).replace(/\/$/, "");
-  const accessToken = process.env.CLOUD_TASKS_ACCESS_TOKEN;
+  const accessToken = await getCloudTasksAccessToken();
 
   if (!project || !baseUrl || !accessToken) {
     if (inlineFallback) {

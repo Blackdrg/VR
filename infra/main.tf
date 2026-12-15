@@ -40,6 +40,26 @@ variable "razorpay_plan_growth" {
   type    = string
   default = ""
 }
+variable "stripe_price_enterprise" {
+  type    = string
+  default = ""
+}
+variable "razorpay_plan_enterprise" {
+  type    = string
+  default = ""
+}
+variable "shopify_scopes" {
+  type    = string
+  default = "read_products,read_legal_policies,read_content,write_products"
+}
+variable "digest_from_email" {
+  type    = string
+  default = "digest@faq-objection-buster.app"
+}
+variable "cloudflare_proxied" {
+  type    = string
+  default = "false"
+}
 
 provider "google" {
   project = var.project_id
@@ -77,6 +97,9 @@ locals {
     RESEND_API_KEY             = "gimik-resend-api-key"
     WHATSAPP_APP_SECRET        = "gimik-whatsapp-app-secret"
     WHATSAPP_VERIFY_TOKEN      = "gimik-whatsapp-verify-token"
+    WHATSAPP_ACCESS_TOKEN      = "gimik-whatsapp-access-token"
+    WHATSAPP_PHONE_NUMBER_ID   = "gimik-whatsapp-phone-number-id"
+    HELPDESK_WEBHOOK_SECRET    = "gimik-helpdesk-webhook-secret"
     UPSTASH_REDIS_REST_URL     = "gimik-upstash-url"
     UPSTASH_REDIS_REST_TOKEN   = "gimik-upstash-token"
     ERROR_WEBHOOK_URL          = "gimik-error-webhook"
@@ -154,6 +177,30 @@ resource "google_cloud_run_v2_service" "api" {
         value = "true"
       }
       env {
+        name  = "SCOPES"
+        value = var.shopify_scopes
+      }
+      env {
+        name  = "CLOUD_TASKS_ENABLED"
+        value = "true"
+      }
+      env {
+        name  = "CLOUD_TASKS_PROJECT"
+        value = var.project_id
+      }
+      env {
+        name  = "CLOUD_TASKS_LOCATION"
+        value = var.region
+      }
+      env {
+        name  = "CLOUDFLARE_PROXIED"
+        value = var.cloudflare_proxied
+      }
+      env {
+        name  = "DIGEST_FROM_EMAIL"
+        value = var.digest_from_email
+      }
+      env {
         name  = "STRIPE_AUTOMATIC_TAX"
         value = "true"
       }
@@ -206,12 +253,20 @@ resource "google_cloud_run_v2_service" "api" {
         value = var.stripe_price_growth
       }
       env {
+        name  = "STRIPE_PRICE_ENTERPRISE"
+        value = var.stripe_price_enterprise
+      }
+      env {
         name  = "RAZORPAY_PLAN_PRO"
         value = var.razorpay_plan_pro
       }
       env {
         name  = "RAZORPAY_PLAN_GROWTH"
         value = var.razorpay_plan_growth
+      }
+      env {
+        name  = "RAZORPAY_PLAN_ENTERPRISE"
+        value = var.razorpay_plan_enterprise
       }
       env {
         name  = "SENTRY_DSN"

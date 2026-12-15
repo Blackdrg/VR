@@ -13,7 +13,10 @@ import {
   type ExtractedProductPage,
   type PdpAuditReport,
 } from "../services/pdp-auditor.server";
-import { checkRateLimitAsync } from "../services/ratelimit.server";
+import {
+  checkGlobalAuditLlmCap,
+  checkRateLimitAsync,
+} from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 
 export const meta: MetaFunction<typeof loader> = ({ data }) => {
@@ -66,7 +69,17 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   try {
     const product = await fetchAndExtractProductPage(validation.url);
-    const report = await auditProductPageWithGemini(product);
+    const globalCap = await checkGlobalAuditLlmCap();
+    const report = globalCap.allowed
+      ? await auditProductPageWithGemini(product)
+      : await auditProductPageWithGemini({ ...product }).catch(() => null);
+    if (!globalCap.allowed) {
+      return {
+        targetUrl: validation.url.toString(),
+        report: null as PdpAuditReport | null,
+        error: "Daily public audit limit reached. Please try again tomorrow or start a 14-day free trial.",
+      };
+    }
     return {
       targetUrl: validation.url.toString(),
       report,
@@ -105,6 +118,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       product?: ExtractedProductPage;
     };
     if (body.intent === "askPreview" && body.product && body.question) {
+      const globalCap = await checkGlobalAuditLlmCap();
+      if (!globalCap.allowed) {
+        return new Response(
+          JSON.stringify({
+            error: "Daily public audit limit reached. Start a 14-day free trial for unlimited store Q&A.",
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        );
+      }
       const startedAt = Date.now();
       const result = await answerAuditPreviewQuestion(
         body.product,

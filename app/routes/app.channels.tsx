@@ -28,7 +28,8 @@ import crypto from "node:crypto";
 import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
 import { getManagedPricingUrl } from "../services/billing.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
+import { validatePublicProductUrl } from "../services/pdp-auditor.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
 
@@ -148,6 +149,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");
@@ -231,6 +233,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "rotateKey") {
+    assertRole(ctx, ["OWNER"]);
     const existing = await prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { publishableKey: true },
@@ -266,6 +269,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!baseUrl || !apiKey) {
       return { ok: false, message: "Helpdesk URL and API key are required." };
     }
+    const urlCheck = validatePublicProductUrl(baseUrl);
+    if (!urlCheck.ok) {
+      return { ok: false, message: urlCheck.error };
+    }
     const encryptedCredentials = encryptCredentials({ email, apiKey, autoEscalate });
     await prisma.helpdeskConnection.upsert({
       where: { tenantId },
@@ -288,8 +295,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (!conn) {
       return { ok: false, message: "Configure and save a helpdesk provider first." };
     }
+    const urlCheck = validatePublicProductUrl(conn.baseUrl);
+    if (!urlCheck.ok) {
+      return { ok: false, message: urlCheck.error };
+    }
     try {
-      const res = await fetch(conn.baseUrl, { method: "HEAD" });
+      const res = await fetch(urlCheck.url.toString(), {
+        method: "HEAD",
+        redirect: "manual",
+        signal: AbortSignal.timeout(5000),
+      });
       return {
         ok: true,
         message: `Test connection succeeded (${conn.provider} responded HTTP ${res.status}).`,

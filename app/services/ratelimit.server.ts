@@ -226,3 +226,13 @@ export async function checkDailyTenantLlmCircuitBreaker(
   }
   return { allowed, count: nextCount, limit: dailyLimit };
 }
+
+/**
+ * Global daily Gemini LLM circuit breaker for the public /audit endpoint
+ * so unauthenticated traffic cannot drain Gemini spend.
+ */
+export async function checkGlobalAuditLlmCap(
+  dailyLimit = Number(process.env.DAILY_AUDIT_LLM_CAP || 200),
+): Promise<{ allowed: boolean; count: number; limit: number }> {
+  return checkDailyTenantLlmCircuitBreaker("__global_audit__", dailyLimit);
+}

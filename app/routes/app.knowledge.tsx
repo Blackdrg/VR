@@ -31,7 +31,7 @@ import {
   checkRateLimitAsync,
 } from "../services/ratelimit.server";
 import { startBackgroundSync } from "../services/sync.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
 
@@ -96,6 +96,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId, admin } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");

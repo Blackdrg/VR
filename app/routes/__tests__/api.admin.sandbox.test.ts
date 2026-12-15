@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../utils/admin-session.server", () => ({
   resolveAdminContext: mocks.resolveAdminContext,
+  assertRole: (ctx: { role: string }, allowed: readonly string[]) => {
+    if (!allowed.includes(ctx.role)) {
+      throw new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+    }
+  },
 }));
 
 vi.mock("../../db.server", () => ({

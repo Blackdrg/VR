@@ -98,10 +98,10 @@
           {% for item in pinned_faqs %}
             {
               "@type": "Question",
-              "name": {{ item.question | json }},
+              "name": {{ item.question | json | replace: '</', '<\/' }},
               "acceptedAnswer": {
                 "@type": "Answer",
-                "text": {{ item.answer | json }}
+                "text": {{ item.answer | json | replace: '</', '<\/' }}
               }
             }{% unless forloop.last %},{% endunless %}
           {% endfor %}

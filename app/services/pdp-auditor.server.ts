@@ -1,3 +1,5 @@
+import dns from "node:dns";
+import net from "node:net";
 import { GoogleGenAI } from "@google/genai";
 import {
   generateGroundedAnswer,
@@ -35,16 +37,70 @@ export interface PdpAuditReport {
 }
 
 const PRIVATE_IP_PATTERNS = [
-  /^127\./,
-  /^10\./,
-  /^192\.168\./,
-  /^169\.254\./,
   /^0\./,
+  /^10\./,
+  /^100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\./,
+  /^127\./,
+  /^169\.254\./,
   /^172\.(1[6-9]|2\d|3[0-1])\./,
+  /^192\.168\./,
+  /^22[4-9]\./,
+  /^23\d\./,
+  /^24\d\./,
+  /^25\d\./,
+  /^::$/,
   /^::1$/i,
-  /^fc00:/i,
-  /^fe80:/i,
+  /^f[cd][0-9a-f]{2}:/i,
+  /^fe[89ab][0-9a-f]:/i,
+  /^ff[0-9a-f]{2}:/i,
 ];
+
+export function isPrivateOrReservedIp(rawIp: string): boolean {
+  const normalized = rawIp.trim().toLowerCase().replace(/^\[|\]$/g, "");
+  if (!normalized) return true;
+  if (normalized.startsWith("::ffff:")) {
+    const mapped = normalized.slice(7);
+    // Node URL normalizes ::ffff:127.0.0.1 to ::ffff:7f00:1
+    const hexMatch = mapped.match(/^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    if (hexMatch) {
+      const hi = parseInt(hexMatch[1], 16);
+      const lo = parseInt(hexMatch[2], 16);
+      const dotted = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return PRIVATE_IP_PATTERNS.some((re) => re.test(dotted));
+    }
+    return PRIVATE_IP_PATTERNS.some((re) => re.test(mapped));
+  }
+  return PRIVATE_IP_PATTERNS.some((re) => re.test(normalized));
+}
+
+/**
+ * Resolves DNS A/AAAA records for a hostname and rejects any private/reserved IPs
+ * (prevents DNS rebinding / nip.io SSRF).
+ */
+export async function assertPublicDns(hostname: string): Promise<void> {
+  const cleanHost = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (net.isIP(cleanHost)) {
+    if (isPrivateOrReservedIp(cleanHost)) {
+      throw new Error("Private or local network URLs cannot be audited.");
+    }
+    return;
+  }
+
+  let records: Array<{ address: string }>;
+  try {
+    records = await dns.promises.lookup(cleanHost, { all: true });
+  } catch {
+    throw new Error("Could not resolve product page hostname.");
+  }
+  if (!records || records.length === 0) {
+    throw new Error("Could not resolve product page hostname.");
+  }
+  for (const rec of records) {
+    if (isPrivateOrReservedIp(rec.address)) {
+      throw new Error("Private or local network URLs cannot be audited.");
+    }
+  }
+}
 
 /**
  * Validates that a user-submitted URL is a public HTTP(S) URL and blocks
@@ -78,7 +134,7 @@ export function validatePublicProductUrl(
     host === "localhost" ||
     host.endsWith(".local") ||
     host.endsWith(".internal") ||
-    PRIVATE_IP_PATTERNS.some((re) => re.test(host))
+    isPrivateOrReservedIp(host)
   ) {
     return {
       ok: false,
@@ -207,19 +263,25 @@ async function readResponseWithByteCap(
   const reader = res.body.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
-  while (true) {
+  let streamDone = false;
+  while (!streamDone) {
     const { done, value } = await reader.read();
-    if (done) break;
+    if (done) {
+      streamDone = true;
+      break;
+    }
     if (value) {
       const remaining = maxBytes - total;
       if (remaining <= 0) {
         await reader.cancel().catch(() => {});
+        streamDone = true;
         break;
       }
       if (value.byteLength > remaining) {
         chunks.push(value.subarray(0, remaining));
         total += remaining;
         await reader.cancel().catch(() => {});
+        streamDone = true;
         break;
       }
       chunks.push(value);
@@ -233,6 +295,45 @@ async function readResponseWithByteCap(
     offset += c.byteLength;
   }
   return new TextDecoder("utf-8", { fatal: false }).decode(merged);
+}
+
+const MAX_REDIRECTS = 3;
+
+async function safeFetchPublicUrl(
+  initialUrl: URL,
+  headers: Record<string, string>,
+  timeoutMs: number,
+): Promise<Response> {
+  let currentUrl = initialUrl;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    await assertPublicDns(currentUrl.hostname);
+    const res = await fetch(currentUrl.toString(), {
+      method: "GET",
+      redirect: "manual",
+      headers,
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get("location");
+      if (!location) {
+        throw new Error("Redirect response missing Location header.");
+      }
+      if (hop === MAX_REDIRECTS) {
+        throw new Error("Too many redirects while fetching product page.");
+      }
+      const nextRaw = new URL(location, currentUrl).toString();
+      const validated = validatePublicProductUrl(nextRaw);
+      if (!validated.ok) {
+        throw new Error(validated.error);
+      }
+      currentUrl = validated.url;
+      continue;
+    }
+
+    return res;
+  }
+  throw new Error("Too many redirects while fetching product page.");
 }
 
 /**
@@ -249,26 +350,25 @@ export async function fetchAndExtractProductPage(
     validatedUrl.pathname,
   );
   const jsonUrl = isShopifyProductPath
-    ? `${validatedUrl.origin}${validatedUrl.pathname.replace(/\/$/, "")}.json`
+    ? new URL(`${validatedUrl.origin}${validatedUrl.pathname.replace(/\/$/, "")}.json`)
     : null;
 
   const [htmlRes, shopifyJsonRes] = await Promise.all([
-    fetch(urlString, {
-      method: "GET",
-      redirect: "follow",
-      headers: {
+    safeFetchPublicUrl(
+      validatedUrl,
+      {
         "User-Agent":
           "Mozilla/5.0 (compatible; GimikPDPAuditor/1.0; +https://gimik.ai)",
         Accept: "text/html,application/xhtml+xml",
       },
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    }),
+      FETCH_TIMEOUT_MS,
+    ),
     jsonUrl
-      ? fetch(jsonUrl, {
-          method: "GET",
-          headers: { Accept: "application/json" },
-          signal: AbortSignal.timeout(4000),
-        }).catch(() => null)
+      ? safeFetchPublicUrl(
+          jsonUrl,
+          { Accept: "application/json" },
+          4000,
+        ).catch(() => null)
       : Promise.resolve(null),
   ]);
 
@@ -289,7 +389,8 @@ export async function fetchAndExtractProductPage(
 
   if (shopifyJsonRes && shopifyJsonRes.ok) {
     try {
-      const sj = (await shopifyJsonRes.json()) as {
+      const jsonText = await readResponseWithByteCap(shopifyJsonRes, 256 * 1024);
+      const sj = JSON.parse(jsonText) as {
         product?: {
           title?: string;
           body_html?: string;

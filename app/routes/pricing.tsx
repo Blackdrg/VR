@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
+import { requireDashboardAuth } from "../services/auth.server";
 import {
   type BillingPlanTier,
   SAAS_PLAN_DETAILS,
@@ -13,14 +14,23 @@ import {
   getGatewayCapabilities,
 } from "../services/payment-gateways.server";
 
+async function resolveOptionalAuthTenantId(request: Request): Promise<string | null> {
+  try {
+    const auth = await requireDashboardAuth(request);
+    return auth.tenantId;
+  } catch {
+    return null;
+  }
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
-  const key = url.searchParams.get("key")?.trim() || "";
   const status = url.searchParams.get("status") || "";
+  const authTenantId = await resolveOptionalAuthTenantId(request);
 
-  const tenant = key.startsWith("pk_")
+  const tenant = authTenantId
     ? await prisma.tenant.findUnique({
-        where: { publishableKey: key },
+        where: { id: authTenantId },
         select: {
           id: true,
           name: true,
@@ -43,7 +53,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   );
 
   return {
-    key,
+    key: tenant?.publishableKey ?? "",
     status,
     tenant,
     isShopifyOnlyTenant,
@@ -57,22 +67,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 };
 
 export const action = async ({ request }: ActionFunctionArgs) => {
+  const auth = await requireDashboardAuth(request);
   const form = await request.formData();
   const intent = String(form.get("intent") || "checkout");
-  const publishableKey = String(form.get("publishableKey") || "").trim();
   const origin = new URL(request.url).origin;
 
-  if (!publishableKey.startsWith("pk_")) {
-    return {
-      error:
-        "Enter your pk_live_... publishable key first (or create one at /connect).",
-    };
-  }
-
   const tenant = await prisma.tenant.findUnique({
-    where: { publishableKey },
+    where: { id: auth.tenantId },
     select: {
       id: true,
+      publishableKey: true,
       supportEmail: true,
       externalCustomerId: true,
       paymentProvider: true,
@@ -81,7 +85,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     },
   });
   if (!tenant) {
-    return { error: "Unknown publishable key." };
+    return { error: "Account not found. Please sign in again." };
   }
 
   const isShopifyOnlyTenant = Boolean(
@@ -99,7 +103,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     try {
       const { portalUrl } = await createStripePortalSession({
         customerId: tenant.externalCustomerId,
-        returnUrl: `${origin}/pricing?key=${encodeURIComponent(publishableKey)}`,
+        returnUrl: `${origin}/pricing`,
       });
       return redirect(portalUrl);
     } catch (err) {
@@ -126,10 +130,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     const { checkoutUrl } = await createStripeCheckoutSession({
       tenantId: tenant.id,
-      publishableKey,
+      publishableKey: tenant.publishableKey,
       planTier,
-      successUrl: `${origin}/pricing?key=${encodeURIComponent(publishableKey)}&status=success`,
-      cancelUrl: `${origin}/pricing?key=${encodeURIComponent(publishableKey)}&status=canceled`,
+      successUrl: `${origin}/pricing?status=success`,
+      cancelUrl: `${origin}/pricing?status=canceled`,
       customerEmail: tenant.supportEmail,
     });
     return redirect(checkoutUrl);

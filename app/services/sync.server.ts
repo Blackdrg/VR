@@ -207,6 +207,51 @@ export async function syncShopLauncherMetafields(
   }
 }
 
+/**
+ * Best-effort sync of up to 10 active pinned FAQs onto a Shopify product's
+ * `gimik_faq.pinned_faqs` JSON metafield so `faq-box.liquid` can render
+ * server-side `FAQPage` JSON-LD for search & AI crawlers.
+ */
+export async function syncPinnedFaqsMetafield(
+  admin: AdminGraphqlClient | null,
+  shopId: string,
+  shopifyProductId: string,
+): Promise<void> {
+  if (!admin || !shopifyProductId || shopifyProductId === "STOREWIDE") return;
+  try {
+    const pinned = await prisma.faqCache.findMany({
+      where: {
+        shopId,
+        shopifyProductId,
+        isPinned: true,
+        invalidatedAt: null,
+      },
+      orderBy: [{ hitCount: "desc" }, { updatedAt: "desc" }],
+      take: 10,
+      select: { originalQuestion: true, answerText: true },
+    });
+    const payload = pinned.map((p) => ({
+      question: p.originalQuestion,
+      answer: p.answerText,
+    }));
+    await admin.graphql(LAUNCHER_METAFIELDS_SET_MUTATION, {
+      variables: {
+        metafields: [
+          {
+            ownerId: shopifyProductId,
+            namespace: "gimik_faq",
+            key: "pinned_faqs",
+            type: "json",
+            value: JSON.stringify(payload),
+          },
+        ],
+      },
+    });
+  } catch (err) {
+    logError("sync_pinned_faqs_metafield_failed", err, { shopId, shopifyProductId });
+  }
+}
+
 function formatMetafieldsSummary(
   metafields: Array<{ namespace: string; key: string; value: string }>,
 ): string | null {

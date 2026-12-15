@@ -204,6 +204,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         currentProductId: productId,
         question: rawQuestion,
         answer: cacheLookup.answerText,
+        platform: (shop.shopDomain || "").endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE",
       }),
     ]);
 
@@ -366,6 +367,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       currentProductId: productId,
       question: rawQuestion,
       answer: aiResult.answer,
+      platform: (shop.shopDomain || "").endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE",
     }),
   ]);
 

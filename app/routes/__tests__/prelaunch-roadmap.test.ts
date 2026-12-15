@@ -44,6 +44,15 @@ vi.mock("../../utils/internal-auth.server", () => ({
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
+vi.mock("../../services/auth.server", () => ({
+  requireDashboardAuth: vi.fn(async () => ({
+    tenantId: "t_shopify",
+    userId: "u_1",
+    role: "OWNER",
+    platform: "STANDALONE",
+  })),
+}));
+
 import { runBillingMaintenance } from "../../services/billing.server";
 import { validateProductionEnv } from "../../utils/env.server";
 import { action as billingCronAction } from "../cron.billing-maintenance";

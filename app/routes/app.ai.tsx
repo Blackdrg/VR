@@ -30,7 +30,8 @@ import {
   checkDailyTenantLlmCircuitBreaker,
   checkRateLimitAsync,
 } from "../services/ratelimit.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
+import { syncPinnedFaqsMetafield } from "../services/sync.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 const TONE_OPTIONS = [
@@ -118,6 +119,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");
@@ -266,6 +268,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       resource: productId,
       metadata: { question },
     });
+    if (ctx.admin && productId !== "STOREWIDE") {
+      syncPinnedFaqsMetafield(ctx.admin, shop.id, productId).catch(() => {});
+    }
     return respond({ ok: true, pinned: true, message: "Pinned answer as a live FAQ." });
   }
 

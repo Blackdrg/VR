@@ -53,7 +53,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="faq"
             data-api-base="http://localhost:3000"
           ></div>
-          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -110,7 +110,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-locale="ar"
             data-api-base="http://localhost:3000"
           ></div>
-          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -150,7 +150,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="chat"
             data-api-base="http://localhost:3000"
           ></div>
-          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -198,7 +198,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-theme="light"
             data-api-base="http://localhost:3000"
           ></div>
-          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -259,7 +259,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="chat"
             data-api-base="http://localhost:3000"
           ></div>
-          <script src="http://localhost:3000/sdk/gimik-sdk.js" defer></script>
+          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);

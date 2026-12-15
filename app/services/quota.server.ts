@@ -30,16 +30,23 @@ export async function resolveExecutionMode(
     return { mode: "DISABLED", reason: "CANCELED" };
   }
 
-  // Rolling 30-day cycle reset
+  // Rolling 30-day cycle reset (optimistically locked on billingCycleStart to avoid double-reset race)
   const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
   if (
     tenant.billingCycleStart instanceof Date &&
     Date.now() - tenant.billingCycleStart.getTime() >= thirtyDaysMs
   ) {
-    await prisma.tenant.update({
-      where: { id: tenant.id },
-      data: { monthlyQuestionsUsed: 0, billingCycleStart: new Date() },
-    });
+    if (typeof prisma.tenant.updateMany === "function") {
+      await prisma.tenant.updateMany({
+        where: { id: tenant.id, billingCycleStart: tenant.billingCycleStart },
+        data: { monthlyQuestionsUsed: 0, billingCycleStart: new Date() },
+      });
+    } else {
+      await prisma.tenant.update({
+        where: { id: tenant.id },
+        data: { monthlyQuestionsUsed: 0, billingCycleStart: new Date() },
+      });
+    }
   }
 
   if (tenant.subscriptionStatus === "CANCELED") {

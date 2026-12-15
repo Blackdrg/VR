@@ -29,7 +29,8 @@ import {
   saveCachedAnswer,
 } from "../services/cache.server";
 import { buildObjectionReport } from "../services/objection-intelligence.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
+import { syncPinnedFaqsMetafield } from "../services/sync.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -75,6 +76,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       prisma.faqCache.findMany({
         where: { shopId: shop.id, isPinned: true },
         select: { questionHash: true },
+        take: 250,
       }),
     ]);
 
@@ -124,6 +126,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId, admin } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");
@@ -169,6 +172,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       resource: productId,
       metadata: { question },
     });
+    if (admin && productId !== "STOREWIDE") {
+      syncPinnedFaqsMetafield(admin, shop.id, productId).catch(() => {});
+    }
     return { ok: true, pinnedTheme: theme, message: "Pinned objection as a live FAQ." };
   }
 

@@ -5,6 +5,7 @@ import prisma from "../db.server";
 import { generateGroundedAnswer } from "../services/ai.server";
 import { hashQuestion, normalizeQuestion, saveCachedAnswer } from "../services/cache.server";
 import { buildObjectionReport } from "../services/objection-intelligence.server";
+import { sendWeeklyDigestForShop } from "../services/digest.server";
 import { decryptCredentials } from "../utils/crypto.server";
 import { verifyInternalOrCronAuth } from "../utils/internal-auth.server";
 import { getRequestId, logError } from "../utils/logger.server";
@@ -67,8 +68,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
 
     if (body.job === "weekly_digest" && body.shopId) {
-      const report = await buildObjectionReport(body.shopId, 7);
-      return Response.json({ ok: true, clusters: report.clusters.length });
+      const result = await sendWeeklyDigestForShop(body.shopId);
+      return Response.json({ ok: true, sent: result.sent });
     }
 
     if (body.job === "cache_warm" && body.shopId) {

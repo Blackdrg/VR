@@ -43,6 +43,7 @@ export interface AgentTurnResult {
   inputTokens: number;
   outputTokens: number;
   model: string;
+  usedAi: boolean;
 }
 
 const MAX_TOOL_ROUNDS = 4;
@@ -244,6 +245,7 @@ export async function runAgentTurn(
       inputTokens: 0,
       outputTokens: 0,
       model: agentModel,
+      usedAi: false,
     };
   }
 
@@ -259,19 +261,7 @@ export async function runAgentTurn(
   const inputCheck = sanitizeShopperInput(input.message);
   if (!inputCheck.ok) {
     const guarded = `I can only help with product questions, sizing, stock, and store policies. For other requests, please contact ${input.supportEmail}.`;
-    if (activeConversation.status === "HANDED_OFF") {
-    return {
-      conversationId: activeConversation.id,
-      reply: `Your conversation is with our support team. Someone will follow up shortly (or email ${input.supportEmail}).`,
-      toolsUsed: [],
-      checkoutUrl: null,
-      inputTokens: 0,
-      outputTokens: 0,
-      model: agentModel,
-    };
-  }
-
-  await prisma.conversationMessage.create({
+    await prisma.conversationMessage.create({
       data: {
         conversationId: activeConversation.id,
         role: "ASSISTANT",
@@ -286,24 +276,13 @@ export async function runAgentTurn(
       inputTokens: 0,
       outputTokens: 0,
       model: agentModel,
+      usedAi: false,
     };
   }
 
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
     const fallback = `I'm unable to connect to the AI assistant right now—please reach out to ${input.supportEmail}.`;
-    if (activeConversation.status === "HANDED_OFF") {
-    return {
-      conversationId: activeConversation.id,
-      reply: `Your conversation is with our support team. Someone will follow up shortly (or email ${input.supportEmail}).`,
-      toolsUsed: [],
-      checkoutUrl: null,
-      inputTokens: 0,
-      outputTokens: 0,
-      model: agentModel,
-    };
-  }
-
-  await prisma.conversationMessage.create({
+    await prisma.conversationMessage.create({
       data: {
         conversationId: activeConversation.id,
         role: "ASSISTANT",
@@ -318,6 +297,7 @@ export async function runAgentTurn(
       inputTokens: 0,
       outputTokens: 0,
       model: agentModel,
+      usedAi: false,
     };
   }
 
@@ -360,6 +340,7 @@ export async function runAgentTurn(
     },
   ];
 
+  let aiErrored = false;
   try {
     for (let round = 0; round < MAX_TOOL_ROUNDS; round++) {
       let timer: ReturnType<typeof setTimeout> | undefined;
@@ -433,12 +414,14 @@ export async function runAgentTurn(
       });
     }
   } catch (err) {
+    aiErrored = true;
     logError("agent_turn_failed", err, {
       tenantId: input.tenantId,
       conversationId: activeConversation.id,
     });
   }
 
+  const usedAi = !aiErrored && Boolean(finalReply);
   if (!finalReply) {
     finalReply = `Please reach out to us at ${input.supportEmail} and our team will help you right away.`;
   }
@@ -452,6 +435,7 @@ export async function runAgentTurn(
       inputTokens: 0,
       outputTokens: 0,
       model: agentModel,
+      usedAi: false,
     };
   }
 
@@ -474,5 +458,6 @@ export async function runAgentTurn(
     inputTokens,
     outputTokens,
     model: agentModel,
+    usedAi,
   };
 }

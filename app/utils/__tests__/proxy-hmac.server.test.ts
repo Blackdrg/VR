@@ -75,18 +75,32 @@ describe("verifyAppProxyHmac", () => {
 });
 
 describe("getClientIp", () => {
-  it("extracts the first IP from x-forwarded-for", () => {
+  it("extracts the rightmost trusted LB IP from x-forwarded-for", () => {
     const req = new Request("https://example.com", {
       headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
     });
-    expect(getClientIp(req)).toBe("203.0.113.10");
+    expect(getClientIp(req)).toBe("10.0.0.1");
   });
 
-  it("falls back to cf-connecting-ip, x-real-ip, or unknown", () => {
+  it("ignores spoofed cf-connecting-ip unless CLOUDFLARE_PROXIED=true, and falls back to x-real-ip or unknown", () => {
     const cfReq = new Request("https://example.com", {
       headers: { "cf-connecting-ip": "198.51.100.5" },
     });
-    expect(getClientIp(cfReq)).toBe("198.51.100.5");
+    expect(getClientIp(cfReq)).toBe("unknown");
+
+    const prev = process.env.CLOUDFLARE_PROXIED;
+    process.env.CLOUDFLARE_PROXIED = "true";
+    try {
+      expect(getClientIp(cfReq)).toBe("198.51.100.5");
+    } finally {
+      if (prev === undefined) delete process.env.CLOUDFLARE_PROXIED;
+      else process.env.CLOUDFLARE_PROXIED = prev;
+    }
+
+    const realIpReq = new Request("https://example.com", {
+      headers: { "x-real-ip": "192.0.2.44" },
+    });
+    expect(getClientIp(realIpReq)).toBe("192.0.2.44");
     expect(getClientIp(new Request("https://example.com"))).toBe("unknown");
   });
 });

@@ -51,13 +51,20 @@ const mockCtx = {
     widgetConfig: { isEnabled: true },
   },
   admin: null,
-  platform: "SHOPIFY",
+  platform: "SHOPIFY" as const,
+  role: "OWNER" as const,
+  userId: null,
   tenantId: "tenant_1",
   shopDomain: "demo.myshopify.com",
 };
 
 vi.mock("../../utils/admin-session.server", () => ({
   resolveAdminContext: vi.fn(async () => mockCtx),
+  assertRole: (ctx: { role: string }, allowed: readonly string[]) => {
+    if (!allowed.includes(ctx.role)) {
+      throw new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+    }
+  },
 }));
 
 import { action, loader } from "../app._index";

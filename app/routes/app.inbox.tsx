@@ -27,7 +27,8 @@ import {
   normalizeQuestion,
   saveCachedAnswer,
 } from "../services/cache.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
+import { syncPinnedFaqsMetafield } from "../services/sync.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -62,6 +63,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       prisma.productContext.findMany({
         where: { shopId: shop.id },
         select: { shopifyProductId: true, title: true, variantsSummary: true },
+        take: 250,
       }),
     ]);
 
@@ -114,6 +116,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");
@@ -166,6 +169,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       resource: productId,
       metadata: { question, appendRule },
     });
+    if (ctx.admin && productId !== "STOREWIDE") {
+      syncPinnedFaqsMetafield(ctx.admin, shop.id, productId).catch(() => {});
+    }
     return { ok: true, message: "Answer pinned to live storefront cache." };
   }
 
@@ -185,10 +191,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (intent === "unpinFaq") {
     const id = String(formData.get("id") || "");
+    const existing = await prisma.faqCache.findFirst({
+      where: { id, shopId: shop.id },
+      select: { shopifyProductId: true },
+    });
     await prisma.faqCache.updateMany({
       where: { id, shopId: shop.id },
       data: { isPinned: false },
     });
+    if (ctx.admin && existing?.shopifyProductId && existing.shopifyProductId !== "STOREWIDE") {
+      syncPinnedFaqsMetafield(ctx.admin, shop.id, existing.shopifyProductId).catch(() => {});
+    }
     return { ok: true, message: "FAQ unpinned." };
   }
 

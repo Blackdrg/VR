@@ -7,7 +7,8 @@ export interface AlternativeRescueCard {
   variantId: string | null;
   variantTitle: string | null;
   availableForSale: boolean;
-  url: string;
+  canAjaxCart: boolean;
+  url: string | null;
   reason: string;
 }
 
@@ -43,6 +44,7 @@ export async function findAlternativeRescueProducts(params: {
   currentProductId: string;
   question: string;
   answer: string;
+  platform?: "SHOPIFY" | "STANDALONE";
   limit?: number;
 }): Promise<AlternativeRescueCard[]> {
   if (!isDisqualifyingQuestionOrAnswer(params.question, params.answer)) {
@@ -50,6 +52,7 @@ export async function findAlternativeRescueProducts(params: {
   }
 
   const limit = Math.min(3, Math.max(1, params.limit ?? 2));
+  const isShopify = (params.platform ?? "SHOPIFY") === "SHOPIFY";
 
   try {
     const candidates = await searchCatalogProducts({
@@ -65,14 +68,18 @@ export async function findAlternativeRescueProducts(params: {
 
     return filtered.slice(0, limit).map((item) => {
       const topVariant = item.matchingVariants[0] ?? null;
+      const numericVariantId = extractNumericVariantId(topVariant?.id);
       return {
         shopifyProductId: item.shopifyProductId,
         title: item.title,
         price: topVariant?.price ?? null,
-        variantId: extractNumericVariantId(topVariant?.id),
+        variantId: numericVariantId,
         variantTitle: topVariant?.title ?? null,
         availableForSale: topVariant?.availableForSale ?? true,
-        url: `/search?q=${encodeURIComponent(item.title)}&type=product`,
+        canAjaxCart: isShopify && Boolean(numericVariantId),
+        url: isShopify
+          ? `/search?q=${encodeURIComponent(item.title)}&type=product`
+          : null,
         reason: "Recommended alternative in stock",
       };
     });

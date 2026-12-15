@@ -169,12 +169,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       throw err;
     }
 
-    await recordTenantUsageDaily({
-      tenantId: tenant.id,
-      aiCredits: 2,
-      inputTokens: turn.inputTokens,
-      outputTokens: turn.outputTokens,
-    }).catch(() => {});
+    if (turn.usedAi === false) {
+      await refundExecutionCredits(tenant.id, 2).catch(() => {});
+    } else {
+      await recordTenantUsageDaily({
+        tenantId: tenant.id,
+        aiCredits: 2,
+        inputTokens: turn.inputTokens,
+        outputTokens: turn.outputTokens,
+      }).catch(() => {});
+    }
 
     await whatsapp.sendReply(
       msg.externalUserId,

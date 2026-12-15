@@ -177,12 +177,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  await recordTenantUsageDaily({
-    tenantId: tenant.id,
-    inputTokens: result.inputTokens,
-    outputTokens: result.outputTokens,
-    aiCredits: 2,
-  });
+  if (result.usedAi === false) {
+    await safeRefundAgentCredits(tenant.id);
+  } else {
+    await recordTenantUsageDaily({
+      tenantId: tenant.id,
+      inputTokens: result.inputTokens,
+      outputTokens: result.outputTokens,
+      aiCredits: 2,
+    });
+  }
 
   return new Response(JSON.stringify(result), {
     status: 200,

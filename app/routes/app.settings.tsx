@@ -30,7 +30,7 @@ import {
   calculateIndianGst,
   validateGstin,
 } from "../services/tax-invoicing.server";
-import { resolveAdminContext } from "../utils/admin-session.server";
+import { assertRole, resolveAdminContext } from "../utils/admin-session.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
@@ -130,6 +130,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const ctx = await resolveAdminContext(request);
+  assertRole(ctx, ["OWNER", "ADMIN"]);
   const { shop, tenantId } = ctx;
   const formData = await request.formData();
   const intent = String(formData.get("intent") || "");
@@ -162,6 +163,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "inviteMember") {
+    assertRole(ctx, ["OWNER"]);
     const email = String(formData.get("email") || "").trim().toLowerCase();
     const role = String(formData.get("role") || "VIEWER");
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -189,6 +191,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "removeMember") {
+    assertRole(ctx, ["OWNER"]);
     const memberId = String(formData.get("memberId") || "");
     const target = await prisma.tenantMember.findFirst({
       where: { id: memberId, tenantId },
@@ -262,6 +265,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   if (intent === "hardDeleteTenant") {
+    assertRole(ctx, ["OWNER"]);
     if (String(formData.get("confirmDelete") || "").trim() !== "DELETE") {
       return { ok: false, message: 'Type "DELETE" to confirm permanent deletion.' };
     }

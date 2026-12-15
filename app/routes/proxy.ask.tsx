@@ -2,12 +2,8 @@ import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { generateGroundedAnswer } from "../services/ai.server";
 import { findAlternativeRescueProducts } from "../services/alternative-rescue.server";
-import {
-  checkShopQuota,
-  getPlanEntitlements,
-  incrementShopUsage,
-  recordTenantUsageDaily,
-} from "../services/billing.server";
+import { checkShopQuota, getPlanEntitlements, incrementShopUsage, recordTenantUsageDaily } from "../services/billing.server";
+import * as quotaService from "../services/quota.server";
 import { lookupCachedAnswer, saveCachedAnswer } from "../services/cache.server";
 import { retrieveKnowledgeContext } from "../services/knowledge-ingest.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
@@ -226,7 +222,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     });
   }
 
-  // 2. Cache Miss: Assemble context and invoke Gemini Flash-Lite
+  // 2. Cache Miss: Atomic credit reservation via resolveExecutionMode when tenantId is present
+  let reservedTenantCredit = false;
+  if (
+    shop.tenantId &&
+    typeof prisma.tenant?.findUnique === "function" &&
+    typeof quotaService.resolveExecutionMode === "function"
+  ) {
+    const decision = await quotaService.resolveExecutionMode(shop.tenantId, 1);
+    if (decision.mode !== "FULL_AI") {
+      return jsonResponse({
+        limitReached: true,
+        mode: decision.mode,
+        reason: decision.reason,
+        fallbackEmail: quota.fallbackEmail,
+      });
+    }
+    reservedTenantCredit = true;
+  }
+
   if (
     shop.tenantId &&
     typeof ratelimitService.checkDailyTenantLlmCircuitBreaker === "function"
@@ -235,6 +249,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       shop.tenantId,
     );
     if (!cb.allowed) {
+      if (reservedTenantCredit && typeof quotaService.refundExecutionCredits === "function") {
+        await quotaService.refundExecutionCredits(shop.tenantId, 1).catch(() => {});
+      }
       return jsonResponse({
         limitReached: true,
         reason: "DAILY_CIRCUIT_BREAKER",
@@ -286,7 +303,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   const safeQuestion = redactPii(rawQuestion);
-  if (!aiResult.wasFallback) {
+  if (aiResult.wasFallback) {
+    if (reservedTenantCredit && shop.tenantId && typeof quotaService.refundExecutionCredits === "function") {
+      await quotaService.refundExecutionCredits(shop.tenantId, 1).catch(() => {});
+    }
+  } else {
     await saveCachedAnswer({
       shopId: shop.id,
       shopifyProductId,
@@ -294,7 +315,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       originalQuestion: safeQuestion,
       answerText: aiResult.answer,
     });
-    await incrementShopUsage(shop.id);
+    if (!reservedTenantCredit) {
+      await incrementShopUsage(shop.id);
+    }
     if (shop.tenantId) {
       await recordTenantUsageDaily({
         tenantId: shop.tenantId,
