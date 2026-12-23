@@ -1,4 +1,13 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+
+const BASE = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${process.env.PLAYWRIGHT_PORT || 3000}`;
+
+async function setHtml(page: Page, html: string) {
+  await page.route(`http://localhost:4173/e2e-widget.html`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: html }),
+  );
+  await page.goto(`http://localhost:4173/e2e-widget.html`);
+}
 
 const MOCK_CONFIG = {
   isEnabled: true,
@@ -10,7 +19,18 @@ const MOCK_CONFIG = {
 test.describe("gimik-sdk.js Storefront Widget E2E", () => {
   test("isolates styles inside Shadow DOM and answers via keyboard", async ({
     page,
+    baseURL,
   }) => {
+    page.on("console", (msg) => {
+      if (msg.type() === "error") console.log("CONSOLE_ERR:", msg.text());
+    });
+    page.on("requestfailed", (req) => {
+      console.log("REQ_FAILED:", req.url(), req.failure()?.errorText);
+    });
+    page.on("response", (res) => {
+      if (res.status() >= 400) console.log("HTTP_ERR:", res.status(), res.url());
+    });
+    const origin = baseURL!;
     await page.route("**/api/v1/widget/config*", (route) =>
       route.fulfill({
         status: 200,
@@ -36,7 +56,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       }),
     );
 
-    await page.setContent(`
+    await setHtml(page, `
       <!doctype html>
       <html lang="en">
         <head>
@@ -51,9 +71,9 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-gimik-key="pk_live_test123"
             data-product-id="1"
             data-mode="faq"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
-          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -100,7 +120,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       }),
     );
 
-    await page.setContent(`
+    await setHtml(page, `
       <!doctype html>
       <html lang="ar">
         <body>
@@ -108,9 +128,9 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-gimik-key="pk_live_test123"
             data-product-id="1"
             data-locale="ar"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
-          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -140,7 +160,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       }),
     );
 
-    await page.setContent(`
+    await setHtml(page, `
       <!doctype html>
       <html lang="en">
         <body>
@@ -148,9 +168,9 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-gimik-key="pk_live_test123"
             data-product-id="1"
             data-mode="chat"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
-          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -180,7 +200,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       }),
     );
 
-    await page.setContent(`
+    await setHtml(page, `
       <!doctype html>
       <html lang="en">
         <body>
@@ -189,16 +209,16 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-gimik-key="pk_live_test123"
             data-product-id="1"
             data-theme="dark"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
           <div
             id="w-light"
             data-gimik-key="pk_live_test123"
             data-product-id="1"
             data-theme="light"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
-          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -249,7 +269,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       }),
     );
 
-    await page.setContent(`
+    await setHtml(page, `
       <!doctype html>
       <html lang="en">
         <body>
@@ -257,9 +277,9 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-gimik-key="pk_live_pro123"
             data-product-id="1"
             data-mode="chat"
-            data-api-base="http://localhost:3000"
+            data-api-base="${BASE}"
           ></div>
-          <script src="http://localhost:3000/sdk/v1/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
