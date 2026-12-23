@@ -1,7 +1,7 @@
+import crypto from "node:crypto";
 import type { LoaderFunctionArgs } from "react-router";
 import { redirect } from "react-router";
 import prisma from "../db.server";
-import { createDashboardSessionCookie } from "../utils/auth-context.server";
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   if (
@@ -28,17 +28,25 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     });
   }
 
-  const cookie = await createDashboardSessionCookie(
-    user.id,
-    membership.tenantId,
-    membership.role,
-  );
+  const rawToken = crypto.randomBytes(32).toString("hex");
+  const tokenHash = crypto.createHash("sha256").update(rawToken).digest("hex");
+  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+
+  await prisma.authSession.create({
+    data: {
+      userId: user.id,
+      tenantId: membership.tenantId,
+      tokenHash,
+      expiresAt,
+    },
+  });
+
   const url = new URL(request.url);
   const next = url.searchParams.get("next") || "/app";
 
   return redirect(next, {
     headers: {
-      "Set-Cookie": cookie,
+      "Set-Cookie": `gimik_session=${rawToken}; Path=/; HttpOnly; SameSite=Lax`,
     },
   });
 };

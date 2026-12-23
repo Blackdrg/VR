@@ -2,7 +2,6 @@ import { useEffect } from "react";
 import type { AppShellMode } from "./ui";
 
 export function SaveBar({
-  shell,
   dirty,
   saving,
   onSave,
@@ -25,19 +24,6 @@ export function SaveBar({
   }, [dirty]);
 
   if (!dirty) return null;
-
-  if (shell === "SHOPIFY") {
-    return (
-      <ui-save-bar id="gimik-save-bar" open>
-        <button variant="primary" onClick={onSave} disabled={saving}>
-          {saving ? "Saving..." : "Save"}
-        </button>
-        <button onClick={onDiscard} disabled={saving}>
-          Discard
-        </button>
-      </ui-save-bar>
-    );
-  }
 
   return (
     <div

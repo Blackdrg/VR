@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../db.server", () => ({
   default: {
     tenant: { create: mocks.tenantCreate },
+    magicLinkToken: { create: vi.fn().mockResolvedValue({}) },
   },
 }));
 vi.mock("../../utils/audit.server", () => ({
@@ -58,6 +59,7 @@ describe("connect route action", () => {
   it("returns validation error for invalid URL", async () => {
     const req = makeFormRequest({
       storeName: "Acme",
+      ownerEmail: "founder@acme.com",
       storeUrl: "not-a-valid-url",
     });
     const res = await action({
@@ -73,6 +75,7 @@ describe("connect route action", () => {
   it("creates Tenant, linked Shop, StoreConnection, and returns embed snippet", async () => {
     const req = makeFormRequest({
       storeName: "Acme Outdoor",
+      ownerEmail: "founder@acme.com",
       platform: "WOOCOMMERCE",
       storeUrl: "https://outdoor.example.com",
       allowedOrigin: "https://outdoor.example.com",
