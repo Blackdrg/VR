@@ -74,7 +74,7 @@ export default function PrivacyPolicy() {
         </li>
         <li>
           <strong>Technical &amp; Security Data:</strong> Hashed IP addresses
-          (for rate limiting and Cloudflare Turnstile bot prevention) and
+          (for rate limiting and abuse prevention) and
           browser locale/origin headers.
         </li>
       </ul>

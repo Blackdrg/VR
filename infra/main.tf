@@ -87,7 +87,6 @@ locals {
     IP_HASH_SALT               = "gimik-ip-hash-salt"
     CRON_SECRET                = "gimik-cron-secret"
     GEMINI_API_KEY             = "gimik-gemini-api-key"
-    TURNSTILE_SECRET_KEY       = "gimik-turnstile-secret"
     SHOPIFY_API_SECRET         = "gimik-shopify-secret"
     STRIPE_SECRET_KEY          = "gimik-stripe-secret"
     STRIPE_WEBHOOK_SECRET      = "gimik-stripe-webhook-secret"

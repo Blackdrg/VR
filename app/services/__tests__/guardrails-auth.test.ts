@@ -23,7 +23,6 @@ import {
   validateModelOutput,
   wrapUserPrompt,
 } from "../guardrails.server";
-import { issueWidgetSession, verifyWidgetRequest } from "../widget-auth.server";
 
 describe("guardrails.server", () => {
   it("sanitizes shopper input and wraps untrusted text", () => {
@@ -97,10 +96,9 @@ describe("guardrails.server", () => {
   });
 });
 
-describe("auth.server & widget-auth.server", () => {
+describe("auth.server", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.TURNSTILE_SECRET_KEY;
     process.env.SHOPIFY_API_SECRET = "shopify_secret_123";
     process.env.SHOPIFY_API_KEY = "shopify_key_123";
     process.env.WIDGET_JWT_SECRET = "widget_jwt_secret_123";
@@ -134,56 +132,4 @@ describe("auth.server & widget-auth.server", () => {
     });
   });
 
-  it("mints and verifies origin-bound Widget JWT across mobile IP changes", async () => {
-    mocks.tenantFindUnique.mockResolvedValue({
-      id: "t_woo",
-      allowedOrigins: JSON.stringify(["https://woo.example.com"]),
-    });
-
-    const initReq = new Request("https://app.test/api/v1/widget/init", {
-      method: "POST",
-      headers: {
-        Origin: "https://woo.example.com",
-        "X-Gimik-Key": "pk_live_123",
-        "X-Forwarded-For": "203.0.113.5",
-      },
-      body: JSON.stringify({}),
-    });
-    const { token } = await issueWidgetSession(initReq);
-
-    const askReq = new Request("https://app.test/api/v1/widget/ask", {
-      method: "POST",
-      headers: {
-        Origin: "https://woo.example.com",
-        Authorization: `Bearer ${token}`,
-        "X-Forwarded-For": "203.0.113.5",
-      },
-    });
-    const verified = await verifyWidgetRequest(askReq);
-    expect(verified.tenantId).toBe("t_woo");
-
-    // Mobile shoppers switching Wi-Fi -> 4G/5G on the same Origin should succeed
-    const mobileRoamReq = new Request("https://app.test/api/v1/widget/ask", {
-      method: "POST",
-      headers: {
-        Origin: "https://woo.example.com",
-        Authorization: `Bearer ${token}`,
-        "X-Forwarded-For": "198.51.100.99",
-      },
-    });
-    const verifiedRoam = await verifyWidgetRequest(mobileRoamReq);
-    expect(verifiedRoam.tenantId).toBe("t_woo");
-
-    // Different Origin must still be rejected
-    const wrongOriginReq = new Request("https://app.test/api/v1/widget/ask", {
-      method: "POST",
-      headers: {
-        Origin: "https://evil.example.com",
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    await expect(verifyWidgetRequest(wrongOriginReq)).rejects.toBeInstanceOf(
-      Response,
-    );
-  });
 });

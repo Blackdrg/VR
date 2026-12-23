@@ -10,7 +10,6 @@ vi.mock("../../db.server", () => ({
   },
 }));
 
-import { issueWidgetSession } from "../../services/widget-auth.server";
 import {
   generatePublishableKey,
   hashIpForToken,
@@ -81,31 +80,24 @@ describe("sdk-auth.server", () => {
       else process.env.SHOPIFY_API_SECRET = origShopify;
     });
 
-    it("verifies tokens signed by widget-auth.server.ts in sdk-auth.server.ts when only WIDGET_JWT_SECRET is set", async () => {
+    it("issues and verifies tokens in sdk-auth.server.ts when only WIDGET_JWT_SECRET is set", async () => {
       process.env.WIDGET_JWT_SECRET = "unified_jwt_secret_123";
       delete process.env.WIDGET_TOKEN_SECRET;
       delete process.env.CREDENTIALS_ENCRYPTION_KEY;
       delete process.env.SHOPIFY_API_SECRET;
 
-      tenantFindUniqueMock.mockResolvedValue({
-        id: "t_unified",
-        allowedOrigins: JSON.stringify(["https://store.example.com"]),
+      const token = signWidgetToken({
+        tenantId: "t_unified",
+        origin: "https://store.example.com",
+        ipHash: "ip_hash_1",
       });
-
-      const req = new Request("https://api.example.com/api/v1/widget/init", {
-        method: "POST",
-        headers: {
-          Origin: "https://store.example.com",
-          "X-Gimik-Key": "pk_live_unified_test",
-        },
-      });
-      const { token } = await issueWidgetSession(req);
       expect(typeof token).toBe("string");
 
       expect(
         verifyWidgetToken(token, {
           tenantId: "t_unified",
           origin: "https://store.example.com",
+          ipHash: "ip_hash_1",
         }),
       ).toBe(true);
     });
