@@ -308,13 +308,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       await quotaService.refundExecutionCredits(shop.tenantId, 1).catch(() => {});
     }
   } else {
-    await saveCachedAnswer({
-      shopId: shop.id,
-      shopifyProductId,
-      questionHash: cacheLookup.questionHash,
-      originalQuestion: safeQuestion,
-      answerText: aiResult.answer,
-    });
+    if (!cacheLookup.bypassedDynamic) {
+      await saveCachedAnswer({
+        shopId: shop.id,
+        shopifyProductId,
+        questionHash: cacheLookup.questionHash,
+        originalQuestion: safeQuestion,
+        answerText: aiResult.answer,
+      });
+    }
     if (!reservedTenantCredit) {
       await incrementShopUsage(shop.id);
     }

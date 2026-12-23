@@ -331,13 +331,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (aiResult.wasFallback) {
     await safeRefundCredit(tenant.id);
   } else {
-    await saveCachedAnswer({
-      shopId: shop.id,
-      shopifyProductId: productId,
-      questionHash: cacheLookup.questionHash,
-      originalQuestion: safeQuestion,
-      answerText: aiResult.answer,
-    });
+    if (!cacheLookup.bypassedDynamic) {
+      await saveCachedAnswer({
+        shopId: shop.id,
+        shopifyProductId: productId,
+        questionHash: cacheLookup.questionHash,
+        originalQuestion: safeQuestion,
+        answerText: aiResult.answer,
+      });
+    }
     await recordTenantUsageDaily({
       tenantId: tenant.id,
       inputTokens: aiResult.inputTokens,

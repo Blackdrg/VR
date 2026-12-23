@@ -266,6 +266,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           productTitle: product?.title ?? "Product",
           productDescription: product?.descriptionText ?? "",
           variantsSummary: product?.variantsSummary ?? "",
+          selectedVariant: variantId ? `Selected variant ID: ${variantId}` : null,
           tags: entitlements.canMetafieldsAndPages ? product?.tags : null,
           metafieldsSummary: entitlements.canMetafieldsAndPages
             ? product?.metafieldsSummary

@@ -164,6 +164,8 @@ export async function lookupCachedAnswer(
         FROM "FaqCache"
         WHERE "shopId" = ${shopId}
           AND "shopifyProductId" = ${shopifyProductId}
+          AND "invalidatedAt" IS NULL
+          AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
           AND similarity(lower("originalQuestion"), ${normalized}) >= ${FUZZY_SIMILARITY_THRESHOLD}
         ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
         LIMIT 1
