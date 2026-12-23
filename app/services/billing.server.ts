@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import prisma from "../db.server";
 
 export type PlanTier = "PRO" | "GROWTH";
@@ -66,27 +67,81 @@ export function isSubscriptionActiveOrTrialing(
   return normalized === "ACTIVE" || normalized === "TRIALING";
 }
 
+function isStandaloneSyntheticDomain(shopDomain: string): boolean {
+  return shopDomain.startsWith("standalone-") && shopDomain.endsWith(".local");
+}
+
+function generatePublishableKey(): string {
+  return `pk_live_${crypto.randomBytes(16).toString("hex")}`;
+}
+
 export async function ensureShopRecord(shopDomain: string) {
   const existing = await prisma.shop.findUnique({
     where: { shopDomain },
     include: { widgetConfig: true, policyContext: true },
   });
-
   if (existing) {
+    if (!existing.tenantId && !isStandaloneSyntheticDomain(shopDomain)) {
+      const tenant = await prisma.tenant.create({
+        data: {
+          name: shopDomain,
+          planTier: existing.planTier === "PAUSED" ? "FREE" : existing.planTier,
+          monthlyQuestionCap: existing.monthlyQuestionCap,
+          monthlyQuestionsUsed: existing.monthlyQuestionsUsed,
+          billingCycleStart: existing.billingCycleStart,
+          supportEmail: existing.supportEmail,
+          publishableKey: generatePublishableKey(),
+          paymentProvider: "SHOPIFY",
+          subscriptionStatus: existing.planTier === "PAUSED" ? "PAUSED" : "ACTIVE",
+        },
+      });
+      return prisma.shop.update({
+        where: { id: existing.id },
+        data: { tenantId: tenant.id },
+        include: { widgetConfig: true, policyContext: true },
+      });
+    }
     return existing;
   }
 
-  return prisma.shop.create({
-    data: {
-      shopDomain,
-      planTier: "PRO",
-      monthlyQuestionCap: PRO_MONTHLY_CAP,
-      widgetConfig: {
-        create: {},
+  let tenantId: string | undefined;
+  if (!isStandaloneSyntheticDomain(shopDomain)) {
+    const tenant = await prisma.tenant.create({
+      data: {
+        name: shopDomain,
+        planTier: "PRO",
+        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        publishableKey: generatePublishableKey(),
+        paymentProvider: "SHOPIFY",
+        subscriptionStatus: "ACTIVE",
       },
-    },
-    include: { widgetConfig: true, policyContext: true },
-  });
+    });
+    tenantId = tenant.id;
+  }
+
+  try {
+    return await prisma.shop.create({
+      data: {
+        shopDomain,
+        ...(tenantId ? { tenantId } : {}),
+        planTier: "PRO",
+        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        widgetConfig: {
+          create: {},
+        },
+      },
+      include: { widgetConfig: true, policyContext: true },
+    });
+  } catch (err: unknown) {
+    if ((err as { code?: string })?.code === "P2002") {
+      const raced = await prisma.shop.findUnique({
+        where: { shopDomain },
+        include: { widgetConfig: true, policyContext: true },
+      });
+      if (raced) return raced;
+    }
+    throw err;
+  }
 }
 
 export async function resetBillingCycleIfNeeded(shopId: string) {
@@ -357,13 +412,27 @@ export async function updateShopPlanTier(
   shopId: string,
   planTier: PlanTier | "PAUSED",
 ) {
-  return prisma.shop.update({
+  const cap = getCapForPlan(planTier);
+  const updated = await prisma.shop.update({
     where: { id: shopId },
     data: {
       planTier,
-      monthlyQuestionCap: getCapForPlan(planTier),
+      monthlyQuestionCap: cap,
     },
   });
+
+  if (updated.tenantId) {
+    await prisma.tenant.update({
+      where: { id: updated.tenantId },
+      data: {
+        planTier: planTier === "PAUSED" ? "FREE" : planTier,
+        monthlyQuestionCap: cap,
+        subscriptionStatus: planTier === "PAUSED" ? "PAUSED" : "ACTIVE",
+      },
+    });
+  }
+
+  return updated;
 }
 
 export function getManagedPricingUrl(shopDomain: string): string {

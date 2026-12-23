@@ -80,7 +80,10 @@ export async function resolveAdminContext(
       where: { shop: { id: shop.id } },
       select: { id: true },
     });
-    tenantId = tenant?.id ?? shop.id;
+    if (!tenant?.id) {
+      throw new Error(`No Tenant linked for Shopify shop ${session.shop}`);
+    }
+    tenantId = tenant.id;
   }
 
   return {
