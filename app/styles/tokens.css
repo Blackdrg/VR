@@ -1,0 +1,22 @@
+:root {
+  --gimik-ink: #14181F;
+  --gimik-surface: #FFFFFF;
+  --gimik-canvas: #F3F4F2;
+  --gimik-muted: #56606B;
+  --gimik-accent: #0B6E63;
+  --gimik-accent-hover: #08574E;
+  --gimik-danger: #B42318;
+  --gimik-border: #D8DDD8;
+  --gimik-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  --gimik-space-1: 4px;
+  --gimik-space-2: 8px;
+  --gimik-space-3: 12px;
+  --gimik-space-4: 16px;
+  --gimik-space-6: 24px;
+  --gimik-space-8: 32px;
+
+  --gimik-radius-sm: 6px;
+  --gimik-radius-md: 8px;
+  --gimik-radius-lg: 12px;
+}
