@@ -68,7 +68,18 @@ export function verifyAppProxyHmac(
  * and bounds length to prevent oversized header keys in rate-limit buckets.
  */
 export function getClientIp(request: Request): string {
-  if (process.env.CLOUDFLARE_PROXIED === "true") {
+  const cfOriginSecret = process.env.CLOUDFLARE_ORIGIN_SECRET;
+  const presentedSecret = request.headers.get("x-cloudflare-origin-secret");
+  if (
+    process.env.CLOUDFLARE_PROXIED === "true" &&
+    cfOriginSecret &&
+    presentedSecret &&
+    cfOriginSecret.length === presentedSecret.length &&
+    crypto.timingSafeEqual(
+      Buffer.from(cfOriginSecret, "utf8"),
+      Buffer.from(presentedSecret, "utf8"),
+    )
+  ) {
     const cfIp = request.headers.get("cf-connecting-ip")?.trim();
     if (cfIp) return cfIp.slice(0, 64);
   }

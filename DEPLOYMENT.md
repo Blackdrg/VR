@@ -212,3 +212,10 @@ gcloud run services update gimik-api \
    - Run `RUN_AI_EVALS=1 npx vitest run tests/evals/`.
    - Pass 1 (Cloud Run + Supavisor pooler stress): `k6 run -e CACHE_HIT_RATIO=0.90 tests/load/widget-ask.k6.js`.
    - Pass 2 (Gemini RPM-capped live LLM stress): `k6 run -e CACHE_HIT_RATIO=0.70 -e PEAK_RPS=<your_gemini_rpm_safe_rps> tests/load/widget-ask.k6.js`.
+
+
+## Cloudflare Origin Secret Rule
+When `CLOUDFLARE_PROXIED=true`, `getClientIp()` only trusts `cf-connecting-ip` if the request includes `x-cloudflare-origin-secret` matching `CLOUDFLARE_ORIGIN_SECRET`.
+In Cloudflare Dashboard → **Rules → Transform Rules → Modify Request Header**:
+- **When incoming requests match:** All incoming requests (or hostname equals your custom domain)
+- **Set static header:** `x-cloudflare-origin-secret` = `<value of CLOUDFLARE_ORIGIN_SECRET>`

@@ -89,12 +89,23 @@ describe("getClientIp", () => {
     expect(getClientIp(cfReq)).toBe("unknown");
 
     const prev = process.env.CLOUDFLARE_PROXIED;
+    const prevSecret = process.env.CLOUDFLARE_ORIGIN_SECRET;
     process.env.CLOUDFLARE_PROXIED = "true";
+    process.env.CLOUDFLARE_ORIGIN_SECRET = "cf_secret_123";
     try {
-      expect(getClientIp(cfReq)).toBe("198.51.100.5");
+      expect(getClientIp(cfReq)).toBe("unknown");
+      const cfReqWithSecret = new Request("https://example.com", {
+        headers: {
+          "cf-connecting-ip": "198.51.100.5",
+          "x-cloudflare-origin-secret": "cf_secret_123",
+        },
+      });
+      expect(getClientIp(cfReqWithSecret)).toBe("198.51.100.5");
     } finally {
       if (prev === undefined) delete process.env.CLOUDFLARE_PROXIED;
       else process.env.CLOUDFLARE_PROXIED = prev;
+      if (prevSecret === undefined) delete process.env.CLOUDFLARE_ORIGIN_SECRET;
+      else process.env.CLOUDFLARE_ORIGIN_SECRET = prevSecret;
     }
 
     const realIpReq = new Request("https://example.com", {
