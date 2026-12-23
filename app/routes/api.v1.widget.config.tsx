@@ -106,6 +106,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
               shopId: tenant.shop.id,
               shopifyProductId: normalizeProductGid(effectiveProductId),
               invalidatedAt: null,
+              OR: [{ isPinned: true }, { isMerchantEdited: true }],
             },
             orderBy: [{ isPinned: "desc" }, { hitCount: "desc" }],
             take: 10,

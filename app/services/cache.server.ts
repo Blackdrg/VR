@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
+import { redactPii } from "../utils/pii-redact.server";
 import {
   generateEmbedding,
   saveFaqCacheEmbedding,
@@ -203,6 +204,7 @@ export async function saveCachedAnswer(params: {
   answerText: string;
   scope?: "PRODUCT" | "POLICY" | "GLOBAL";
 }) {
+  const safeOriginalQuestion = redactPii(params.originalQuestion);
   const existing = await prisma.faqCache.findUnique({
     where: {
       shopId_shopifyProductId_questionHash: {
@@ -231,7 +233,7 @@ export async function saveCachedAnswer(params: {
     },
     update: {
       answerText: params.answerText,
-      originalQuestion: params.originalQuestion,
+      originalQuestion: safeOriginalQuestion,
       scope,
       invalidatedAt: null,
       expiresAt,
@@ -240,7 +242,7 @@ export async function saveCachedAnswer(params: {
       shopId: params.shopId,
       shopifyProductId: params.shopifyProductId,
       questionHash: params.questionHash,
-      originalQuestion: params.originalQuestion,
+      originalQuestion: safeOriginalQuestion,
       answerText: params.answerText,
       scope,
       expiresAt,
