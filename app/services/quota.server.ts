@@ -23,6 +23,8 @@ export async function resolveExecutionMode(
       monthlyQuestionCap: true,
       billingCycleStart: true,
       overageEnabled: true,
+      graceEndsAt: true,
+      paymentProvider: true,
     },
   });
 
@@ -51,6 +53,22 @@ export async function resolveExecutionMode(
 
   if (tenant.subscriptionStatus === "CANCELED") {
     return { mode: "DISABLED", reason: "CANCELED" };
+  }
+  if (
+    tenant.subscriptionStatus === "TRIALING" &&
+    tenant.paymentProvider !== "SHOPIFY" &&
+    tenant.graceEndsAt instanceof Date &&
+    tenant.graceEndsAt.getTime() <= Date.now()
+  ) {
+    await prisma.tenant.update({
+      where: { id: tenant.id },
+      data: {
+        subscriptionStatus: "PAUSED",
+        monthlyQuestionCap: 0,
+        graceEndsAt: null,
+      },
+    });
+    return { mode: "DISABLED", reason: "PAUSED" };
   }
   if (
     tenant.subscriptionStatus === "PAUSED" ||

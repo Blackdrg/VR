@@ -601,11 +601,17 @@ export async function runBillingMaintenance(
     }),
   ]);
 
-  // 3. Enforce expired dunning grace windows by pausing the tenant with 0 AI credits
+  // 3. Enforce expired dunning grace windows and expired standalone trials by pausing with 0 AI credits
   const expiredGraceTenants = await prisma.tenant.findMany({
     where: {
-      subscriptionStatus: "PAST_DUE",
-      graceEndsAt: { lte: now },
+      OR: [
+        { subscriptionStatus: "PAST_DUE", graceEndsAt: { lte: now } },
+        {
+          subscriptionStatus: "TRIALING",
+          paymentProvider: { not: "SHOPIFY" },
+          graceEndsAt: { lte: now },
+        },
+      ],
     },
     select: { id: true },
   });
@@ -615,7 +621,7 @@ export async function runBillingMaintenance(
     const res = await prisma.tenant.updateMany({
       where: {
         id: { in: expiredGraceTenants.map((t) => t.id) },
-        subscriptionStatus: "PAST_DUE",
+        subscriptionStatus: { in: ["PAST_DUE", "TRIALING"] },
       },
       data: {
         subscriptionStatus: "PAUSED",
