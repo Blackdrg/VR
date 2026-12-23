@@ -7,6 +7,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
+import { createMagicLink, getTrustedOrigin } from "../utils/auth-context.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -17,6 +18,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const form = await request.formData();
   const storeName = String(form.get("storeName") || "").trim();
+  const ownerEmail = String(form.get("ownerEmail") || "").trim().toLowerCase();
   const platform = String(form.get("platform") || "WOOCOMMERCE").trim();
   const storeUrl = String(form.get("storeUrl") || "").trim();
   const allowedOrigin = String(form.get("allowedOrigin") || "").trim();
@@ -25,6 +27,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (!storeName || !storeUrl) {
     return { error: "Store name and Store URL are required." };
+  }
+  if (!ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+    return { error: "A valid owner email address is required." };
   }
 
   let parsedHost: string;
@@ -66,6 +71,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     tenant = await prisma.tenant.create({
       data: {
         name: storeName,
+        supportEmail: ownerEmail,
         publishableKey,
         allowedOrigins,
         planTier: "PRO",
@@ -108,13 +114,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     resource: `StoreConnection:${platform}:${parsedHost}`,
   });
 
-  const origin = new URL(request.url).origin;
+  const origin = getTrustedOrigin(request);
+  const magic = await createMagicLink({
+    email: ownerEmail,
+    origin,
+    tenantId: tenant.id,
+  });
+
   return {
     created: true,
+    ownerEmail,
+    magicLinkSent: magic.sent,
+    devMagicUrl: magic.devMagicUrl,
     publishableKey,
     webhookSecret,
     webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(parsedHost)}`,
-    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/v1/gimik-sdk.js" defer></script>`,
+    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/gimik-sdk.js" defer></script>`,
   };
 };
 
@@ -211,6 +226,11 @@ export default function ConnectStorePage() {
         method="post"
         style={{ display: "flex", flexDirection: "column", gap: "12px" }}
       >
+        <label>
+          Owner Email
+          <input name="ownerEmail" type="email" required placeholder="founder@acme.com" style={{ width: "100%", padding: "8px", marginTop: "4px" }} />
+        </label>
+
         <label>
           Store Name
           <input

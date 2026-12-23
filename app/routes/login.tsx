@@ -28,7 +28,6 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 export const action = async ({ request }: ActionFunctionArgs) => {
   const form = await request.formData();
   const email = String(form.get("email") || "").trim().toLowerCase();
-  const publishableKey = String(form.get("publishableKey") || "").trim();
 
   const ip = getClientIp(request);
   const ipRate = await checkRateLimitAsync(`login:${ip}`, 10, 60_000);
@@ -45,36 +44,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { error: "Too many magic links requested for this email. Please wait 15 minutes." };
   }
 
-  let tenantId: string | null = null;
-  if (publishableKey) {
-    const tenant = await prisma.tenant.findUnique({
-      where: { publishableKey },
-      select: {
-        id: true,
-        _count: { select: { members: true } },
-        members: {
-          where: { user: { email } },
-          select: { id: true },
-          take: 1,
-        },
-      },
-    });
-    if (!tenant) {
-      return { error: "Unknown publishable key (pk_live_...)." };
-    }
-    // Prevent unauthenticated tenant takeover using a public pk_live_ key:
-    // only allow claiming if the workspace has no members yet or this email is already a member.
-    if (tenant._count.members > 0 && tenant.members.length === 0) {
-      return {
-        error:
-          "This email is not a member of that store workspace. Ask the store owner to invite you from Settings.",
-      };
-    }
-    tenantId = tenant.id;
-  }
-
   const origin = getTrustedOrigin(request);
-  const result = await createMagicLink({ email, origin, tenantId });
+  const result = await createMagicLink({ email, origin, tenantId: null });
 
   return {
     submitted: true,
@@ -140,16 +111,6 @@ export default function StandaloneLoginPage() {
             name="email"
             required
             placeholder="founder@mystore.com"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
-          />
-        </label>
-
-        <label>
-          Store Publishable Key (optional on first login)
-          <input
-            type="text"
-            name="publishableKey"
-            placeholder="pk_live_..."
             style={{ width: "100%", padding: "8px", marginTop: "4px" }}
           />
         </label>
