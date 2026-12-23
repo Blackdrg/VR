@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { WidgetStatusCard } from "../components/WidgetStatusCard";
+import { SetupGuide } from "../components/SetupGuide";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -328,6 +330,17 @@ export default function OverviewPage() {
             PDP Conversion &amp; Return-Prevention Engine · 30-day Q&amp;A performance, cache efficiency, and shopper objection insights.
           </p>
         </div>
+        <WidgetStatusCard
+          shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+          isShopify={data.platform === "SHOPIFY"}
+        />
+        <SetupGuide
+          steps={[
+            { id: "sync", label: "Sync catalog & policies", done: data.products.length > 0, href: "/app" },
+            { id: "widget", label: "Enable widget on your storefront", done: Boolean(data.widgetLive), href: "/app/channels" },
+            { id: "test", label: "Test a product question", done: data.total30d > 0, href: "/app/ai" },
+          ]}
+        />
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {data.platform === "SHOPIFY" && (
             <button
