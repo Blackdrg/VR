@@ -51,9 +51,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       (v): v is string => typeof v === "string" && v.trim().length > 0,
     );
     if (identifiers.length > 0) {
-      await db.conversation.deleteMany({
-        where: { externalUserId: { in: identifiers } },
+      const shopRecord = await db.shop.findUnique({
+        where: { shopDomain: shop },
+        select: { tenantId: true },
       });
+      if (shopRecord?.tenantId) {
+        await db.conversation.deleteMany({
+          where: {
+            tenantId: shopRecord.tenantId,
+            externalUserId: { in: identifiers },
+          },
+        });
+      }
     }
   }
 
