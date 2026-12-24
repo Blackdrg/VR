@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useBlocker } from "react-router";
 import type { AppShellMode } from "./ui";
 
 export function SaveBar({
@@ -13,6 +14,16 @@ export function SaveBar({
   onSave: () => void;
   onDiscard: () => void;
 }) {
+  const blocker = useBlocker(dirty);
+
+  useEffect(() => {
+    if (blocker.state === "blocked") {
+      const leave = window.confirm("You have unsaved changes. Leave without saving?");
+      if (leave) blocker.proceed();
+      else blocker.reset();
+    }
+  }, [blocker]);
+
   useEffect(() => {
     if (!dirty || typeof window === "undefined") return;
     const handler = (e: BeforeUnloadEvent) => {
