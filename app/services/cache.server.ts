@@ -98,6 +98,7 @@ export async function lookupCachedAnswer(
       questionHash,
       answerText: cached.answerText,
       isMerchantEdited: cached.isMerchantEdited,
+      isMerchantApproved: Boolean(cached.isPinned || cached.isMerchantEdited),
       cacheId: cached.id,
     };
   }
@@ -148,6 +149,7 @@ export async function lookupCachedAnswer(
             questionHash,
             answerText: sem.answerText,
             isMerchantEdited: sem.isMerchantEdited,
+            isMerchantApproved: Boolean(sem.isMerchantEdited),
             cacheId: sem.id,
           };
         }
@@ -183,6 +185,7 @@ export async function lookupCachedAnswer(
           questionHash,
           answerText: match.answerText,
           isMerchantEdited: match.isMerchantEdited,
+          isMerchantApproved: Boolean(match.isMerchantEdited),
           cacheId: match.id,
         };
       }

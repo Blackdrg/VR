@@ -1,6 +1,46 @@
 (function () {
   "use strict";
 
+  var UNAVAILABLE_I18N = {
+    en: "Answers are unavailable right now.",
+    es: "Las respuestas no están disponibles en este momento.",
+    fr: "Les réponses ne sont pas disponibles pour le moment.",
+    de: "Antworten sind derzeit nicht verfügbar.",
+    hi: "अभी उत्तर उपलब्ध नहीं हैं।",
+    ar: "الإجابات غير متاحة حاليًا.",
+  };
+
+  var AI_LABEL_I18N = {
+    en: "AI-generated answer",
+    fr: "Réponse générée par IA",
+    de: "KI-generierte Antwort",
+    es: "Respuesta generada por IA",
+    hi: "AI द्वारा जनित उत्तर",
+    ar: "إجابة مُنشأة بالذكاء الاصطناعي",
+  };
+
+  var APPROVED_LABEL_I18N = {
+    en: "Store-approved answer",
+    fr: "Réponse approuvée par la boutique",
+    de: "Vom Shop bestätigte Antwort",
+    es: "Respuesta aprobada por la tienda",
+    hi: "स्टोर द्वारा अनुमोदित उत्तर",
+    ar: "إجابة معتمدة من المتجر",
+  };
+
+  function getAiLabel(locale, isApproved) {
+    var code = String(locale || "en").slice(0, 2).toLowerCase();
+    if (isApproved) return APPROVED_LABEL_I18N[code] || APPROVED_LABEL_I18N.en;
+    return AI_LABEL_I18N[code] || AI_LABEL_I18N.en;
+  }
+
+  function getUnavailableText(locale, fallbackEmail) {
+    var code = String(locale || "en").slice(0, 2).toLowerCase();
+    var msg = UNAVAILABLE_I18N[code] || UNAVAILABLE_I18N.en;
+    if (fallbackEmail) msg += " (" + fallbackEmail + ")";
+    return msg;
+  }
+
   var RTL_LOCALES = { ar: 1, he: 1, fa: 1, ur: 1, ps: 1, dv: 1 };
   var UI_STRINGS = {
     en: {
@@ -586,8 +626,10 @@
           if (res.streamed) return;
           var replyText = res.data.reply || res.data.answer;
           if (!res.ok || !replyText) {
-            errorEl.textContent =
-              res.data.error || t.errGeneric;
+            errorEl.textContent = getUnavailableText(
+              document.documentElement.lang,
+              res.data && res.data.fallbackEmail,
+            );
             errorEl.hidden = false;
             return;
           }
@@ -602,7 +644,15 @@
             );
           } else {
             currentLogId = res.data.logId || null;
-            answerEl.textContent = replyText;
+            answerEl.textContent = "";
+            var aiBadge = document.createElement("div");
+            aiBadge.setAttribute("data-gimik-ai-label", "true");
+            aiBadge.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;";
+            aiBadge.textContent = getAiLabel(document.documentElement.lang, Boolean(res.data && res.data.isMerchantApproved));
+            var answerBody = document.createElement("div");
+            answerBody.textContent = replyText;
+            answerEl.appendChild(aiBadge);
+            answerEl.appendChild(answerBody);
             answerEl.hidden = false;
             renderCitations(res.data.citations || []);
             renderAlternatives(res.data.alternatives || []);

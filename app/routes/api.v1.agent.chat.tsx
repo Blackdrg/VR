@@ -98,7 +98,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   if (tenant.planTier && !isGrowthOrAbove(tenant.planTier)) {
     return new Response(
       JSON.stringify({
-        error: "Upgrade to Growth ($49/mo) to use the Multi-Turn Shopping Agent.",
+        error: "Answers are unavailable right now.",
       }),
       { status: 403, headers: corsHeaders },
     );

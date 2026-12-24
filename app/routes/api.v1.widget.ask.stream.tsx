@@ -265,8 +265,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           question: rawQuestion,
           productTitle: product?.title ?? "Product",
           productDescription: product?.descriptionText ?? "",
-          variantsSummary: product?.variantsSummary ?? "",
-          selectedVariant: variantId ? `Selected variant ID: ${variantId}` : null,
+          variantsSummary: variantId
+            ? `${product?.variantsSummary ?? ""}\nSelected variant ID: ${variantId}`.trim()
+            : (product?.variantsSummary ?? ""),
           tags: entitlements.canMetafieldsAndPages ? product?.tags : null,
           metafieldsSummary: entitlements.canMetafieldsAndPages
             ? product?.metafieldsSummary

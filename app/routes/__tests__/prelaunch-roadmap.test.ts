@@ -99,7 +99,7 @@ describe("Pre-Launch Roadmap Features", () => {
     expect(mockPrisma.tenant.updateMany).toHaveBeenNthCalledWith(2, {
       where: {
         id: { in: ["t_grace"] },
-        subscriptionStatus: "PAST_DUE",
+        subscriptionStatus: { in: ["PAST_DUE", "TRIALING"] },
       },
       data: {
         subscriptionStatus: "PAUSED",

@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 import prisma from "../app/db.server";
-import { syncShopMetafields } from "../app/services/sync.server";
+import { syncShopLauncherMetafields } from "../app/services/sync.server";
 import { unauthenticated } from "../app/shopify.server";
 
 function isStandaloneSyntheticDomain(shopDomain: string): boolean {
@@ -42,7 +42,7 @@ async function main() {
 
     try {
       const { admin } = await unauthenticated.admin(shop.shopDomain);
-      await syncShopMetafields(admin, shop.shopDomain);
+      await syncShopLauncherMetafields(admin, shop.shopDomain);
       metafieldsSynced++;
     } catch {
       // Offline session may not exist for uninstalled or inactive shops; safe to skip.

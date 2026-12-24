@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmDialog } from "../components/ui";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -288,6 +289,10 @@ export default function SettingsAndBillingPage() {
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [confirmText, setConfirmText] = useState("");
+  const [pendingRemoveMember, setPendingRemoveMember] = useState<{
+    id: string;
+    email: string;
+  } | null>(null);
   const [settingsTab, setSettingsTab] = useState<
     "plan" | "general" | "team" | "data" | "activity"
   >("plan");
@@ -620,12 +625,7 @@ export default function SettingsAndBillingPage() {
                 {m.userId !== data.currentUserId && (
                   <button
                     type="button"
-                    onClick={() =>
-                      fetcher.submit(
-                        { intent: "removeMember", memberId: m.id },
-                        { method: "POST" },
-                      )
-                    }
+                    onClick={() => setPendingRemoveMember({ id: m.id, email: m.email })}
                     style={{
                       padding: "4px 8px",
                       borderRadius: "6px",
@@ -638,6 +638,26 @@ export default function SettingsAndBillingPage() {
                     Remove
                   </button>
                 )}
+                <ConfirmDialog
+                  open={Boolean(pendingRemoveMember)}
+                  title="Remove team member?"
+                  description={
+                    pendingRemoveMember
+                      ? `${pendingRemoveMember.email} will immediately lose access to this workspace.`
+                      : ""
+                  }
+                  confirmLabel="Remove member"
+                  onConfirm={() => {
+                    if (!pendingRemoveMember) return;
+                    const id = pendingRemoveMember.id;
+                    setPendingRemoveMember(null);
+                    fetcher.submit(
+                      { intent: "removeMember", memberId: id },
+                      { method: "POST" },
+                    );
+                  }}
+                  onCancel={() => setPendingRemoveMember(null)}
+                />
               </div>
             ))}
           </div>

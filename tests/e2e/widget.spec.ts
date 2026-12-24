@@ -19,7 +19,6 @@ const MOCK_CONFIG = {
 test.describe("gimik-sdk.js Storefront Widget E2E", () => {
   test("isolates styles inside Shadow DOM and answers via keyboard", async ({
     page,
-    baseURL,
   }) => {
     page.on("console", (msg) => {
       if (msg.type() === "error") console.log("CONSOLE_ERR:", msg.text());
@@ -30,7 +29,6 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
     page.on("response", (res) => {
       if (res.status() >= 400) console.log("HTTP_ERR:", res.status(), res.url());
     });
-    const origin = baseURL!;
     await page.route("**/api/v1/widget/config*", (route) =>
       route.fulfill({
         status: 200,
@@ -73,7 +71,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="faq"
             data-api-base="${BASE}"
           ></div>
-          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -130,7 +128,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-locale="ar"
             data-api-base="${BASE}"
           ></div>
-          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -170,7 +168,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="chat"
             data-api-base="${BASE}"
           ></div>
-          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -218,7 +216,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-theme="light"
             data-api-base="${BASE}"
           ></div>
-          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -279,7 +277,7 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
             data-mode="chat"
             data-api-base="${BASE}"
           ></div>
-          <script src="${BASE}/sdk/gimik-sdk.js" defer></script>
+          <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
         </body>
       </html>
     `);
@@ -294,5 +292,186 @@ test.describe("gimik-sdk.js Storefront Widget E2E", () => {
       "Answered in Pro FAQ fallback mode.",
     );
     expect(agentCalled).toBe(false);
+  });
+});
+
+
+test.describe("Widget Safety & Labels E2E", () => {
+  test("gimik-sdk.js renders AI/Store-approved labels in 6 locales and handles unavailable fallbackEmail", async ({
+    page,
+  }) => {
+    await page.route("**/api/v1/widget/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(MOCK_CONFIG),
+      }),
+    );
+    await page.route("**/api/v1/widget/init", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ token: "eyJ_mock_jwt_token" }),
+      }),
+    );
+
+    let mode = "ai";
+    await page.route("**/api/v1/widget/ask", (route) => {
+      if (mode === "ai") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ answer: "Waterproof up to 30m.", logId: "l1" }),
+        });
+      }
+      if (mode === "approved") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            answer: "Verified by store.",
+            logId: "l2",
+            isMerchantApproved: true,
+          }),
+        });
+      }
+      if (mode === "err_email") {
+        return route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: JSON.stringify({ fallbackEmail: "help@store.test" }),
+        });
+      }
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({}),
+      });
+    });
+
+    await setHtml(
+      page,
+      `<!doctype html><html lang="en"><body>
+        <div data-gimik-key="pk_live_test123" data-product-id="1" data-mode="faq" data-api-base="${BASE}"></div>
+        <script src="${BASE}/sdk/v1/gimik-sdk.js" defer></script>
+      </body></html>`,
+    );
+
+    const widget = page.locator("[data-gimik-mounted='true']");
+    await expect(widget).toBeVisible();
+    const input = widget.getByRole("textbox", { name: "Ask a product question" });
+    const submit = widget.getByRole("button", { name: "Ask" });
+
+    await input.fill("Waterproof?");
+    await submit.click();
+    await expect(widget.locator("[data-gimik-ai-label='true']")).toHaveText("AI-generated answer");
+
+    mode = "approved";
+    await input.fill("Approved?");
+    await submit.click();
+    await expect(widget.locator("[data-gimik-ai-label='true']")).toHaveText("Store-approved answer");
+
+    mode = "err_email";
+    await input.fill("Fail with email");
+    await submit.click();
+    await expect(widget.getByRole("alert")).toContainText("Answers are unavailable right now. (help@store.test)");
+
+    mode = "err_no_email";
+    await input.fill("Fail without email");
+    await submit.click();
+    await expect(widget.getByRole("alert")).toHaveText("Answers are unavailable right now.");
+  });
+
+  test("faq-widget.js renders AI/Store-approved labels and unavailable fallbackEmail", async ({
+    page,
+  }) => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const widgetJs = fs.readFileSync(
+      path.resolve("extensions/faq-widget/assets/faq-widget.js"),
+      "utf8",
+    );
+
+    await page.route("**/apps/faq-buster/config*", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ isEnabled: true, quickChips: [] }),
+      }),
+    );
+
+    let mode = "ai";
+    await page.route("**/apps/faq-buster/ask", (route) => {
+      if (mode === "ai") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ answer: "Machine washable.", logId: "l1" }),
+        });
+      }
+      if (mode === "approved") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            answer: "Store-approved answer body.",
+            logId: "l2",
+            isMerchantApproved: true,
+          }),
+        });
+      }
+      if (mode === "err_email") {
+        return route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({ limitReached: true, fallbackEmail: "help@store.test" }),
+        });
+      }
+      return route.fulfill({
+        status: 503,
+        contentType: "application/json",
+        body: JSON.stringify({}),
+      });
+    });
+
+    await setHtml(
+      page,
+      `<!doctype html><html lang="en"><body>
+        <div class="faq-buster-card" data-product-id="1" data-proxy-base="/apps/faq-buster">
+          <form data-faq-form>
+            <input data-faq-input type="text" />
+            <button data-faq-submit type="submit">Ask</button>
+          </form>
+          <div data-faq-loading hidden></div>
+          <div data-faq-answer-wrap hidden>
+            <div data-faq-answer></div>
+          </div>
+          <div data-faq-fallback hidden></div>
+        </div>
+        <script>${widgetJs}</script>
+      </body></html>`,
+    );
+
+    const input = page.locator("[data-faq-input]");
+    const submit = page.locator("[data-faq-submit]");
+
+    await input.fill("Washable?");
+    await submit.click();
+    await expect(page.locator("[data-gimik-ai-label='true']")).toHaveText("AI-generated answer");
+
+    mode = "approved";
+    await input.fill("Approved?");
+    await submit.click();
+    await expect(page.locator("[data-gimik-ai-label='true']")).toHaveText("Store-approved answer");
+
+    mode = "err_email";
+    await input.fill("Limit email");
+    await submit.click();
+    await expect(page.locator("[data-faq-fallback]")).toContainText("Answers are unavailable right now. (help@store.test)");
+
+    mode = "err_no_email";
+    await input.fill("Limit no email");
+    await submit.click();
+    await expect(page.locator("[data-faq-fallback]")).toHaveText("Answers are unavailable right now.");
   });
 });

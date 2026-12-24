@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmDialog } from "../components/ui";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -390,6 +391,7 @@ export default function ChannelsPage() {
     answer: string;
   } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [confirmRotateOpen, setConfirmRotateOpen] = useState(false);
   const [activeHelpdeskProvider, setActiveHelpdeskProvider] = useState<string>(
     data.helpdesk.provider || "GORGIAS",
   );
@@ -1123,7 +1125,7 @@ export default function ChannelsPage() {
               </button>
               <button
                 type="button"
-                onClick={() => fetcher.submit({ intent: "rotateKey" }, { method: "POST" })}
+                onClick={() => setConfirmRotateOpen(true)}
                 style={{
                   display: "inline-flex",
                   alignItems: "center",
@@ -1141,6 +1143,17 @@ export default function ChannelsPage() {
                 <RefreshCw size={13} />
                 Rotate Key (24h grace)
               </button>
+              <ConfirmDialog
+                open={confirmRotateOpen}
+                title="Rotate publishable key?"
+                description="Your old key will stop working after the 24-hour grace period. Update any storefront embeds before it expires."
+                confirmLabel="Rotate key"
+                onConfirm={() => {
+                  setConfirmRotateOpen(false);
+                  fetcher.submit({ intent: "rotateKey" }, { method: "POST" });
+                }}
+                onCancel={() => setConfirmRotateOpen(false)}
+              />
             </div>
           </section>
 

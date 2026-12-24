@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ConfirmDialog } from "../components/ui";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -406,6 +407,12 @@ export default function KnowledgeAndAiPage() {
   const [tab, setTab] = useState<SubTab>(initialTab);
 
   const fetcher = useFetcher<typeof action>();
+  const [pendingDelete, setPendingDelete] = useState<{
+    intent: "deleteSource" | "deleteChunk";
+    key: "sourceRef" | "chunkId";
+    value: string;
+    label: string;
+  } | null>(null);
   const isBusy = fetcher.state !== "idle";
 
   const [dragOver, setDragOver] = useState(false);
@@ -948,10 +955,12 @@ export default function KnowledgeAndAiPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        fetcher.submit(
-                          { intent: "deleteSource", sourceRef: g.sourceRef },
-                          { method: "POST" },
-                        )
+                        setPendingDelete({
+                          intent: "deleteSource",
+                          key: "sourceRef",
+                          value: g.sourceRef,
+                          label: g.sourceRef,
+                        })
                       }
                       style={{ border: "none", background: "transparent", cursor: "pointer", padding: 0, color: "#dc2626", fontSize: "12px" }}
                     >
@@ -993,10 +1002,12 @@ export default function KnowledgeAndAiPage() {
                     <button
                       type="button"
                       onClick={() =>
-                        fetcher.submit(
-                          { intent: "deleteChunk", chunkId: chunk.id },
-                          { method: "POST" },
-                        )
+                        setPendingDelete({
+                          intent: "deleteChunk",
+                          key: "chunkId",
+                          value: chunk.id,
+                          label: "this knowledge chunk",
+                        })
                       }
                       aria-label="Delete chunk"
                       style={{
@@ -1017,6 +1028,23 @@ export default function KnowledgeAndAiPage() {
         </div>
       )}
 
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="Delete knowledge?"
+        description={
+          pendingDelete
+            ? `This will permanently remove ${pendingDelete.label} from your AI knowledge base.`
+            : ""
+        }
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (!pendingDelete) return;
+          const payload = { intent: pendingDelete.intent, [pendingDelete.key]: pendingDelete.value };
+          setPendingDelete(null);
+          fetcher.submit(payload, { method: "POST" });
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }

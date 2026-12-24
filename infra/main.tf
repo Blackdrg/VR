@@ -86,6 +86,7 @@ locals {
     WIDGET_JWT_SECRET          = "gimik-widget-jwt"
     IP_HASH_SALT               = "gimik-ip-hash-salt"
     CRON_SECRET                = "gimik-cron-secret"
+    CLOUDFLARE_ORIGIN_SECRET   = "gimik-cloudflare-origin-secret"
     GEMINI_API_KEY             = "gimik-gemini-api-key"
     SHOPIFY_API_SECRET         = "gimik-shopify-secret"
     STRIPE_SECRET_KEY          = "gimik-stripe-secret"

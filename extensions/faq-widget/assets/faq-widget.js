@@ -1,6 +1,33 @@
 (function () {
   "use strict";
 
+  var AI_LABEL_I18N = {
+    en: "AI-generated answer",
+    fr: "Réponse générée par IA",
+    de: "KI-generierte Antwort",
+    es: "Respuesta generada por IA",
+    hi: "AI द्वारा जनित उत्तर",
+    ar: "إجابة مُنشأة بالذكاء الاصطناعي",
+  };
+
+  var APPROVED_LABEL_I18N = {
+    en: "Store-approved answer",
+    fr: "Réponse approuvée par la boutique",
+    de: "Vom Shop bestätigte Antwort",
+    es: "Respuesta aprobada por la tienda",
+    hi: "स्टोर द्वारा अनुमोदित उत्तर",
+    ar: "إجابة معتمدة من المتجر",
+  };
+
+  var UNAVAILABLE_I18N = {
+    en: "Answers are unavailable right now.",
+    es: "Las respuestas no están disponibles en este momento.",
+    fr: "Les réponses ne sont pas disponibles pour le moment.",
+    de: "Antworten sind derzeit nicht verfügbar.",
+    hi: "अभी उत्तर उपलब्ध नहीं हैं।",
+    ar: "الإجابات غير متاحة حاليًا.",
+  };
+
   function reportClientError(tag, err) {
     try {
       var dsn =
@@ -263,26 +290,41 @@
             if (formEl) formEl.style.display = "none";
             if (chipsEl) chipsEl.style.display = "none";
             if (fallbackEl) {
-              fallbackEl.textContent =
-                "Have a question? Contact us at " +
-                (data.fallbackEmail || "support") +
-                ".";
+              var lang = (document.documentElement.lang || "en").slice(0, 2).toLowerCase();
+              var msg = UNAVAILABLE_I18N[lang] || UNAVAILABLE_I18N.en;
+              if (data.fallbackEmail) msg += " (" + data.fallbackEmail + ")";
+              fallbackEl.textContent = msg;
               fallbackEl.hidden = false;
             }
             return;
           }
 
           if (!result.ok || !data.answer) {
+            var errLang = (document.documentElement.lang || "en").slice(0, 2).toLowerCase();
             if (fallbackEl) {
-              fallbackEl.textContent =
-                data.error || "Unable to answer right now. Please try again.";
+              var errMsg = UNAVAILABLE_I18N[errLang] || UNAVAILABLE_I18N.en;
+              if (data.fallbackEmail) errMsg += " (" + data.fallbackEmail + ")";
+              fallbackEl.textContent = errMsg;
               fallbackEl.hidden = false;
             }
             return;
           }
 
           currentLogId = data.logId || null;
-          if (answerEl) answerEl.textContent = data.answer;
+          if (answerEl) {
+            var aiLang = (document.documentElement.lang || "en").slice(0, 2).toLowerCase();
+            answerEl.textContent = "";
+            var aiBadge = document.createElement("div");
+            aiBadge.setAttribute("data-gimik-ai-label", "true");
+            aiBadge.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;";
+            aiBadge.textContent = data.isMerchantApproved
+              ? (APPROVED_LABEL_I18N[aiLang] || APPROVED_LABEL_I18N.en)
+              : (AI_LABEL_I18N[aiLang] || AI_LABEL_I18N.en);
+            var answerBody = document.createElement("div");
+            answerBody.textContent = data.answer;
+            answerEl.appendChild(aiBadge);
+            answerEl.appendChild(answerBody);
+          }
           if (alternativesEl) {
             alternativesEl.innerHTML = "";
             if (Array.isArray(data.alternatives) && data.alternatives.length > 0) {
