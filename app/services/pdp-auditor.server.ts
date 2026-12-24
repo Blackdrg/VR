@@ -1,5 +1,56 @@
 import dns from "node:dns";
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
+
+export async function fetchWithPinnedDns(
+  url: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  const parsed = new URL(url);
+  const ips = await assertPublicDns(parsed.hostname);
+  const pinnedIp = ips[0];
+  const family = net.isIPv6(pinnedIp) ? 6 : 4;
+  const mod = parsed.protocol === "https:" ? https : http;
+
+  return new Promise<Response>((resolve, reject) => {
+    const req = mod.request(
+      parsed,
+      {
+        method: init.method || "GET",
+        headers: init.headers as Record<string, string> | undefined,
+        lookup: (_host, _opts, cb) => {
+          cb(null, pinnedIp, family);
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (c: Buffer) => chunks.push(c));
+        res.on("end", () => {
+          const headers = new Headers();
+          for (const [k, v] of Object.entries(res.headers)) {
+            if (Array.isArray(v)) {
+              for (const item of v) headers.append(k, item);
+            } else if (v !== undefined) {
+              headers.set(k, v);
+            }
+          }
+          resolve(
+            new Response(Buffer.concat(chunks), {
+              status: res.statusCode ?? 200,
+              headers,
+            }),
+          );
+        });
+      },
+    );
+    req.on("error", reject);
+    if (init.body) {
+      req.write(init.body);
+    }
+    req.end();
+  });
+}
 import { GoogleGenAI } from "@google/genai";
 import {
   generateGroundedAnswer,
@@ -306,8 +357,7 @@ async function safeFetchPublicUrl(
 ): Promise<Response> {
   let currentUrl = initialUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    await assertPublicDns(currentUrl.hostname);
-    const res = await fetch(currentUrl.toString(), {
+    const res = await fetchWithPinnedDns(currentUrl.toString(), {
       method: "GET",
       redirect: "manual",
       headers,
