@@ -111,7 +111,16 @@ export default function StandaloneLoginPage() {
             name="email"
             required
             placeholder="founder@mystore.com"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{
+              width: "100%",
+              padding: "10px 12px",
+              marginTop: "4px",
+              border: "1px solid var(--gimik-border)",
+              borderRadius: "var(--gimik-radius-sm)",
+              background: "var(--gimik-surface)",
+              color: "var(--gimik-ink)",
+              boxSizing: "border-box",
+            }}
           />
         </label>
 

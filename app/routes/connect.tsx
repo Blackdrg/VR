@@ -228,7 +228,7 @@ export default function ConnectStorePage() {
       >
         <label>
           Owner Email
-          <input name="ownerEmail" type="email" required placeholder="founder@acme.com" style={{ width: "100%", padding: "8px", marginTop: "4px" }} />
+          <input name="ownerEmail" type="email" required placeholder="founder@acme.com" style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }} />
         </label>
 
         <label>
@@ -237,7 +237,7 @@ export default function ConnectStorePage() {
             name="storeName"
             required
             placeholder="Acme Outdoor Gear"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
         </label>
 
@@ -245,7 +245,7 @@ export default function ConnectStorePage() {
           Platform
           <select
             name="platform"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           >
             <option value="WOOCOMMERCE">WooCommerce (REST API v3)</option>
             <option value="BIGCOMMERCE">BigCommerce (Catalog API v3)</option>
@@ -260,7 +260,7 @@ export default function ConnectStorePage() {
             type="url"
             required
             placeholder="https://store.example.com"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
         </label>
 
@@ -270,7 +270,7 @@ export default function ConnectStorePage() {
             name="allowedOrigin"
             type="url"
             placeholder="https://store.example.com"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
         </label>
 
@@ -279,7 +279,7 @@ export default function ConnectStorePage() {
           <input
             name="apiKeyOrToken"
             placeholder="ck_... or BigCommerce token or JSON feed URL"
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
         </label>
 
@@ -289,7 +289,7 @@ export default function ConnectStorePage() {
             name="apiSecret"
             type="password"
             placeholder="cs_..."
-            style={{ width: "100%", padding: "8px", marginTop: "4px" }}
+            style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
         </label>
 
