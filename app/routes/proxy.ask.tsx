@@ -217,6 +217,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return jsonResponse({
       answer: cacheLookup.answerText,
       cached: true,
+      isMerchantApproved: Boolean(cacheLookup.isMerchantApproved),
       logId: log.id,
       ...(alternatives.length > 0 ? { alternatives } : {}),
     });
@@ -358,6 +359,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return jsonResponse({
     answer: aiResult.answer,
     cached: false,
+    isMerchantApproved: false,
     wasFallback: aiResult.wasFallback,
     logId: log.id,
     ...(alternatives.length > 0 ? { alternatives } : {}),

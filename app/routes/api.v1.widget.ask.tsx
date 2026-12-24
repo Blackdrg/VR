@@ -212,6 +212,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       JSON.stringify({
         answer: cacheLookup.answerText,
         cached: true,
+        isMerchantApproved: Boolean(cacheLookup.isMerchantApproved),
         logId: log.id,
         ...(alternatives.length > 0 ? { alternatives } : {}),
       }),
@@ -321,6 +322,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       JSON.stringify({
         answer: `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`,
         cached: false,
+      isMerchantApproved: false,
         wasFallback: true,
       }),
       { status: 200, headers: corsHeaders },
@@ -377,6 +379,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     JSON.stringify({
       answer: aiResult.answer,
       cached: false,
+      isMerchantApproved: false,
       wasFallback: aiResult.wasFallback,
       logId: log.id,
       ...(alternatives.length > 0 ? { alternatives } : {}),

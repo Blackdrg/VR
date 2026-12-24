@@ -377,6 +377,7 @@ describe("api.v1.widget.ask", () => {
     expect(body).toEqual({
       answer: "Ships in 2 days.",
       cached: true,
+      isMerchantApproved: false,
       logId: "log_1",
     });
   });

@@ -313,17 +313,16 @@
           currentLogId = data.logId || null;
           if (answerEl) {
             var aiLang = (document.documentElement.lang || "en").slice(0, 2).toLowerCase();
-            answerEl.textContent = "";
+            var existingBadge = answerEl.parentNode && answerEl.parentNode.querySelector("[data-gimik-ai-label='true']");
+            if (existingBadge && existingBadge.parentNode) existingBadge.parentNode.removeChild(existingBadge);
             var aiBadge = document.createElement("div");
             aiBadge.setAttribute("data-gimik-ai-label", "true");
             aiBadge.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;";
             aiBadge.textContent = data.isMerchantApproved
               ? (APPROVED_LABEL_I18N[aiLang] || APPROVED_LABEL_I18N.en)
               : (AI_LABEL_I18N[aiLang] || AI_LABEL_I18N.en);
-            var answerBody = document.createElement("div");
-            answerBody.textContent = data.answer;
-            answerEl.appendChild(aiBadge);
-            answerEl.appendChild(answerBody);
+            if (answerEl.parentNode) answerEl.parentNode.insertBefore(aiBadge, answerEl);
+            answerEl.textContent = data.answer;
           }
           if (alternativesEl) {
             alternativesEl.innerHTML = "";
