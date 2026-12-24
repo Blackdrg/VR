@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../components/ui";
+import { SaveBar } from "../components/SaveBar";
+import { FieldError } from "../components/FieldError";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -391,6 +393,7 @@ export default function ChannelsPage() {
     answer: string;
   } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [channelsDirty, setChannelsDirty] = useState(false);
   const [confirmRotateOpen, setConfirmRotateOpen] = useState(false);
   const [activeHelpdeskProvider, setActiveHelpdeskProvider] = useState<string>(
     data.helpdesk.provider || "GORGIAS",
@@ -1534,6 +1537,17 @@ export default function ChannelsPage() {
           </GrowthUpsellPreview>
         );
       })()}
+      <FieldError message={fetcher.data && !fetcher.data.ok ? fetcher.data.message : null} />
+      <SaveBar
+        shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+        dirty={channelsDirty}
+        saving={fetcher.state !== "idle"}
+        onSave={() => {
+          setChannelsDirty(false);
+          fetcher.submit({ intent: "saveWidget" }, { method: "POST" });
+        }}
+        onDiscard={() => setChannelsDirty(false)}
+      />
     </div>
   );
 }

@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../components/ui";
+import { SaveBar } from "../components/SaveBar";
+import { FieldError } from "../components/FieldError";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -289,6 +291,8 @@ export default function SettingsAndBillingPage() {
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [confirmText, setConfirmText] = useState("");
+  const [settingsDirty, setSettingsDirty] = useState(false);
+  const [supportEmailInput, setSupportEmailInput] = useState(data.supportEmail ?? "");
   const [pendingRemoveMember, setPendingRemoveMember] = useState<{
     id: string;
     email: string;
@@ -852,6 +856,20 @@ export default function SettingsAndBillingPage() {
           )}
         </section>
       )}
+      <FieldError message={fetcher.data && !fetcher.data.ok ? fetcher.data.message : null} />
+      <SaveBar
+        shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+        dirty={settingsDirty}
+        saving={fetcher.state !== "idle"}
+        onSave={() => {
+          setSettingsDirty(false);
+          fetcher.submit({ intent: "saveGeneral", supportEmail: supportEmailInput }, { method: "POST" });
+        }}
+        onDiscard={() => {
+          setSupportEmailInput(data.supportEmail ?? "");
+          setSettingsDirty(false);
+        }}
+      />
     </div>
   );
 }
