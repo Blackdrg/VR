@@ -26,3 +26,24 @@ test.describe("Public Landing Page", () => {
     await expect(page.locator("#roi")).toContainText("2,520");
   });
 });
+
+
+  test("mobile menu toggles at 375px and no horizontal overflow on /, /audit, /login, /connect", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    await page.goto("/");
+    const menuBtn = page.getByRole("button", { name: "Menu" });
+    await expect(menuBtn).toBeVisible();
+    await menuBtn.click();
+    await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+
+    for (const route of ["/", "/audit", "/login", "/connect"]) {
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `Horizontal overflow on ${route}`).toBe(false);
+    }
+  });

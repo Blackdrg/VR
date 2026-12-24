@@ -53,9 +53,12 @@ export default function LandingPage() {
   const [demoReply, setDemoReply] = useState(DEMO_QA["Is this jacket waterproof?"]);
   const [monthlyTraffic, setMonthlyTraffic] = useState(25000);
   const [ticketCost, setTicketCost] = useState(6);
+  const [questionRatePct, setQuestionRatePct] = useState(3.5);
+  const [deflectionRatePct, setDeflectionRatePct] = useState(72);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const estimatedQuestions = Math.round(monthlyTraffic * 0.035);
-  const deflectedTickets = Math.round(estimatedQuestions * 0.72);
+  const estimatedQuestions = Math.round(monthlyTraffic * (questionRatePct / 100));
+  const deflectedTickets = Math.round(estimatedQuestions * (deflectionRatePct / 100));
   const monthlySavings = deflectedTickets * ticketCost;
 
   const runDemo = (q: string) => {
@@ -76,7 +79,19 @@ export default function LandingPage() {
           <span className={styles.brandMark}>G</span>
           <span>Gimik AI</span>
         </div>
-        <nav className={styles.navLinks}>
+        <button
+          type="button"
+          className={styles.mobileMenuBtn}
+          aria-expanded={mobileMenuOpen}
+          aria-controls="gimik-public-nav"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+        >
+          {mobileMenuOpen ? "Close" : "Menu"}
+        </button>
+        <nav
+          id="gimik-public-nav"
+          className={`${styles.navLinks} ${mobileMenuOpen ? styles.navLinksOpen : ""}`}
+        >
           <a href="/audit">Free PDP Auditor</a>
           <a href="#compare">vs. Chatbots</a>
           <a href="#demo">Live Demo</a>
@@ -99,7 +114,7 @@ export default function LandingPage() {
             Plug the conversion leak right below your Add to Cart button
           </h1>
           <p className={styles.lead}>
-            Corner chat bubbles get ignored by ~95% of shoppers and create support tickets. Gimik AI
+            Corner chat bubbles are often ignored on product pages and create support tickets. Gimik AI
             sits inline on your Product Page—answering sizing, compatibility &amp; shipping doubts,
             injecting FAQPage SEO schema, and rescuing disqualifying questions with alternative
             products.
@@ -210,7 +225,7 @@ export default function LandingPage() {
         {/* Interactive Live Widget Demo */}
         <section id="demo" className={styles.section}>
           <div className={styles.sectionHeader}>
-            <h2>Interactive PDP Widget Preview</h2>
+              <h2>Example Widget Preview</h2>
             <p>
               Click any chip or ask a question to see grounded, policy-cited answers with Shadow DOM
               isolation.
@@ -272,6 +287,28 @@ export default function LandingPage() {
           </div>
           <div className={styles.roiGrid}>
             <div className={styles.roiControls}>
+              <label className={styles.sliderField}>
+                <span>Question rate assumption (%): <strong>{questionRatePct}%</strong></span>
+                <input
+                  type="number"
+                  min={0.5}
+                  max={25}
+                  step={0.5}
+                  value={questionRatePct}
+                  onChange={(e) => setQuestionRatePct(Number(e.target.value) || 0)}
+                />
+              </label>
+              <label className={styles.sliderField}>
+                <span>Deflection rate assumption (%): <strong>{deflectionRatePct}%</strong></span>
+                <input
+                  type="number"
+                  min={10}
+                  max={100}
+                  step={1}
+                  value={deflectionRatePct}
+                  onChange={(e) => setDeflectionRatePct(Number(e.target.value) || 0)}
+                />
+              </label>
               <label className={styles.sliderField}>
                 <span>
                   Monthly PDP Visitors: <strong>{monthlyTraffic.toLocaleString()}</strong>

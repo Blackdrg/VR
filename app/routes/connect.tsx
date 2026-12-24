@@ -38,7 +38,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (parsedUrl.protocol !== "https:" && parsedUrl.protocol !== "http:") {
       return { error: "Please enter a valid https:// Store URL." };
     }
-    parsedHost = parsedUrl.host;
+    parsedHost = parsedUrl.host.toLowerCase();
+    // Shopify installs look shops up by this domain, so it must not be claimable here
+    if (/\.myshopify\.com\.?(:\d+)?$/.test(parsedHost)) {
+      return {
+        error: "Shopify stores connect by installing the app from Shopify.",
+      };
+    }
   } catch {
     return { error: "Please enter a valid https:// Store URL." };
   }
@@ -129,7 +135,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     publishableKey,
     webhookSecret,
     webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(parsedHost)}`,
-    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/gimik-sdk.js" defer></script>`,
+    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/sdk/v1/gimik-sdk.js" defer></script>`,
   };
 };
 

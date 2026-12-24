@@ -133,20 +133,34 @@ describe("Security & Wiring Regressions", () => {
     mockDnsLookup.mockResolvedValueOnce([{ address: "10.0.0.8", family: 4 }]);
     await expect(assertPublicDns("rebind.attacker.com")).rejects.toThrow(/Private/i);
 
-    const fetchSpy = vi
-      .spyOn(globalThis, "fetch")
-      .mockResolvedValueOnce(
-        new Response(null, {
-          status: 302,
-          headers: { Location: "http://169.254.169.254/computeMetadata/v1/" },
-        }),
-      );
+    const https = (await import("node:https")).default;
+    const { EventEmitter } = await import("node:events");
+    const requested: string[] = [];
+    const fetchSpy = vi.spyOn(https, "request").mockImplementation(((
+      url: URL,
+      _options: unknown,
+      onResponse: (res: unknown) => void,
+    ) => {
+      requested.push(url.hostname);
+      const res = Object.assign(new EventEmitter(), {
+        statusCode: 302,
+        headers: { location: "http://169.254.169.254/computeMetadata/v1/" },
+      });
+      return Object.assign(new EventEmitter(), {
+        write: () => true,
+        end: () => {
+          onResponse(res);
+          res.emit("end");
+        },
+      });
+    }) as never);
 
     try {
       const valid = validatePublicProductUrl("https://evil.example.com/products/bag");
       expect(valid.ok).toBe(true);
       if (valid.ok) {
         await expect(fetchAndExtractProductPage(valid.url)).rejects.toThrow(/Private/i);
+        expect(requested).not.toContain("169.254.169.254");
       }
     } finally {
       fetchSpy.mockRestore();

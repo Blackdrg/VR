@@ -3,54 +3,78 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 
+const PINNED_MAX_BYTES = 1_048_576;
+const PINNED_DEFAULT_TIMEOUT_MS = 5_000;
+
 export async function fetchWithPinnedDns(
   url: string,
   init: RequestInit = {},
 ): Promise<Response> {
   const parsed = new URL(url);
-  const ips = await assertPublicDns(parsed.hostname);
-  const pinnedIp = ips[0];
+  const [pinnedIp] = await resolvePublicAddresses(parsed.hostname);
   const family = net.isIPv6(pinnedIp) ? 6 : 4;
   const mod = parsed.protocol === "https:" ? https : http;
+  const headers = Object.fromEntries(new Headers(init.headers));
+  headers["accept-encoding"] = "identity";
+  const body = typeof init.body === "string" ? init.body : null;
+  if (body !== null) headers["content-length"] = String(Buffer.byteLength(body));
 
   return new Promise<Response>((resolve, reject) => {
     const req = mod.request(
       parsed,
       {
         method: init.method || "GET",
-        headers: init.headers as Record<string, string> | undefined,
-        lookup: (_host, _opts, cb) => {
-          cb(null, pinnedIp, family);
+        headers,
+        signal: init.signal ?? AbortSignal.timeout(PINNED_DEFAULT_TIMEOUT_MS),
+        // Node asks for a list when address-family auto selection is on
+        lookup: (_host, options, cb) => {
+          if (options.all) cb(null, [{ address: pinnedIp, family }]);
+          else cb(null, pinnedIp, family);
         },
       },
       (res) => {
         const chunks: Buffer[] = [];
-        res.on("data", (c: Buffer) => chunks.push(c));
-        res.on("end", () => {
-          const headers = new Headers();
-          for (const [k, v] of Object.entries(res.headers)) {
-            if (Array.isArray(v)) {
-              for (const item of v) headers.append(k, item);
-            } else if (v !== undefined) {
-              headers.set(k, v);
+        let size = 0;
+        let settled = false;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          try {
+            const out = new Headers();
+            for (const [k, v] of Object.entries(res.headers)) {
+              for (const item of [v ?? []].flat()) out.append(k, item);
             }
+            const status = res.statusCode ?? 502;
+            const bodyless = [101, 103, 204, 205, 304].includes(status);
+            resolve(
+              new Response(bodyless ? null : Buffer.concat(chunks), {
+                status,
+                headers: out,
+              }),
+            );
+          } catch (err) {
+            reject(err);
           }
-          resolve(
-            new Response(Buffer.concat(chunks), {
-              status: res.statusCode ?? 200,
-              headers,
-            }),
-          );
+        };
+        res.on("data", (chunk: Buffer) => {
+          if (settled) return;
+          chunks.push(chunk.subarray(0, PINNED_MAX_BYTES - size));
+          size += chunk.length;
+          if (size >= PINNED_MAX_BYTES) {
+            finish();
+            res.destroy();
+          }
         });
+        res.on("end", finish);
+        res.on("error", reject);
       },
     );
     req.on("error", reject);
-    if (init.body) {
-      req.write(init.body);
-    }
+    if (body !== null) req.write(body);
     req.end();
   });
 }
+
 import { GoogleGenAI } from "@google/genai";
 import {
   generateGroundedAnswer,
@@ -129,12 +153,16 @@ export function isPrivateOrReservedIp(rawIp: string): boolean {
  * (prevents DNS rebinding / nip.io SSRF).
  */
 export async function assertPublicDns(hostname: string): Promise<void> {
+  await resolvePublicAddresses(hostname);
+}
+
+async function resolvePublicAddresses(hostname: string): Promise<string[]> {
   const cleanHost = hostname.toLowerCase().replace(/^\[|\]$/g, "");
   if (net.isIP(cleanHost)) {
     if (isPrivateOrReservedIp(cleanHost)) {
       throw new Error("Private or local network URLs cannot be audited.");
     }
-    return;
+    return [cleanHost];
   }
 
   let records: Array<{ address: string }>;
@@ -151,6 +179,7 @@ export async function assertPublicDns(hostname: string): Promise<void> {
       throw new Error("Private or local network URLs cannot be audited.");
     }
   }
+  return records.map((rec) => rec.address);
 }
 
 /**

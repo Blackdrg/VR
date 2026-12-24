@@ -35,6 +35,7 @@ import { requireDashboardAuth } from "../services/auth.server";
 import {
   getCapForPlan,
   getManagedPricingUrl,
+  syncShopSubscription,
 } from "../services/billing.server";
 import { authenticate } from "../shopify.server";
 import { SESSION_COOKIE_NAME } from "../utils/auth-context.server";
@@ -123,6 +124,11 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
 
   const adminCtx = await authenticate.admin(request);
   const shopDomain = adminCtx?.session?.shop || "";
+  if (adminCtx?.admin && shopDomain) {
+    await syncShopSubscription(adminCtx.admin, shopDomain).catch((err) => {
+      console.error("syncShopSubscription_failed", err instanceof Error ? err.message : String(err));
+    });
+  }
   const shopRecord =
     shopDomain && typeof prisma.shop?.findUnique === "function"
       ? await prisma.shop

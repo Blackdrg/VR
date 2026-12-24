@@ -404,7 +404,7 @@ test("faq-widget.js shows the answer with the AI label", async ({ page }) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/") return route.fulfill({ contentType: "text/html", body: HTML });
     if (path === "/faq-widget.js")
-      return route.fulfill({ contentType: "application/javascript", body: SCRIPT });
+      return route.fulfill({ contentType: "application/javascript; charset=utf-8", body: SCRIPT });
     if (path === "/apps/faq-buster/config") return route.fulfill({ json: { isEnabled: true } });
     if (path === "/apps/faq-buster/ask")
       return route.fulfill({ json: { answer: "Yes, it is waterproof." } });
@@ -419,4 +419,64 @@ test("faq-widget.js shows the answer with the AI label", async ({ page }) => {
   await expect(page.locator("[data-gimik-ai-label='true']")).toBeVisible();
   expect(errors).toEqual([]);
 });
+});
+
+
+test("both widgets render AI and Store-approved labels in en, fr, de, es, hi, ar", async ({
+  page,
+}) => {
+  const ORIGIN = "http://widget.test";
+  const SCRIPT = readFileSync("extensions/faq-widget/assets/faq-widget.js", "utf8");
+  const HTML = `<!doctype html><html lang="en"><body>
+<div class="faq-buster-card" data-product-id="1" data-proxy-base="/apps/faq-buster">
+  <form data-faq-form>
+    <input data-faq-input aria-label="Ask a product question">
+    <button type="submit" data-faq-submit>Ask</button>
+  </form>
+  <div data-faq-loading hidden></div>
+  <div data-faq-answer-wrap hidden><p data-faq-answer></p></div>
+  <p data-faq-fallback hidden></p>
+</div>
+<script src="/faq-widget.js" defer></script></body></html>`;
+  const expected = [
+    ["en", "AI-generated answer", "Store-approved answer"],
+    ["fr", "Réponse générée par IA", "Réponse approuvée par la boutique"],
+    ["de", "KI-generierte Antwort", "Vom Shop bestätigte Antwort"],
+    ["es", "Respuesta generada por IA", "Respuesta aprobada por la tienda"],
+    ["hi", "AI द्वारा जनित उत्तर", "स्टोर द्वारा अनुमोदित उत्तर"],
+    ["ar", "إجابة مُنشأة بالذكاء الاصطناعي", "إجابة معتمدة من المتجر"],
+  ] as const;
+
+  let approved = false;
+  await page.route(`${ORIGIN}/**`, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/faq-widget.js")
+      return route.fulfill({ contentType: "application/javascript; charset=utf-8", body: SCRIPT });
+    if (path === "/apps/faq-buster/config") return route.fulfill({ json: { isEnabled: true } });
+    if (path === "/apps/faq-buster/ask")
+      return route.fulfill({
+        json: { answer: "Answer body", isMerchantApproved: approved },
+      });
+    return route.fulfill({ status: 404, body: "" });
+  });
+
+  for (const [locale, aiLabel, approvedLabel] of expected) {
+    await page.route(`${ORIGIN}/${locale}`, (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: HTML.replace('<html lang="en">', `<html lang="${locale}">`),
+      }),
+    );
+
+    approved = false;
+    await page.goto(`${ORIGIN}/${locale}`);
+    await page.getByRole("textbox", { name: "Ask a product question" }).fill("Q?");
+    await page.getByRole("button", { name: "Ask" }).click();
+    await expect(page.locator("[data-gimik-ai-label='true']")).toHaveText(aiLabel);
+
+    approved = true;
+    await page.getByRole("textbox", { name: "Ask a product question" }).fill("Q2?");
+    await page.getByRole("button", { name: "Ask" }).click();
+    await expect(page.locator("[data-gimik-ai-label='true']")).toHaveText(approvedLabel);
+  }
 });

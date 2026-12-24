@@ -46,8 +46,8 @@ describe("Real Postgres DB Integration", () => {
     const tenant = await prisma.tenant.findUnique({ where: { id: tenantId! } });
     expect(tenant).not.toBeNull();
     expect(tenant?.publishableKey).toMatch(/^pk_live_/);
-    expect(tenant?.planTier).toBe("PRO");
-    expect(tenant?.subscriptionStatus).toBe("ACTIVE");
+    expect(tenant?.planTier).toBe("FREE");
+    expect(tenant?.subscriptionStatus).toBe("PAUSED");
   });
 
   it("allows a linked Shopify shop to save settings, rotate key, and add knowledge", async () => {
@@ -115,6 +115,8 @@ describe("Real Postgres DB Integration", () => {
 
     const shop = await ensureShopRecord(domain);
     if (shop.tenantId) createdTenantIds.push(shop.tenantId);
+    const { updateShopPlanTier } = await import("../billing.server");
+    await updateShopPlanTier(shop.id, "PRO");
 
     const decision = await resolveExecutionMode(shop.tenantId!, 1);
     expect(decision.mode).toBe("FULL_AI");
@@ -214,3 +216,12 @@ describe("Real Postgres DB Integration", () => {
 
     await prisma.conversation.deleteMany({ where: { tenantId: { in: [t1.id, t2.id] } } });
   });
+
+it("leaves no orphan tenants after concurrent Shopify installs", async () => {
+  const domain = `${testPrefix}-orphans.myshopify.com`;
+  await Promise.all(Array.from({ length: 5 }, () => ensureShopRecord(domain)));
+  const tenants = await prisma.tenant.findMany({ where: { name: domain } });
+  expect(tenants).toHaveLength(1);
+  await prisma.shop.deleteMany({ where: { shopDomain: domain } });
+  await prisma.tenant.deleteMany({ where: { name: domain } });
+});

@@ -104,28 +104,27 @@ export async function ensureShopRecord(shopDomain: string) {
     return existing;
   }
 
-  let tenantId: string | undefined;
-  if (!isStandaloneSyntheticDomain(shopDomain)) {
-    const tenant = await prisma.tenant.create({
-      data: {
-        name: shopDomain,
-        planTier: "PRO",
-        monthlyQuestionCap: PRO_MONTHLY_CAP,
-        publishableKey: generatePublishableKey(),
-        paymentProvider: "SHOPIFY",
-        subscriptionStatus: "ACTIVE",
-      },
-    });
-    tenantId = tenant.id;
-  }
-
   try {
+    const isStandalone = isStandaloneSyntheticDomain(shopDomain);
     return await prisma.shop.create({
       data: {
         shopDomain,
-        ...(tenantId ? { tenantId } : {}),
-        planTier: "PRO",
-        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        ...(isStandalone
+          ? {}
+          : {
+              tenant: {
+                create: {
+                  name: shopDomain,
+                  planTier: "FREE",
+                  monthlyQuestionCap: 0,
+                  publishableKey: generatePublishableKey(),
+                  paymentProvider: "SHOPIFY",
+                  subscriptionStatus: "PAUSED",
+                },
+              },
+            }),
+        planTier: isStandalone ? "PRO" : "PAUSED",
+        monthlyQuestionCap: isStandalone ? PRO_MONTHLY_CAP : 0,
         widgetConfig: {
           create: {},
         },
@@ -470,7 +469,11 @@ export async function syncShopSubscription(
 ): Promise<PlanTier | "PAUSED"> {
   const shop = await ensureShopRecord(shopDomain);
   const res = await admin.graphql(ACTIVE_SUBSCRIPTIONS_QUERY);
+  if (!res.ok) {
+    return (shop.planTier as PlanTier | "PAUSED") || "PAUSED";
+  }
   const json = (await res.json()) as {
+    errors?: Array<{ message?: string }>;
     data?: {
       currentAppInstallation?: {
         activeSubscriptions?: Array<{
@@ -481,18 +484,24 @@ export async function syncShopSubscription(
       };
     };
   };
+  if (
+    json.errors?.length ||
+    !json.data?.currentAppInstallation ||
+    !Array.isArray(json.data.currentAppInstallation.activeSubscriptions)
+  ) {
+    return (shop.planTier as PlanTier | "PAUSED") || "PAUSED";
+  }
 
-  const subs = json.data?.currentAppInstallation?.activeSubscriptions ?? [];
-  const activeSub = subs.find(
-    (sub) => sub.status?.toUpperCase() === "ACTIVE",
-  );
+  const subs = json.data.currentAppInstallation.activeSubscriptions;
+  const activeSub = subs.find((sub) => {
+    const s = sub.status?.toUpperCase();
+    return s === "ACTIVE" || s === "TRIALING";
+  });
   const targetTier: PlanTier | "PAUSED" = activeSub
     ? resolvePlanFromName(activeSub.name)
     : "PAUSED";
 
-  if (shop.planTier !== targetTier) {
-    await updateShopPlanTier(shop.id, targetTier);
-  }
+  await updateShopPlanTier(shop.id, targetTier);
 
   return targetTier;
 }
