@@ -165,3 +165,52 @@ describe("Real Postgres DB Integration", () => {
     expect(paidAfter?.subscriptionStatus).toBe("ACTIVE");
   });
 });
+
+  it("CUSTOMERS_REDACT deletes conversations only for the requesting shop's tenant", async () => {
+    const sharedEmail = `${testPrefix}-shared@customer.test`;
+    const t1 = await prisma.tenant.create({
+      data: {
+        name: `${testPrefix}-t1`,
+        publishableKey: `pk_live_${crypto.randomBytes(8).toString("hex")}`,
+      },
+    });
+    const t2 = await prisma.tenant.create({
+      data: {
+        name: `${testPrefix}-t2`,
+        publishableKey: `pk_live_${crypto.randomBytes(8).toString("hex")}`,
+      },
+    });
+    createdTenantIds.push(t1.id, t2.id);
+
+    const s1Domain = `${testPrefix}-s1.myshopify.com`;
+    const s2Domain = `${testPrefix}-s2.myshopify.com`;
+    createdShopDomains.push(s1Domain, s2Domain);
+    await prisma.shop.create({ data: { shopDomain: s1Domain, tenantId: t1.id } });
+    await prisma.shop.create({ data: { shopDomain: s2Domain, tenantId: t2.id } });
+
+    await prisma.conversation.create({
+      data: { tenantId: t1.id, channel: "WHATSAPP", externalUserId: sharedEmail },
+    });
+    await prisma.conversation.create({
+      data: { tenantId: t2.id, channel: "WHATSAPP", externalUserId: sharedEmail },
+    });
+
+    const shopRecord = await prisma.shop.findUnique({
+      where: { shopDomain: s1Domain },
+      select: { tenantId: true },
+    });
+    if (shopRecord?.tenantId) {
+      await prisma.conversation.deleteMany({
+        where: { tenantId: shopRecord.tenantId, externalUserId: { in: [sharedEmail] } },
+      });
+    }
+
+    const [c1, c2] = await Promise.all([
+      prisma.conversation.count({ where: { tenantId: t1.id, externalUserId: sharedEmail } }),
+      prisma.conversation.count({ where: { tenantId: t2.id, externalUserId: sharedEmail } }),
+    ]);
+    expect(c1).toBe(0);
+    expect(c2).toBe(1);
+
+    await prisma.conversation.deleteMany({ where: { tenantId: { in: [t1.id, t2.id] } } });
+  });

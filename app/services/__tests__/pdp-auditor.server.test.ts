@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   auditProductPageWithGemini,
   buildHeuristicAudit,
@@ -59,3 +59,16 @@ describe("pdp-auditor.server", () => {
     }
   });
 });
+
+  it("blocks DNS rebinding when second lookup returns a private IP", async () => {
+    const dns = await import("node:dns");
+    const spy = vi
+      .spyOn(dns.default.promises, "lookup")
+      .mockResolvedValueOnce([{ address: "93.184.216.34", family: 4 }] as never)
+      .mockResolvedValueOnce([{ address: "127.0.0.1", family: 4 }] as never);
+
+    const { assertPublicDns } = await import("../pdp-auditor.server");
+    await expect(assertPublicDns("rebind.example.com")).resolves.toBeUndefined();
+    await expect(assertPublicDns("rebind.example.com")).rejects.toThrow(/private|reserved|SSRF/i);
+    spy.mockRestore();
+  });

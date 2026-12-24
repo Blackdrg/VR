@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ConfirmDialog } from "../components/ui";
+import { fetchWithPinnedDns } from "../services/pdp-auditor.server";
 import { SaveBar } from "../components/SaveBar";
 import { FieldError } from "../components/FieldError";
 import type {
@@ -303,9 +304,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return { ok: false, message: urlCheck.error };
     }
     try {
-      const res = await fetch(urlCheck.url.toString(), {
+      const res = await fetchWithPinnedDns(urlCheck.url.toString(), {
         method: "HEAD",
-        redirect: "manual",
         signal: AbortSignal.timeout(5000),
       });
       return {
