@@ -53,13 +53,27 @@ jobs:
 
   docker-health:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gimik
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t gimik-app:ci .
       - name: Verify /health (200) and /auth/dev-login (404) in production mode
         run: |
-          docker run -d --name gimik-ci -p 8080:8080 \
+          docker run -d --name gimik-ci --network host \
             -e NODE_ENV=production \
             -e PORT=8080 \
             -e SHOPIFY_APP_URL=http://localhost:8080 \
