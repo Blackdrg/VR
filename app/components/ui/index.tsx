@@ -322,3 +322,101 @@ export function DataTable({
     </div>
   );
 }
+
+export function AppButton({
+  shell,
+  variant = "secondary",
+  tone,
+  type = "button",
+  disabled,
+  onClick,
+  children,
+}: {
+  shell: AppShellMode;
+  variant?: "primary" | "secondary" | "tertiary";
+  tone?: "critical";
+  type?: "button" | "submit";
+  disabled?: boolean;
+  onClick?: () => void;
+  children: ReactNode;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-button
+        variant={variant}
+        tone={tone}
+        type={type}
+        disabled={disabled || undefined}
+        onClick={onClick}
+      >
+        {children}
+      </s-button>
+    );
+  }
+  return (
+    <button
+      type={type}
+      disabled={disabled}
+      onClick={onClick}
+      style={{
+        padding: "8px 14px",
+        borderRadius: "8px",
+        border:
+          variant === "primary"
+            ? "none"
+            : "1px solid var(--p-color-border)",
+        background:
+          tone === "critical"
+            ? "var(--p-color-bg-fill-critical)"
+            : variant === "primary"
+              ? "var(--p-color-text)"
+              : "var(--p-color-bg-surface)",
+        color:
+          variant === "primary" || tone === "critical"
+            ? "var(--p-color-bg-surface)"
+            : "var(--p-color-text)",
+        fontSize: "13px",
+        fontWeight: 600,
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.6 : 1,
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function AppBanner({
+  shell,
+  tone = "info",
+  title,
+  children,
+}: {
+  shell: AppShellMode;
+  tone?: "info" | "success" | "warning" | "critical";
+  title?: string;
+  children: ReactNode;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-banner tone={tone} heading={title}>
+        {children}
+      </s-banner>
+    );
+  }
+  return (
+    <div
+      style={{
+        padding: "12px 14px",
+        borderRadius: "8px",
+        border: "1px solid var(--p-color-border)",
+        background: "var(--p-color-bg-surface-secondary)",
+        color: "var(--p-color-text)",
+        fontSize: "13px",
+      }}
+    >
+      {title ? <strong style={{ display: "block", marginBottom: "4px" }}>{title}</strong> : null}
+      {children}
+    </div>
+  );
+}
