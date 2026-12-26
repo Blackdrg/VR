@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ui";
 import { SaveBar } from "../components/SaveBar";
-import { AppButton } from "../components/ui";
+import { AppBanner, AppButton } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import type {
   ActionFunctionArgs,
@@ -98,8 +98,41 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const effectiveStatus =
     rawPlanTier === "FREE" ? "PAUSED" : (tenant?.subscriptionStatus ?? "ACTIVE");
 
+  const dataRequestLogs =
+    ctx.role === "OWNER"
+      ? await prisma.auditLog.findMany({
+          where: { tenantId, action: "CUSTOMERS_DATA_REQUEST" },
+          orderBy: { createdAt: "desc" },
+          take: 20,
+        })
+      : [];
+  const dataRequests = dataRequestLogs.map((r) => {
+    let dueAt = "";
+    let status = "PENDING";
+    if (r.metadataJson) {
+      try {
+        const m = JSON.parse(r.metadataJson);
+        if (typeof m.dueAt === "string") dueAt = m.dueAt;
+        if (typeof m.status === "string") status = m.status;
+      } catch {
+        // ignore
+      }
+    }
+    const isOverdue =
+      status === "PENDING" && Boolean(dueAt) && new Date(dueAt).getTime() < Date.now();
+    return {
+      id: r.id,
+      createdAt: r.createdAt.toISOString(),
+      dueAt,
+      status,
+      isOverdue,
+    };
+  });
+
   return {
     platform,
+    userRole: ctx.role,
+    dataRequests,
     currentUserId: ctx.userId,
     planTier: displayPlanTier,
     monthlyQuestionsUsed: tenant?.monthlyQuestionsUsed ?? shop.monthlyQuestionsUsed,
@@ -325,6 +358,25 @@ export default function SettingsAndBillingPage() {
           Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and activity logs.
         </p>
       </div>
+
+      {data.userRole === "OWNER" &&
+        data.dataRequests.some((r) => r.status === "PENDING") && (
+          <AppBanner
+            shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+            tone={
+              data.dataRequests.some((r) => r.isOverdue) ? "critical" : "warning"
+            }
+            title={
+              data.dataRequests.some((r) => r.isOverdue)
+                ? "Overdue Customer Data Request"
+                : "Open Customer Data Request"
+            }
+          >
+            You have {data.dataRequests.filter((r) => r.status === "PENDING").length}{" "}
+            pending GDPR/compliance data export request(s). Open the Data &amp; Privacy
+            tab to download.
+          </AppBanner>
+        )}
 
       <div className="gimik-seg-tabs">
         {(
@@ -679,6 +731,49 @@ export default function SettingsAndBillingPage() {
 
       {/* Self-Service Data Export & Hard Delete + Audit Log */}
       {settingsTab === "data" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {data.userRole === "OWNER" && (
+          <section style={cardStyle}>
+            <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
+              Customer Data Requests (GDPR)
+            </h2>
+            {data.dataRequests.length === 0 ? (
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+                No customer data requests recorded for this store.
+              </p>
+            ) : (
+              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+                {data.dataRequests.map((r) => (
+                  <li
+                    key={r.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: "12px",
+                      padding: "10px 12px",
+                      borderRadius: "8px",
+                      border: "1px solid var(--p-color-border)",
+                      fontSize: "13px",
+                    }}
+                  >
+                    <div>
+                      <strong>{r.status}</strong>
+                      {r.isOverdue ? " (OVERDUE)" : ""} — Due:{" "}
+                      {r.dueAt ? new Date(r.dueAt).toLocaleDateString() : "N/A"}
+                    </div>
+                    <a
+                      href={`/app/export/customer-data?requestId=${encodeURIComponent(r.id)}`}
+                      style={{ fontWeight: 600, color: "var(--p-color-text)" }}
+                    >
+                      Download Export
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
             <ShieldAlert size={16} color="var(--p-color-text-critical)" />
@@ -796,6 +891,7 @@ export default function SettingsAndBillingPage() {
             </button>
           </fetcher.Form>
         </section>
+        </div>
       )}
 
       {settingsTab === "activity" && (
