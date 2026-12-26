@@ -119,5 +119,21 @@ describe("connect route action", () => {
       created: true,
       publishableKey: "pk_live_test123",
     });
+
+    const snippet = (res as { embedSnippet: string }).embedSnippet;
+    const match = snippet.match(/src="([^"]+)"/);
+    expect(match).not.toBeNull();
+    const scriptUrl = match![1];
+    expect(scriptUrl).toBe("https://app.gimik.ai/sdk/v1/gimik-sdk.js");
+
+    const { loader: sdkLoader } = await import("../sdk.v1.gimik-sdk[.]js");
+    const sdkRes = await sdkLoader({
+      request: new Request(scriptUrl),
+      params: {},
+      context: {},
+      url: new URL(scriptUrl),
+      pattern: "/sdk/v1/gimik-sdk.js",
+    });
+    expect(sdkRes.status).toBe(200);
   });
 });
