@@ -394,7 +394,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type SubTab = "catalog" | "documents";
 
 const cardStyle: React.CSSProperties = {
-  background: "#ffffff",
+  background: "var(--p-color-bg-surface)",
   border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
@@ -452,10 +452,10 @@ export default function KnowledgeAndAiPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
             Knowledge Base
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
             Manage catalog &amp; policy sync, upload PDF size charts &amp; manuals, and ingest Judge.me or Loox reviews.
           </p>
         </div>
@@ -467,15 +467,15 @@ export default function KnowledgeAndAiPage() {
             gap: "6px",
             padding: "8px 12px",
             borderRadius: "8px",
-            border: "1px solid #d1d5db",
-            background: "#ffffff",
-            color: "#0f172a",
+            border: "1px solid var(--p-color-border-strong)",
+            background: "var(--p-color-bg-surface)",
+            color: "var(--p-color-text)",
             fontSize: "12.5px",
             fontWeight: 600,
             textDecoration: "none",
           }}
         >
-          <Bot size={14} color="#0f766e" />
+          <Bot size={14} color="var(--p-color-text)" />
           Open AI Studio →
         </Link>
       </div>
@@ -492,10 +492,10 @@ export default function KnowledgeAndAiPage() {
           padding: "12px 16px",
         }}
       >
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12.5px", color: "#475569" }}>
-          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.productCount}</strong> Products</span>
-          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.chunks.length}</strong> Indexed Chunks</span>
-          <span><strong style={{ color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>{data.cacheCount}</strong> Cached FAQs</span>
+        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.productCount}</strong> Products</span>
+          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.chunks.length}</strong> Indexed Chunks</span>
+          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.cacheCount}</strong> Cached FAQs</span>
         </div>
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           <span className={`gimik-pill-badge ${data.hasShippingPolicy ? "is-success" : "is-warn"}`}>
@@ -520,9 +520,9 @@ export default function KnowledgeAndAiPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            background: fetcher.data.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${fetcher.data.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: fetcher.data.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -542,7 +542,7 @@ export default function KnowledgeAndAiPage() {
             <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
               Sync &amp; Cache Controls
             </h2>
-            <div style={{ fontSize: "13px", color: "#475569", display: "flex", flexDirection: "column", gap: "6px", marginBottom: "14px" }}>
+            <div style={{ fontSize: "13px", color: "var(--p-color-text-secondary)", display: "flex", flexDirection: "column", gap: "6px", marginBottom: "14px" }}>
               <div>Synced Products: <strong>{data.productCount}</strong></div>
               <div>Active Cache Rows: <strong>{data.cacheCount}</strong></div>
               <div>Sync Status: <strong>{data.syncStatus}</strong></div>
@@ -560,8 +560,8 @@ export default function KnowledgeAndAiPage() {
                     padding: "8px 12px",
                     borderRadius: "8px",
                     border: "none",
-                    background: "#0f172a",
-                    color: "#ffffff",
+                    background: "var(--p-color-text)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: "pointer",
@@ -580,9 +580,9 @@ export default function KnowledgeAndAiPage() {
                   gap: "6px",
                   padding: "8px 12px",
                   borderRadius: "8px",
-                  border: "1px solid #d1d5db",
-                  background: "#ffffff",
-                  color: "#0f172a",
+                  border: "1px solid var(--p-color-border-strong)",
+                  background: "var(--p-color-bg-surface)",
+                  color: "var(--p-color-text)",
                   fontSize: "13px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -598,22 +598,22 @@ export default function KnowledgeAndAiPage() {
             <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
               Store Policies Grounding
             </h2>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "#334155" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "var(--p-color-text)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <span>Shipping Policy</span>
-                <strong style={{ color: data.hasShippingPolicy ? "#059669" : "#b45309" }}>
+                <strong style={{ color: data.hasShippingPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasShippingPolicy ? "Synced" : "Missing"}
                 </strong>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <span>Return &amp; Refund Policy</span>
-                <strong style={{ color: data.hasRefundPolicy ? "#059669" : "#b45309" }}>
+                <strong style={{ color: data.hasRefundPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasRefundPolicy ? "Synced" : "Missing"}
                 </strong>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <span>Privacy Policy</span>
-                <strong style={{ color: data.hasPrivacyPolicy ? "#059669" : "#b45309" }}>
+                <strong style={{ color: data.hasPrivacyPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasPrivacyPolicy ? "Synced" : "Missing"}
                 </strong>
               </div>
@@ -623,10 +623,10 @@ export default function KnowledgeAndAiPage() {
         <section className="gimik-card-elevated" style={{ marginTop: "16px" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
             <div>
-              <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
+              <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "var(--p-color-text)" }}>
                 Synced Products &amp; Grounding ({data.products.length})
               </h2>
-              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
                 Products indexed into your AI knowledge context
               </p>
             </div>
@@ -635,7 +635,7 @@ export default function KnowledgeAndAiPage() {
             </Link>
           </div>
           {data.products.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
               No products synced yet. Connect your store or run a catalog sync above.
             </p>
           ) : (
@@ -653,15 +653,15 @@ export default function KnowledgeAndAiPage() {
                       gap: "10px",
                       padding: "10px 12px",
                       borderRadius: "8px",
-                      background: "#f8fafc",
+                      background: "var(--p-color-bg-surface-secondary)",
                       border: "1px solid var(--g-border)",
                     }}
                   >
                     <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "13.5px", fontWeight: 600, color: "#0f172a" }}>
+                      <div style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
                         {p.title}
                       </div>
-                      <div style={{ fontSize: "11.5px", color: "#64748b", marginTop: "2px" }}>
+                      <div style={{ fontSize: "11.5px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
                         ID: <code>{p.shopifyProductId}</code> · Updated {new Date(p.updatedAt).toLocaleDateString()}
                       </div>
                     </div>
@@ -689,7 +689,7 @@ export default function KnowledgeAndAiPage() {
               <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
                 Upload PDF Manual or Size Chart
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
+              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                 Tables and care instructions are extracted and indexed into pgvector KnowledgeChunks.
               </p>
               <fetcher.Form
@@ -702,10 +702,10 @@ export default function KnowledgeAndAiPage() {
                 onDragLeave={() => setDragOver(false)}
                 onDrop={() => setDragOver(false)}
                 style={{
-                  border: `2px dashed ${dragOver ? "#0f172a" : "#cbd5e1"}`,
+                  border: `2px dashed ${dragOver ? "var(--p-color-text)" : "var(--p-color-border-strong)"}`,
                   borderRadius: "10px",
                   padding: "16px",
-                  background: dragOver ? "#f8fafc" : "#ffffff",
+                  background: dragOver ? "var(--p-color-bg-surface-secondary)" : "var(--p-color-bg-surface)",
                   display: "flex",
                   flexDirection: "column",
                   gap: "10px",
@@ -721,7 +721,7 @@ export default function KnowledgeAndAiPage() {
                       marginTop: "4px",
                       padding: "8px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
+                      border: "1px solid var(--p-color-border-strong)",
                     }}
                   >
                     <option value="">Storewide (all products)</option>
@@ -744,8 +744,8 @@ export default function KnowledgeAndAiPage() {
                     padding: "9px 14px",
                     borderRadius: "8px",
                     border: "none",
-                    background: "#0f172a",
-                    color: "#ffffff",
+                    background: "var(--p-color-text)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: isBusy ? "wait" : "pointer",
@@ -760,12 +760,12 @@ export default function KnowledgeAndAiPage() {
 
             <section style={cardStyle}>
               <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
-                <Star size={16} color="#eab308" />
+                <Star size={16} color="var(--p-color-text)" />
                 <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
                   Judge.me Verified Reviews Sync
                 </h2>
               </div>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
+              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                 Summarize verified customer reviews into fit, material, and quality consensus chunks.
               </p>
               <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -782,7 +782,7 @@ export default function KnowledgeAndAiPage() {
                       marginTop: "4px",
                       padding: "8px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
+                      border: "1px solid var(--p-color-border-strong)",
                       boxSizing: "border-box",
                     }}
                   />
@@ -799,7 +799,7 @@ export default function KnowledgeAndAiPage() {
                       marginTop: "4px",
                       padding: "8px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
+                      border: "1px solid var(--p-color-border-strong)",
                       boxSizing: "border-box",
                     }}
                   />
@@ -814,7 +814,7 @@ export default function KnowledgeAndAiPage() {
                       marginTop: "4px",
                       padding: "8px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
+                      border: "1px solid var(--p-color-border-strong)",
                     }}
                   >
                     {data.products.map((p) => (
@@ -835,8 +835,8 @@ export default function KnowledgeAndAiPage() {
                     padding: "9px 14px",
                     borderRadius: "8px",
                     border: "none",
-                    background: "#0f172a",
-                    color: "#ffffff",
+                    background: "var(--p-color-text)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: isBusy ? "wait" : "pointer",
@@ -854,7 +854,7 @@ export default function KnowledgeAndAiPage() {
               <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
                 Size Chart &amp; Fit Table
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
+              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                 Paste Markdown or plain-text size measurements for grounded sizing answers.
               </p>
               <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -866,12 +866,12 @@ export default function KnowledgeAndAiPage() {
                     name="sizeChartTitle"
                     defaultValue="Storewide Size Guide"
                     required
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                   />
                 </label>
                 <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                   Product (optional)
-                  <select name="productId" style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}>
+                  <select name="productId" style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
                     <option value="">Storewide (All Products)</option>
                     {data.products.map((p) => (
                       <option key={p.id} value={p.id}>{p.title}</option>
@@ -885,10 +885,10 @@ export default function KnowledgeAndAiPage() {
                     rows={3}
                     required
                     placeholder="S: Chest 36-38in | M: Chest 39-41in | L: Chest 42-44in"
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                   />
                 </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "#0f172a", color: "#ffffff", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
                   Save Size Chart
                 </button>
               </fetcher.Form>
@@ -899,14 +899,14 @@ export default function KnowledgeAndAiPage() {
               <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
                 Loox Reviews Import
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "#64748b" }}>
+              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                 Paste exported Loox reviews to generate a verified fit &amp; quality consensus chunk.
               </p>
               <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <input type="hidden" name="intent" value="ingestLoox" />
                 <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                   Product
-                  <select name="productId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}>
+                  <select name="productId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
                     {data.products.map((p) => (
                       <option key={p.id} value={p.id}>{p.title}</option>
                     ))}
@@ -919,10 +919,10 @@ export default function KnowledgeAndAiPage() {
                     rows={3}
                     required
                     placeholder="Paste customer review text or CSV rows..."
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                   />
                 </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "#0f172a", color: "#ffffff", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
                   Import Loox Reviews
                 </button>
               </fetcher.Form>
@@ -948,7 +948,7 @@ export default function KnowledgeAndAiPage() {
                       gap: "8px",
                       padding: "5px 10px",
                       borderRadius: "999px",
-                      background: "#f1f5f9",
+                      background: "var(--p-color-bg-surface-secondary)",
                       fontSize: "12px",
                       fontWeight: 600,
                     }}
@@ -964,7 +964,7 @@ export default function KnowledgeAndAiPage() {
                           label: g.sourceRef,
                         })
                       }
-                      style={{ border: "none", background: "transparent", cursor: "pointer", padding: 0, color: "#dc2626", fontSize: "12px" }}
+                      style={{ border: "none", background: "transparent", cursor: "pointer", padding: 0, color: "var(--p-color-text-critical)", fontSize: "12px" }}
                     >
                       Delete
                     </button>
@@ -973,7 +973,7 @@ export default function KnowledgeAndAiPage() {
               </div>
             )}
             {data.chunks.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
                 No PDF manuals or review digests indexed yet.
               </p>
             ) : (
@@ -984,8 +984,8 @@ export default function KnowledgeAndAiPage() {
                     style={{
                       padding: "10px 12px",
                       borderRadius: "8px",
-                      background: "#f8fafc",
-                      border: "1px solid #f1f5f9",
+                      background: "var(--p-color-bg-surface-secondary)",
+                      border: "1px solid var(--p-color-bg-surface-secondary)",
                       display: "flex",
                       justifyContent: "space-between",
                       alignItems: "flex-start",
@@ -993,10 +993,10 @@ export default function KnowledgeAndAiPage() {
                     }}
                   >
                     <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "12px", fontWeight: 600, color: "#0f172a" }}>
+                      <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--p-color-text)" }}>
                         {chunk.source} · {chunk.sourceRef}
                       </div>
-                      <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
+                      <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "4px" }}>
                         {chunk.content.slice(0, 220)}
                         {chunk.content.length > 220 ? "..." : ""}
                       </div>
@@ -1015,12 +1015,12 @@ export default function KnowledgeAndAiPage() {
                       style={{
                         padding: "6px",
                         borderRadius: "6px",
-                        border: "1px solid #e2e8f0",
-                        background: "#ffffff",
+                        border: "1px solid var(--p-color-border)",
+                        background: "var(--p-color-bg-surface)",
                         cursor: "pointer",
                       }}
                     >
-                      <Trash2 size={14} color="#64748b" />
+                      <Trash2 size={14} color="var(--p-color-text-secondary)" />
                     </button>
                   </div>
                 ))}
