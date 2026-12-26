@@ -6,6 +6,7 @@ import type {
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { SaveBar } from "../components/SaveBar";
+import { PageHeader } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -316,12 +317,11 @@ export default function AiStudioPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
-            AI Studio
-          </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
-            Shape your assistant&apos;s tone, store rules, and test grounded answers across products and locales.
-          </p>
+          <PageHeader
+            shell={data.shopDomain.endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE"}
+            title="AI Studio"
+            subtitle="Shape your assistant's tone, store rules, and test grounded answers across products and locales."
+          />
         </div>
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <span className="gimik-pill-badge is-neutral">
