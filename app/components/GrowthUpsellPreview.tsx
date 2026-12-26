@@ -39,16 +39,16 @@ export function GrowthUpsellPreview({
           alignItems: "center",
           justifyContent: "center",
           padding: "24px",
-          background: children ? "rgba(248, 250, 252, 0.78)" : "#f8fafc",
-          border: "1px solid #e2e8f0",
+          background: children ? "rgba(248, 250, 252, 0.78)" : "var(--p-color-bg-surface-secondary)",
+          border: "1px solid var(--p-color-border)",
           borderRadius: "10px",
         }}
       >
         <div
           style={{
             maxWidth: "460px",
-            background: "#ffffff",
-            border: "1px solid #cbd5e1",
+            background: "var(--p-color-bg-surface)",
+            border: "1px solid var(--p-color-border-strong)",
             borderRadius: "12px",
             padding: "20px",
             boxShadow: "0 8px 24px rgba(15, 23, 42, 0.08)",
@@ -68,17 +68,17 @@ export function GrowthUpsellPreview({
               fontWeight: 700,
               padding: "3px 10px",
               borderRadius: "999px",
-              background: "#fef3c7",
-              color: "#92400e",
+              background: "var(--p-color-bg-surface-warning)",
+              color: "var(--p-color-text-warning)",
             }}
           >
             <Lock size={12} />
             Growth Plan ($49/mo)
           </span>
-          <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700, color: "#0f172a" }}>
+          <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 700, color: "var(--p-color-text)" }}>
             Unlock {featureName}
           </h3>
-          <p style={{ margin: 0, fontSize: "13px", color: "#475569", lineHeight: 1.5 }}>
+          <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)", lineHeight: 1.5 }}>
             {roiSummary}
           </p>
           {isShopify ? (
@@ -93,8 +93,8 @@ export function GrowthUpsellPreview({
                 marginTop: "4px",
                 padding: "9px 16px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -113,8 +113,8 @@ export function GrowthUpsellPreview({
                 marginTop: "4px",
                 padding: "9px 16px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",

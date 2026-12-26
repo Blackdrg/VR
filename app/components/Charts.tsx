@@ -2,7 +2,7 @@ import { useState } from "react";
 
 export function KpiSparkline({
   data,
-  color = "#4f46e5",
+  color = "var(--p-color-bg-fill-brand)",
   id = "spark",
 }: {
   data: number[];
@@ -54,7 +54,7 @@ export function KpiSparkline({
 
 export function CacheHitRing({
   percent,
-  color = "#4f46e5",
+  color = "var(--p-color-bg-fill-brand)",
   size = 44,
 }: {
   percent: number;
@@ -74,7 +74,7 @@ export function CacheHitRing({
         cy={size / 2}
         r={r}
         fill="none"
-        stroke="#e2e8f0"
+        stroke="var(--p-color-border)"
         strokeWidth={stroke}
       />
       <circle
@@ -143,13 +143,13 @@ export function ActivityAreaChart({
   return (
     <div style={{ position: "relative", width: "100%" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
-        <div style={{ display: "flex", gap: "14px", fontSize: "12px", color: "#475569" }}>
+        <div style={{ display: "flex", gap: "14px", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "#4f46e5" }} />
+            <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "var(--p-color-bg-fill-brand)" }} />
             Total Questions
           </span>
           <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "#10b981" }} />
+            <span style={{ width: "8px", height: "8px", borderRadius: "999px", background: "var(--p-color-text)" }} />
             Instant Cached ($0 AI)
           </span>
         </div>
@@ -167,12 +167,12 @@ export function ActivityAreaChart({
       >
         <defs>
           <linearGradient id="gimik-total-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#4f46e5" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#4f46e5" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--p-color-bg-fill-brand)" stopOpacity="0.2" />
+            <stop offset="100%" stopColor="var(--p-color-bg-fill-brand)" stopOpacity="0" />
           </linearGradient>
           <linearGradient id="gimik-cached-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#10b981" stopOpacity="0.22" />
-            <stop offset="100%" stopColor="#10b981" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--p-color-text)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--p-color-text)" stopOpacity="0" />
           </linearGradient>
         </defs>
 
@@ -185,7 +185,7 @@ export function ActivityAreaChart({
               x2={w - padX}
               y1={y}
               y2={y}
-              stroke="#e2e8f0"
+              stroke="var(--p-color-border)"
               strokeDasharray={t === 0 ? undefined : "3 3"}
               strokeWidth="1"
             />
@@ -193,10 +193,10 @@ export function ActivityAreaChart({
         })}
 
         <path d={toArea(totalCoords)} fill="url(#gimik-total-grad)" />
-        <path d={toLine(totalCoords)} fill="none" stroke="#4f46e5" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={toLine(totalCoords)} fill="none" stroke="var(--p-color-bg-fill-brand)" strokeWidth="2.25" strokeLinecap="round" strokeLinejoin="round" />
 
         <path d={toArea(cachedCoords)} fill="url(#gimik-cached-grad)" />
-        <path d={toLine(cachedCoords)} fill="none" stroke="#10b981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d={toLine(cachedCoords)} fill="none" stroke="var(--p-color-text)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
 
         {activeCoord && (
           <>
@@ -205,11 +205,11 @@ export function ActivityAreaChart({
               x2={activeCoord.x}
               y1={padY}
               y2={padY + innerH}
-              stroke="#94a3b8"
+              stroke="var(--p-color-text-disabled)"
               strokeDasharray="2 2"
               strokeWidth="1"
             />
-            <circle cx={activeCoord.x} cy={activeCoord.y} r="4.5" fill="#4f46e5" stroke="#ffffff" strokeWidth="2" />
+            <circle cx={activeCoord.x} cy={activeCoord.y} r="4.5" fill="var(--p-color-bg-fill-brand)" stroke="var(--p-color-bg-surface)" strokeWidth="2" />
           </>
         )}
 
@@ -226,7 +226,7 @@ export function ActivityAreaChart({
         ))}
       </svg>
 
-      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "#94a3b8", marginTop: "4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11px", color: "var(--p-color-text-disabled)", marginTop: "4px" }}>
         <span>{safe[0]?.label}</span>
         <span>{safe[Math.floor(safe.length / 2)]?.label}</span>
         <span>{safe[safe.length - 1]?.label}</span>
@@ -252,10 +252,10 @@ export function ConversionFunnelBar({
 
         return (
           <div key={step.label} style={{ display: "grid", gridTemplateColumns: "150px 1fr 90px", alignItems: "center", gap: "12px" }}>
-            <div style={{ fontSize: "12.5px", fontWeight: 600, color: "#334155" }}>
+            <div style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
               {step.label}
             </div>
-            <div style={{ height: "10px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden" }}>
+            <div style={{ height: "10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "999px", overflow: "hidden" }}>
               <div
                 style={{
                   height: "100%",
@@ -266,10 +266,10 @@ export function ConversionFunnelBar({
                 }}
               />
             </div>
-            <div style={{ textAlign: "right", fontSize: "12.5px", fontWeight: 700, color: "#0f172a", fontVariantNumeric: "tabular-nums" }}>
+            <div style={{ textAlign: "right", fontSize: "12.5px", fontWeight: 700, color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>
               {step.value.toLocaleString()}
               {conv !== null && (
-                <span style={{ fontSize: "11px", fontWeight: 500, color: "#64748b", marginLeft: "4px" }}>
+                <span style={{ fontSize: "11px", fontWeight: 500, color: "var(--p-color-text-secondary)", marginLeft: "4px" }}>
                   ({conv}%)
                 </span>
               )}

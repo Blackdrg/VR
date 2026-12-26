@@ -68,8 +68,8 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
     <section
       style={{
         borderRadius: "10px",
-        border: "1px solid #e5e7eb",
-        background: "#fff",
+        border: "1px solid var(--p-color-border)",
+        background: "var(--p-color-bg-surface)",
         padding: "16px",
         marginBottom: "16px",
       }}
@@ -83,15 +83,15 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          <Rocket size={16} color="#111827" />
+          <Rocket size={16} color="var(--p-color-text)" />
           <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
             Launch Checklist
           </h2>
           <span
             style={{
               fontSize: "12px",
-              color: "#4b5563",
-              background: "#f3f4f6",
+              color: "var(--p-color-text-secondary)",
+              background: "var(--p-color-bg-surface-secondary)",
               padding: "2px 8px",
               borderRadius: "999px",
               fontWeight: 600,
@@ -109,11 +109,11 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
             alignItems: "center",
             gap: "4px",
             background: "transparent",
-            border: "1px solid #e5e7eb",
+            border: "1px solid var(--p-color-border)",
             borderRadius: "6px",
             padding: "4px 8px",
             fontSize: "12px",
-            color: "#374151",
+            color: "var(--p-color-text)",
             cursor: "pointer",
           }}
         >
@@ -128,7 +128,7 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
             style={{
               height: "6px",
               width: "100%",
-              background: "#f3f4f6",
+              background: "var(--p-color-bg-surface-secondary)",
               borderRadius: "999px",
               overflow: "hidden",
               marginBottom: "12px",
@@ -138,7 +138,7 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
               style={{
                 height: "100%",
                 width: `${(completed / steps.length) * 100}%`,
-                background: "#059669",
+                background: "var(--p-color-text)",
                 transition: "width 0.2s ease",
               }}
             />
@@ -152,7 +152,7 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
                   justifyContent: "space-between",
                   alignItems: "center",
                   padding: "8px 0",
-                  borderTop: "1px solid #f3f4f6",
+                  borderTop: "1px solid var(--p-color-bg-surface-secondary)",
                 }}
               >
                 <span
@@ -161,14 +161,14 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
                     alignItems: "center",
                     gap: "8px",
                     fontSize: "14px",
-                    color: step.done ? "#9ca3af" : "#111827",
+                    color: step.done ? "var(--p-color-text)" : "var(--p-color-text)",
                     textDecoration: step.done ? "line-through" : "none",
                   }}
                 >
                   {step.done ? (
-                    <CheckCircle2 size={16} color="#059669" />
+                    <CheckCircle2 size={16} color="var(--p-color-text)" />
                   ) : (
-                    <Circle size={16} color="#9ca3af" />
+                    <Circle size={16} color="var(--p-color-text)" />
                   )}
                   {step.title}
                 </span>
@@ -181,9 +181,9 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
                       style={{
                         fontSize: "13px",
                         fontWeight: 600,
-                        color: "#111827",
+                        color: "var(--p-color-text)",
                         textDecoration: "none",
-                        border: "1px solid #d1d5db",
+                        border: "1px solid var(--p-color-border-strong)",
                         borderRadius: "6px",
                         padding: "4px 10px",
                       }}
@@ -196,9 +196,9 @@ export function OnboardingChecklist({ state }: { state: OnboardingState }) {
                       style={{
                         fontSize: "13px",
                         fontWeight: 600,
-                        color: "#111827",
+                        color: "var(--p-color-text)",
                         textDecoration: "none",
-                        border: "1px solid #d1d5db",
+                        border: "1px solid var(--p-color-border-strong)",
                         borderRadius: "6px",
                         padding: "4px 10px",
                       }}

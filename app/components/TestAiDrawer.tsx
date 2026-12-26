@@ -125,7 +125,7 @@ export function TestAiDrawer({
             justifyContent: "space-between",
             alignItems: "center",
             padding: "16px 20px",
-            background: "linear-gradient(135deg, #eef2ff 0%, #f5f3ff 60%, #ffffff 100%)",
+            background: "linear-gradient(135deg, var(--p-color-bg-surface-info) 0%, var(--p-color-text) 60%, var(--p-color-bg-surface) 100%)",
             borderBottom: "1px solid rgba(99, 102, 241, 0.16)",
           }}
         >
@@ -135,8 +135,8 @@ export function TestAiDrawer({
                 width: "32px",
                 height: "32px",
                 borderRadius: "8px",
-                background: "#4f46e5",
-                color: "#ffffff",
+                background: "var(--p-color-bg-fill-brand)",
+                color: "var(--p-color-bg-surface)",
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -145,10 +145,10 @@ export function TestAiDrawer({
               <Sparkles size={16} />
             </span>
             <div>
-              <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+              <div style={{ fontSize: "15px", fontWeight: 700, color: "var(--p-color-text)" }}>
                 Quick Test AI
               </div>
-              <div style={{ fontSize: "12px", color: "#475569" }}>
+              <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
                 Live grounded simulator · Esc to close
               </div>
             </div>
@@ -165,7 +165,7 @@ export function TestAiDrawer({
         </div>
 
         <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: "14px", flex: 1 }}>
-          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
+          <label style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
             Product Context
             <select
               className="gimik-select"
@@ -195,7 +195,7 @@ export function TestAiDrawer({
               flexDirection: "column",
               justifyContent: "space-between",
               gap: "12px",
-              background: "#f8fafc",
+              background: "var(--p-color-bg-surface-secondary)",
             }}
           >
             {!result && !loading ? (
@@ -205,8 +205,8 @@ export function TestAiDrawer({
                     width: "40px",
                     height: "40px",
                     borderRadius: "10px",
-                    background: "#eef2ff",
-                    color: "#4f46e5",
+                    background: "var(--p-color-bg-surface-info)",
+                    color: "var(--p-color-bg-fill-brand)",
                     display: "inline-flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -216,10 +216,10 @@ export function TestAiDrawer({
                   <Bot size={20} />
                 </div>
                 <div>
-                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--p-color-text)" }}>
                     Ready to simulate a shopper question
                   </div>
-                  <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px" }}>
+                  <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "4px" }}>
                     Pick a prompt below or type any pre-purchase question.
                   </div>
                 </div>
@@ -253,8 +253,8 @@ export function TestAiDrawer({
                     maxWidth: "88%",
                     padding: "9px 13px",
                     borderRadius: "12px 12px 2px 12px",
-                    background: "#4f46e5",
-                    color: "#ffffff",
+                    background: "var(--p-color-bg-fill-brand)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 500,
                   }}
@@ -267,7 +267,7 @@ export function TestAiDrawer({
                     maxWidth: "94%",
                     padding: "12px 14px",
                     borderRadius: "12px 12px 12px 2px",
-                    background: "#ffffff",
+                    background: "var(--p-color-bg-surface)",
                     border: "1px solid var(--g-border)",
                     boxShadow: "var(--g-shadow-sm)",
                     display: "flex",
@@ -280,11 +280,11 @@ export function TestAiDrawer({
                       <Zap size={11} />
                       {result.sandboxModel}
                     </span>
-                    <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                    <span style={{ fontSize: "11.5px", color: "var(--p-color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>
                       {result.sandboxLatencyMs} ms
                     </span>
                   </div>
-                  <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
+                  <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "var(--p-color-text)" }}>
                     {result.sandboxReply}
                   </p>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", paddingTop: "6px", borderTop: "1px solid var(--g-border)" }}>
@@ -297,9 +297,9 @@ export function TestAiDrawer({
                       style={{
                         padding: "5px 10px",
                         fontSize: "12px",
-                        borderColor: pinned ? "#86efac" : undefined,
-                        background: pinned ? "#ecfdf5" : undefined,
-                        color: pinned ? "#065f46" : undefined,
+                        borderColor: pinned ? "var(--p-color-text)" : undefined,
+                        background: pinned ? "var(--p-color-text)" : undefined,
+                        color: pinned ? "var(--p-color-text)" : undefined,
                       }}
                     >
                       {pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
@@ -309,7 +309,7 @@ export function TestAiDrawer({
                 </div>
               </div>
             ) : (
-              <div style={{ color: "#991b1b", fontSize: "13px", padding: "8px" }}>
+              <div style={{ color: "var(--p-color-text)", fontSize: "13px", padding: "8px" }}>
                 {result?.message || "Unable to generate answer."}
               </div>
             )}
@@ -331,7 +331,7 @@ export function TestAiDrawer({
               maxLength={500}
             />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px" }}>
-              <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "#475569" }}>
+              <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "var(--p-color-text-secondary)" }}>
                 <span className="gimik-switch">
                   <input
                     type="checkbox"
