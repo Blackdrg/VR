@@ -257,17 +257,17 @@ export default function ConnectStorePage() {
   ) as ConnectViewData | undefined;
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "40px 20px", boxSizing: "border-box" }}>
+    <div style={{ minHeight: "100vh", background: "var(--p-color-bg)", padding: "40px 20px", boxSizing: "border-box" }}>
     <main
       style={{
         maxWidth: "680px",
         margin: "0 auto",
         padding: "28px",
-        background: "#ffffff",
+        background: "var(--p-color-bg-surface)",
         border: "1px solid rgba(15, 23, 42, 0.08)",
         borderRadius: "12px",
         fontFamily: "Inter, system-ui, sans-serif",
-        color: "#0f172a",
+        color: "var(--p-color-text)",
       }}
     >
       <h1>Connect Your Store to Gimik Omnichannel AI</h1>
@@ -286,27 +286,27 @@ export default function ConnectStorePage() {
           fontWeight: 600,
         }}
       >
-        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#ecfdf5" : "#4f46e5", color: data?.created ? "#065f46" : "#ffffff", border: "1px solid #e2e8f0" }}>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "var(--p-color-text)" : "var(--p-color-bg-fill-brand)", color: data?.created ? "var(--p-color-text)" : "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)" }}>
           1. Store Info
         </div>
-        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "#4f46e5" : "#f8fafc", color: data?.created ? "#ffffff" : "#64748b", border: "1px solid #e2e8f0" }}>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: data?.created ? "var(--p-color-bg-fill-brand)" : "var(--p-color-bg-surface-secondary)", color: data?.created ? "var(--p-color-bg-surface)" : "var(--p-color-text-secondary)", border: "1px solid var(--p-color-border)" }}>
           2. Copy Snippet
         </div>
-        <div style={{ padding: "8px 10px", borderRadius: "8px", background: "#f8fafc", color: "#64748b", border: "1px solid #e2e8f0" }}>
+        <div style={{ padding: "8px 10px", borderRadius: "8px", background: "var(--p-color-bg-surface-secondary)", color: "var(--p-color-text-secondary)", border: "1px solid var(--p-color-border)" }}>
           3. Test First AI Answer
         </div>
       </div>
 
       {data?.error && (
-        <p style={{ color: "#dc2626", fontWeight: 600 }}>{data.error}</p>
+        <p style={{ color: "var(--p-color-text-critical)", fontWeight: 600 }}>{data.error}</p>
       )}
 
       {data?.created && (
         <div
           style={{
             padding: "16px",
-            background: "#f0fdf4",
-            border: "1px solid #86efac",
+            background: "var(--p-color-bg-surface-success)",
+            border: "1px solid var(--p-color-text)",
             borderRadius: "8px",
             marginBottom: "24px",
           }}
@@ -316,21 +316,21 @@ export default function ConnectStorePage() {
           <p style={{ margin: "8px 0 12px" }}>
             <a
               href="/login"
-              style={{ fontWeight: 600, color: "#0f172a" }}
+              style={{ fontWeight: 600, color: "var(--p-color-text)" }}
             >
               Sign in to Dashboard →
             </a>
             {" · "}
             <a
               href={`/demo.html?key=${encodeURIComponent(data.publishableKey ?? "")}`}
-              style={{ fontWeight: 600, color: "#15803d" }}
+              style={{ fontWeight: 600, color: "var(--p-color-text-success)" }}
             >
               Open Live Widget Demo with this key →
             </a>
             {" · "}
             <a
               href={`/pricing?key=${encodeURIComponent(data.publishableKey ?? "")}`}
-              style={{ fontWeight: 600, color: "#111827" }}
+              style={{ fontWeight: 600, color: "var(--p-color-text)" }}
             >
               Upgrade / Manage Billing →
             </a>
@@ -417,8 +417,8 @@ export default function ConnectStorePage() {
           type="submit"
           style={{
             padding: "10px 16px",
-            background: "#4f46e5",
-            color: "#fff",
+            background: "var(--p-color-bg-fill-brand)",
+            color: "var(--p-color-bg-surface)",
             border: 0,
             borderRadius: "8px",
             fontWeight: 600,
