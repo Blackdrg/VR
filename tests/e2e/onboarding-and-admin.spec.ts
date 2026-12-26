@@ -245,7 +245,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     // 2. Failed save keeps typed value and shows error
     await emailInput.fill("bad-email");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText(/valid.*email|invalid/i)).toBeVisible();
+    await expect(page.getByRole("alert").filter({ hasText: /valid.*email|invalid/i })).toBeVisible();
     await expect(emailInput).toHaveValue("bad-email");
 
     // 3. Unsaved changes triggers leave warning on in-app navigation
