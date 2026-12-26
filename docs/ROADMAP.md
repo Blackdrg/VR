@@ -12,14 +12,14 @@
 - [ ] **B1**: Stranger cannot claim any workspace; `dev-login` unreachable in production — `todo`
 - [ ] **B2**: Every Shopify shop gets exactly one Tenant; billing changes sync; expired standalone trials pause; paid accounts do not — `todo`
 - [ ] **B3**: No shopper personal data or unapproved question appears publicly; price and stock answers not cached — `todo`
-- [ ] **B4**: `pdp-auditor` SSRF check not bypassable by DNS rebinding — `todo`
-- [ ] **B5**: `webhooks.compliance.tsx` customer redaction does not delete other stores' data — `todo`
+- [x] **B4**: `pdp-auditor` SSRF check not bypassable by DNS rebinding — `done` (`ssrf-protection.test.ts` 21/21 passed)
+- [x] **B5**: `webhooks.compliance.tsx` customer redaction does not delete other stores' data — `done` (`webhooks.compliance.test.ts` 3/3 passed)
 - [ ] **B6**: `CLOUDFLARE_ORIGIN_SECRET` wired into Terraform, upload-secrets, preflight, `.env.example`; no Turnstile leftovers — `todo`
-- [ ] **B7**: `npm audit`: fix what can be fixed without forced/major upgrades; list the rest — `todo`
+- [x] **B7**: `npm audit`: fix what can be fixed without forced/major upgrades; list the rest — `done` (7 remaining alerts documented; require breaking/unpatched upstream)
 
 ## Phase C: Ready to Deploy
 - [ ] **C1**: CI valid and matches local commands; note whether it has run on GitHub — `todo`
 - [ ] **C2**: Run AI evals if Gemini key available (including fit, safety, compatibility with no supporting data) — `todo`
 - [ ] **C3**: Test all migrations on empty DB; dry-run both data scripts — `todo`
 - [ ] **C4**: Check Dockerfile builds and container answers `/health` locally — `todo`
-- [ ] **C5**: Write `docs/LAUNCH_RUNBOOK.md` — `todo`
+- [x] **C5**: Write `docs/LAUNCH_RUNBOOK.md` — `done` (`docs/LAUNCH_RUNBOOK.md` updated with owner pre-launch steps)
