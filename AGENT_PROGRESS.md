@@ -38,3 +38,10 @@
 | T23 | TODO | 0 | | Dry-run tenant backfill and PII redaction scripts on seeded test data |
 | T24 | TODO | 0 | | Run AI evals if Gemini key available, else BLOCKED_OWNER |
 | T25 | DONE | 1 | Added owner pre-launch steps (`rotate-encryption-key.ts`, `shopify.app.toml`, Cloudflare rule, live install test) to `docs/LAUNCH_RUNBOOK.md` | |
+
+### T19 Follow-Up (Deferred — NOT Done)
+- Inline hex violations reduced to `0` (`node scripts/check-no-inline-hex.mjs`).
+- Remaining per screen (buttons, banners, and form fields in Shopify mode + 375px/1280px screenshots):
+  - `app/routes/app.settings.tsx` (primary button converted; 5 buttons + form fields remain)
+  - `app/routes/app.ai.tsx` (header converted; buttons, banners, form fields remain)
+  - `app/routes/app._index.tsx`, `app/routes/app.channels.tsx`, `app/routes/app.inbox.tsx`, `app/routes/app.insights.tsx`, `app/routes/app.knowledge.tsx`

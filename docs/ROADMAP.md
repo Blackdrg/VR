@@ -23,3 +23,4 @@
 - [ ] **C3**: Test all migrations on empty DB; dry-run both data scripts — `todo`
 - [x] **C4**: Check Dockerfile builds and container answers `/health` locally — `done` (PR #28 CI `docker-health` `/health` 200)
 - [x] **C5**: Write `docs/LAUNCH_RUNBOOK.md` — `done` (`docs/LAUNCH_RUNBOOK.md` updated with owner pre-launch steps)
+- [ ] **A4 (Follow-up / Deferred — NOT Done)**: Full Polaris web component conversion (buttons, banners, form fields) + 375px/1280px screenshots for `app._index.tsx`, `app.ai.tsx`, `app.channels.tsx`, `app.inbox.tsx`, `app.insights.tsx`, `app.knowledge.tsx`, `app.settings.tsx` (`node scripts/check-no-inline-hex.mjs` = 0).
