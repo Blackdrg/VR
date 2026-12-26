@@ -62,16 +62,17 @@ jobs:
                 create: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash", originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
               });
               const tenantCount = await prisma.tenant.count();
-              console.log(JSON.stringify({ tenantCountBefore: tenantCount }));
+              console.log(tenantCount);
               await prisma.$disconnect();
             }
             run();
-          '
+          ' > /tmp/t23_before_count.txt
+          echo "tenantCountBefore=$(cat /tmp/t23_before_count.txt)"
           backfill_out=$(npx tsx scripts/backfill-shopify-tenants.ts)
           echo "$backfill_out"
           redact_out=$(npx tsx scripts/redact-faq-cache-pii.ts)
           echo "$redact_out"
-          npx tsx -e '
+          BEFORE_COUNT=$(cat /tmp/t23_before_count.txt) npx tsx -e '
             import prisma from "./app/db.server";
             async function verify() {
               const shop = await prisma.shop.findUnique({ where: { shopDomain: "unlinked-t23.myshopify.com" } });
@@ -79,7 +80,8 @@ jobs:
               const faq = await prisma.faqCache.findUnique({ where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } } });
               if (!faq || !faq.originalQuestion.includes("t23-pii@example.com")) throw new Error("FaqCache was modified during dry-run!");
               const afterCount = await prisma.tenant.count();
-              if (afterCount !== 1) throw new Error(`Expected 1 tenant (unchanged), got ${afterCount}`);
+              const beforeCount = Number(process.env.BEFORE_COUNT);
+              if (afterCount !== beforeCount) throw new Error(`Expected ${beforeCount} tenants (unchanged), got ${afterCount}`);
               console.log("T23_DRY_RUN_VERIFIED_UNCHANGED");
               await prisma.$disconnect();
             }
