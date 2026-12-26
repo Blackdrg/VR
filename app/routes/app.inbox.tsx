@@ -281,8 +281,8 @@ export default function InboxPage() {
               fontSize: "11px",
               padding: "1px 6px",
               borderRadius: "999px",
-              background: active ? "#eef2ff" : "#e2e8f0",
-              color: active ? "#4338ca" : "#475569",
+              background: active ? "var(--p-color-bg-surface-info)" : "var(--p-color-border)",
+              color: active ? "var(--p-color-text)" : "var(--p-color-text-secondary)",
               fontVariantNumeric: "tabular-nums",
             }}
           >
@@ -305,10 +305,10 @@ export default function InboxPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
             Inbox &amp; Chats
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
             Resolve unanswered shopper questions, review helpdesk FAQ drafts, and manage Web &amp; WhatsApp agent conversations.
           </p>
         </div>
@@ -320,9 +320,9 @@ export default function InboxPage() {
             gap: "6px",
             padding: "8px 12px",
             borderRadius: "8px",
-            border: "1px solid #d1d5db",
-            background: "#ffffff",
-            color: "#0f172a",
+            border: "1px solid var(--p-color-border-strong)",
+            background: "var(--p-color-bg-surface)",
+            color: "var(--p-color-text)",
             fontSize: "13px",
             fontWeight: 600,
             textDecoration: "none",
@@ -347,7 +347,7 @@ export default function InboxPage() {
           )}
         </div>
         <div style={{ position: "relative", minWidth: "230px" }}>
-          <Search size={14} color="#64748b" style={{ position: "absolute", left: "10px", top: "10px", pointerEvents: "none" }} />
+          <Search size={14} color="var(--p-color-text-secondary)" style={{ position: "absolute", left: "10px", top: "10px", pointerEvents: "none" }} />
           <input
             type="search"
             className="gimik-input"
@@ -364,9 +364,9 @@ export default function InboxPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            background: fetcher.data.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${fetcher.data.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: fetcher.data.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -380,13 +380,13 @@ export default function InboxPage() {
 
       {(tab === "unanswered" || tab === "all") && (
         <div className="gimik-master-detail-grid">
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "hidden" }}>
+          <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", overflow: "hidden" }}>
             {checkedIds.length > 0 && (
               <div
                 style={{
                   padding: "10px 12px",
-                  background: "#f8fafc",
-                  borderBottom: "1px solid #e2e8f0",
+                  background: "var(--p-color-bg-surface-secondary)",
+                  borderBottom: "1px solid var(--p-color-border)",
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -406,8 +406,8 @@ export default function InboxPage() {
                     padding: "4px 10px",
                     fontSize: "12px",
                     borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    background: "#ffffff",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: "var(--p-color-bg-surface)",
                     cursor: "pointer",
                   }}
                 >
@@ -418,11 +418,11 @@ export default function InboxPage() {
             )}
 
             {activeLogs.length === 0 ? (
-              <div style={{ padding: "36px 24px", textAlign: "center", color: "#64748b", fontSize: "13px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-                <span style={{ width: "44px", height: "44px", borderRadius: "12px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <div style={{ padding: "36px 24px", textAlign: "center", color: "var(--p-color-text-secondary)", fontSize: "13px", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
+                <span style={{ width: "44px", height: "44px", borderRadius: "12px", background: "var(--p-color-bg-surface-info)", color: "var(--p-color-bg-fill-brand)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                   <Inbox size={20} />
                 </span>
-                <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>All caught up!</div>
+                <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--p-color-text)" }}>All caught up!</div>
                 <div>No shopper questions in this queue yet.</div>
                 <Link to="/app/ai" className="gimik-btn-primary">
                   <Sparkles size={13} />
@@ -441,8 +441,8 @@ export default function InboxPage() {
                         alignItems: "flex-start",
                         gap: "10px",
                         padding: "12px",
-                        borderBottom: "1px solid #f1f5f9",
-                        background: isSelected ? "#f8fafc" : "#ffffff",
+                        borderBottom: "1px solid var(--p-color-bg-surface-secondary)",
+                        background: isSelected ? "var(--p-color-bg-surface-secondary)" : "var(--p-color-bg-surface)",
                       }}
                     >
                       <input
@@ -468,18 +468,18 @@ export default function InboxPage() {
                           cursor: "pointer",
                         }}
                       >
-                        <div style={{ fontSize: "13.5px", fontWeight: 600, color: "#0f172a" }}>
+                        <div style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
                           {item.questionText}
                         </div>
-                        <div style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "4px", fontSize: "12px", color: "#64748b" }}>
-                          <span style={{ padding: "1px 6px", borderRadius: "4px", background: "#f1f5f9", fontSize: "11px" }}>PDP</span>
+                        <div style={{ display: "flex", gap: "8px", alignItems: "center", marginTop: "4px", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
+                          <span style={{ padding: "1px 6px", borderRadius: "4px", background: "var(--p-color-bg-surface-secondary)", fontSize: "11px" }}>PDP</span>
                           <span>{item.productTitle || "Storewide"}</span>
                           <span
                             style={{
                               width: "7px",
                               height: "7px",
                               borderRadius: "999px",
-                              background: item.wasFallback ? "#d97706" : "#059669",
+                              background: item.wasFallback ? "var(--p-color-text-warning)" : "var(--p-color-text)",
                             }}
                           />
                         </div>
@@ -491,33 +491,33 @@ export default function InboxPage() {
             )}
           </div>
 
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "18px" }}>
+          <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", padding: "18px" }}>
             {!selectedLog ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
                 Select a question on the left to inspect context or pin a canonical answer.
               </p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ fontSize: "11.5px", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
+                    <div style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--p-color-text-secondary)", textTransform: "uppercase" }}>
                       Shopper Question
                     </div>
-                    <span style={{ fontSize: "12px", color: "#64748b" }}>{selectedLog.latencyMs} ms</span>
+                    <span style={{ fontSize: "12px", color: "var(--p-color-text-secondary)" }}>{selectedLog.latencyMs} ms</span>
                   </div>
-                  <div style={{ fontSize: "16px", fontWeight: 600, color: "#0f172a", marginTop: "4px" }}>
+                  <div style={{ fontSize: "16px", fontWeight: 600, color: "var(--p-color-text)", marginTop: "4px" }}>
                     {selectedLog.questionText}
                   </div>
-                  <div style={{ fontSize: "12.5px", color: "#64748b", marginTop: "4px" }}>
+                  <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "4px" }}>
                     Product: <strong>{selectedLog.productTitle || selectedLog.shopifyProductId}</strong>
                   </div>
                 </div>
 
-                <div style={{ padding: "12px", borderRadius: "8px", background: "#f8fafc", border: "1px solid #f1f5f9" }}>
-                  <div style={{ fontSize: "11.5px", fontWeight: 600, color: "#64748b", marginBottom: "4px" }}>
+                <div style={{ padding: "12px", borderRadius: "8px", background: "var(--p-color-bg-surface-secondary)", border: "1px solid var(--p-color-bg-surface-secondary)" }}>
+                  <div style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--p-color-text-secondary)", marginBottom: "4px" }}>
                     AI Answer
                   </div>
-                  <div style={{ fontSize: "13.5px", color: "#334155", lineHeight: 1.5 }}>
+                  <div style={{ fontSize: "13.5px", color: "var(--p-color-text)", lineHeight: 1.5 }}>
                     {selectedLog.answerText}
                   </div>
                 </div>
@@ -527,7 +527,7 @@ export default function InboxPage() {
                   <input type="hidden" name="logId" value={selectedLog.id} />
                   <input type="hidden" name="shopifyProductId" value={selectedLog.shopifyProductId} />
                   <input type="hidden" name="question" value={selectedLog.questionText} />
-                  <label style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
+                  <label style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
                     Pin / Override Answer
                     <textarea
                       name="answer"
@@ -541,13 +541,13 @@ export default function InboxPage() {
                         marginTop: "6px",
                         padding: "10px",
                         borderRadius: "8px",
-                        border: "1px solid #d1d5db",
+                        border: "1px solid var(--p-color-border-strong)",
                         fontSize: "13.5px",
                         boxSizing: "border-box",
                       }}
                     />
                   </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "#334155" }}>
+                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--p-color-text)" }}>
                     <input type="checkbox" name="appendRule" />
                     Append this rule to Custom Store Instructions
                   </label>
@@ -562,8 +562,8 @@ export default function InboxPage() {
                       padding: "9px 14px",
                       borderRadius: "8px",
                       border: "none",
-                      background: "#0f172a",
-                      color: "#ffffff",
+                      background: "var(--p-color-text)",
+                      color: "var(--p-color-bg-surface)",
                       fontSize: "13px",
                       fontWeight: 600,
                       cursor: fetcher.state !== "idle" ? "wait" : "pointer",
@@ -581,9 +581,9 @@ export default function InboxPage() {
       )}
 
       {tab === "pinned" && (
-        <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "16px" }}>
+        <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", padding: "16px" }}>
           {data.pinnedFaqs.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>No pinned FAQs yet.</p>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>No pinned FAQs yet.</p>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
               {data.pinnedFaqs.map((faq) => (
@@ -592,8 +592,8 @@ export default function InboxPage() {
                   style={{
                     padding: "12px",
                     borderRadius: "8px",
-                    border: "1px solid #f1f5f9",
-                    background: "#f8fafc",
+                    border: "1px solid var(--p-color-bg-surface-secondary)",
+                    background: "var(--p-color-bg-surface-secondary)",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "flex-start",
@@ -601,9 +601,9 @@ export default function InboxPage() {
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: "14px", fontWeight: 600, color: "#0f172a" }}>{faq.originalQuestion}</div>
-                    <div style={{ fontSize: "13px", color: "#334155", marginTop: "4px" }}>{faq.answerText}</div>
-                    <div style={{ fontSize: "12px", color: "#64748b", marginTop: "6px" }}>
+                    <div style={{ fontSize: "14px", fontWeight: 600, color: "var(--p-color-text)" }}>{faq.originalQuestion}</div>
+                    <div style={{ fontSize: "13px", color: "var(--p-color-text)", marginTop: "4px" }}>{faq.answerText}</div>
+                    <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "6px" }}>
                       Product: {faq.productTitle} | Hits: {faq.hitCount} | Scope: {faq.scope}
                     </div>
                   </div>
@@ -616,8 +616,8 @@ export default function InboxPage() {
                       gap: "5px",
                       padding: "6px 10px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
-                      background: "#ffffff",
+                      border: "1px solid var(--p-color-border-strong)",
+                      background: "var(--p-color-bg-surface)",
                       fontSize: "12px",
                       cursor: "pointer",
                       flexShrink: 0,
@@ -636,9 +636,9 @@ export default function InboxPage() {
       {(tab === "chats" || tab === "handed_off") && (() => {
         const chatsContent = (
         <div className="gimik-master-detail-grid">
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", overflow: "hidden" }}>
+          <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", overflow: "hidden" }}>
             {filteredChats.length === 0 ? (
-              <div style={{ padding: "24px", textAlign: "center", fontSize: "13px", color: "#64748b" }}>
+              <div style={{ padding: "24px", textAlign: "center", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
                 <MessageCircle size={20} style={{ marginBottom: "6px" }} />
                 <div>No agent conversations found.</div>
               </div>
@@ -648,8 +648,8 @@ export default function InboxPage() {
                   <li
                     key={c.id}
                     style={{
-                      borderBottom: "1px solid #f1f5f9",
-                      background: selectedChat?.id === c.id ? "#f8fafc" : "#ffffff",
+                      borderBottom: "1px solid var(--p-color-bg-surface-secondary)",
+                      background: selectedChat?.id === c.id ? "var(--p-color-bg-surface-secondary)" : "var(--p-color-bg-surface)",
                     }}
                   >
                     <button
@@ -665,7 +665,7 @@ export default function InboxPage() {
                       }}
                     >
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ fontSize: "12px", fontWeight: 700, color: "#0f172a" }}>
+                        <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--p-color-text)" }}>
                           {c.channel === "WHATSAPP" ? "WhatsApp" : "Web Chat"} {c.externalUserId ? `(${c.externalUserId})` : ""}
                         </span>
                         <span
@@ -674,14 +674,14 @@ export default function InboxPage() {
                             fontWeight: 600,
                             padding: "2px 7px",
                             borderRadius: "999px",
-                            background: c.status === "HANDED_OFF" ? "#fef3c7" : "#dcfce7",
-                            color: c.status === "HANDED_OFF" ? "#92400e" : "#166534",
+                            background: c.status === "HANDED_OFF" ? "var(--p-color-bg-surface-warning)" : "var(--p-color-bg-surface-success)",
+                            color: c.status === "HANDED_OFF" ? "var(--p-color-text-warning)" : "var(--p-color-text-success)",
                           }}
                         >
                           {c.status}
                         </span>
                       </div>
-                      <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "4px" }}>
+                      <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "4px" }}>
                         {c.productTitle || "Catalog Chat"} — {c.messages.length} msgs
                       </div>
                     </button>
@@ -691,9 +691,9 @@ export default function InboxPage() {
             )}
           </div>
 
-          <div style={{ background: "#ffffff", border: "1px solid #e2e8f0", borderRadius: "10px", padding: "16px" }}>
+          <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", padding: "16px" }}>
             {!selectedChat ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
                 Select a conversation to inspect the full transcript.
               </p>
             ) : (
@@ -711,8 +711,8 @@ export default function InboxPage() {
                           fontWeight: 600,
                           padding: "2px 8px",
                           borderRadius: "999px",
-                          background: "#fef3c7",
-                          color: "#92400e",
+                          background: "var(--p-color-bg-surface-warning)",
+                          color: "var(--p-color-text-warning)",
                         }}
                       >
                         <Ticket size={12} />
@@ -738,8 +738,8 @@ export default function InboxPage() {
                       gap: "5px",
                       padding: "6px 10px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
-                      background: "#ffffff",
+                      border: "1px solid var(--p-color-border-strong)",
+                      background: "var(--p-color-bg-surface)",
                       fontSize: "12px",
                       fontWeight: 600,
                       cursor: "pointer",
@@ -757,8 +757,8 @@ export default function InboxPage() {
                       style={{
                         padding: "10px 12px",
                         borderRadius: "8px",
-                        background: m.role === "USER" ? "#0f172a" : "#f1f5f9",
-                        color: m.role === "USER" ? "#ffffff" : "#0f172a",
+                        background: m.role === "USER" ? "var(--p-color-text)" : "var(--p-color-bg-surface-secondary)",
+                        color: m.role === "USER" ? "var(--p-color-bg-surface)" : "var(--p-color-text)",
                         alignSelf: m.role === "USER" ? "flex-end" : "flex-start",
                         maxWidth: "85%",
                         fontSize: "13px",
