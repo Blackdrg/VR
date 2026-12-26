@@ -251,8 +251,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#ffffff",
-  border: "1px solid #e2e8f0",
+  background: "var(--p-color-bg-surface)",
+  border: "1px solid var(--p-color-border)",
   borderRadius: "10px",
   padding: "16px",
 };
@@ -318,7 +318,7 @@ export default function OverviewPage() {
       >
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: "10px", flexWrap: "wrap" }}>
-            <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a", letterSpacing: "-0.015em" }}>
+            <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)", letterSpacing: "-0.015em" }}>
               Overview
             </h1>
             <span className={`gimik-pill-badge ${data.widgetLive ? "is-success" : "is-warn"}`}>
@@ -326,7 +326,7 @@ export default function OverviewPage() {
               {data.widgetLive ? "Storefront AI Live" : "Widget Paused"}
             </span>
           </div>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
             PDP Conversion &amp; Return-Prevention Engine · 30-day Q&amp;A performance, cache efficiency, and shopper objection insights.
           </p>
         </div>
@@ -367,8 +367,8 @@ export default function OverviewPage() {
           style={{
             padding: "14px 16px",
             borderRadius: "10px",
-            background: "linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%)",
-            border: "1px solid #c7d2fe",
+            background: "linear-gradient(135deg, var(--p-color-bg-surface-info) 0%, var(--p-color-bg-surface-secondary) 100%)",
+            border: "1px solid var(--p-color-border-info)",
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
@@ -377,10 +377,10 @@ export default function OverviewPage() {
           }}
         >
           <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-            <div style={{ fontSize: "14px", fontWeight: 700, color: "#1e1b4b" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--p-color-text)" }}>
               Milestone unlocked: {data.reviewWinReason}
             </div>
-            <div style={{ fontSize: "13px", color: "#4338ca" }}>
+            <div style={{ fontSize: "13px", color: "var(--p-color-text)" }}>
               Gimik AI is already converting shoppers on your product pages. Mind sharing a quick 5-star review?
             </div>
           </div>
@@ -417,9 +417,9 @@ export default function OverviewPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: "#f0fdf4",
-            border: "1px solid #bbf7d0",
-            color: "#166534",
+            background: "var(--p-color-bg-surface-success)",
+            border: "1px solid var(--p-color-border-success)",
+            color: "var(--p-color-text-success)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -435,7 +435,7 @@ export default function OverviewPage() {
       <div className="gimik-kpi-4col">
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <MessageSquare size={14} color="#4f46e5" />
+            <MessageSquare size={14} color="var(--p-color-bg-fill-brand)" />
             <span>Questions (30d)</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
@@ -443,13 +443,13 @@ export default function OverviewPage() {
               <div className="gimik-kpi-value">{data.total30d.toLocaleString()}</div>
               <div className="gimik-kpi-sub">{data.atcCount30d} add-to-cart events</div>
             </div>
-            <KpiSparkline id="kpi-q" color="#4f46e5" data={data.activitySeries.map((p) => p.total)} />
+            <KpiSparkline id="kpi-q" color="var(--p-color-bg-fill-brand)" data={data.activitySeries.map((p) => p.total)} />
           </div>
         </div>
 
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <Zap size={14} color="#10b981" />
+            <Zap size={14} color="var(--p-color-text)" />
             <span>Cache Hit Rate</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
@@ -457,13 +457,13 @@ export default function OverviewPage() {
               <div className="gimik-kpi-value">{data.cacheHitRate}%</div>
               <div className="gimik-kpi-sub">Instant $0 cached replies</div>
             </div>
-            <CacheHitRing percent={data.cacheHitRate} color="#10b981" />
+            <CacheHitRing percent={data.cacheHitRate} color="var(--p-color-text)" />
           </div>
         </div>
 
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            {data.currency === "INR" ? <IndianRupee size={14} color="#4f46e5" /> : <DollarSign size={14} color="#4f46e5" />}
+            {data.currency === "INR" ? <IndianRupee size={14} color="var(--p-color-bg-fill-brand)" /> : <DollarSign size={14} color="var(--p-color-bg-fill-brand)" />}
             <span>Attributed GMV (30d)</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
@@ -474,13 +474,13 @@ export default function OverviewPage() {
               </div>
               <div className="gimik-kpi-sub">Revenue from Q&amp;A-assisted orders</div>
             </div>
-            <KpiSparkline id="kpi-gmv" color="#6366f1" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
+            <KpiSparkline id="kpi-gmv" color="var(--p-color-bg-fill-brand)" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
           </div>
         </div>
 
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
-            <ThumbsUp size={14} color="#4f46e5" />
+            <ThumbsUp size={14} color="var(--p-color-bg-fill-brand)" />
             <span>Helpful Rating</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
@@ -490,7 +490,7 @@ export default function OverviewPage() {
               </div>
               <div className="gimik-kpi-sub">Shopper thumbs-up ratio</div>
             </div>
-            <CacheHitRing percent={data.helpfulRating ?? 0} color="#4f46e5" />
+            <CacheHitRing percent={data.helpfulRating ?? 0} color="var(--p-color-bg-fill-brand)" />
           </div>
         </div>
       </div>
@@ -499,17 +499,17 @@ export default function OverviewPage() {
       <section className="gimik-ai-spotlight" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ width: "26px", height: "26px", borderRadius: "7px", background: "#4f46e5", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ width: "26px", height: "26px", borderRadius: "7px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
               <Sparkles size={14} />
             </span>
-            <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
+            <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "var(--p-color-text)" }}>
               Try Your Live AI
             </h2>
             <span className="gimik-pill-badge is-indigo">Instant Simulator</span>
           </div>
           <Link
             to="/app/ai"
-            style={{ fontSize: "12.5px", fontWeight: 600, color: "#4f46e5", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
+            style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-bg-fill-brand)", textDecoration: "none", display: "inline-flex", alignItems: "center", gap: "4px" }}
           >
             Open Full AI Studio <ArrowUpRight size={14} />
           </Link>
@@ -564,16 +564,16 @@ export default function OverviewPage() {
           ))}
         </div>
         {quickResult && (
-          <div style={{ background: "#ffffff", border: "1px solid rgba(99, 102, 241, 0.2)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid rgba(99, 102, 241, 0.2)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "6px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
               <span className={`gimik-pill-badge ${quickResult.model === "CACHE_HIT" ? "is-success" : "is-indigo"}`}>
                 {quickResult.model}
               </span>
-              <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+              <span style={{ fontSize: "11.5px", color: "var(--p-color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>
                 {quickResult.latencyMs} ms
               </span>
             </div>
-            <p style={{ margin: 0, fontSize: "13.5px", color: "#0f172a", lineHeight: 1.55 }}>
+            <p style={{ margin: 0, fontSize: "13.5px", color: "var(--p-color-text)", lineHeight: 1.55 }}>
               {quickResult.reply}
             </p>
           </div>
@@ -586,10 +586,10 @@ export default function OverviewPage() {
           <section className="gimik-card-elevated">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
               <div>
-                <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "#0f172a" }}>
+                <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "var(--p-color-text)" }}>
                   AI Traffic &amp; Cache Efficiency (14d)
                 </h2>
-                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "#64748b" }}>
+                <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
                   Daily shopper questions vs. zero-cost instant cache hits
                 </p>
               </div>
@@ -611,7 +611,7 @@ export default function OverviewPage() {
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <HelpCircle size={16} color="#d97706" />
+              <HelpCircle size={16} color="var(--p-color-text-warning)" />
               <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
                 Needs Attention ({data.unansweredCount} Unanswered)
               </h2>
@@ -624,7 +624,7 @@ export default function OverviewPage() {
                 gap: "4px",
                 fontSize: "12.5px",
                 fontWeight: 600,
-                color: "#0f172a",
+                color: "var(--p-color-text)",
                 textDecoration: "none",
                 whiteSpace: "nowrap",
                 flexShrink: 0,
@@ -634,7 +634,7 @@ export default function OverviewPage() {
             </Link>
           </div>
           {data.unansweredTop.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
               All shopper questions have grounded answers. Nice work!
             </p>
           ) : (
@@ -645,14 +645,14 @@ export default function OverviewPage() {
                   style={{
                     padding: "10px",
                     borderRadius: "8px",
-                    background: "#f8fafc",
-                    border: "1px solid #f1f5f9",
+                    background: "var(--p-color-bg-surface-secondary)",
+                    border: "1px solid var(--p-color-bg-surface-secondary)",
                   }}
                 >
-                  <div style={{ fontSize: "13.5px", fontWeight: 500, color: "#0f172a" }}>
+                  <div style={{ fontSize: "13.5px", fontWeight: 500, color: "var(--p-color-text)" }}>
                     {q.questionText}
                   </div>
-                  <div style={{ fontSize: "12px", color: "#64748b", marginTop: "3px" }}>
+                  <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "3px" }}>
                     {q.productTitle || "Storewide"}
                   </div>
                 </li>
@@ -671,7 +671,7 @@ export default function OverviewPage() {
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <AlertTriangle size={16} color="#0f172a" />
+              <AlertTriangle size={16} color="var(--p-color-text)" />
               <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
                 Top Shopper Objection (14d)
               </h2>
@@ -684,7 +684,7 @@ export default function OverviewPage() {
                 gap: "4px",
                 fontSize: "12.5px",
                 fontWeight: 600,
-                color: "#0f172a",
+                color: "var(--p-color-text)",
                 textDecoration: "none",
                 whiteSpace: "nowrap",
                 flexShrink: 0,
@@ -694,7 +694,7 @@ export default function OverviewPage() {
             </Link>
           </div>
           {!data.topObjection ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
               Not enough questions yet to cluster objections.
             </p>
           ) : (
@@ -706,19 +706,19 @@ export default function OverviewPage() {
                     fontWeight: 600,
                     padding: "2px 8px",
                     borderRadius: "999px",
-                    background: "#fef3c7",
-                    color: "#92400e",
+                    background: "var(--p-color-bg-surface-warning)",
+                    color: "var(--p-color-text-warning)",
                   }}
                 >
                   {data.topObjection.theme
                     .replace(/[-_]/g, " ")
                     .replace(/\b\w/g, (c) => c.toUpperCase())}
                 </span>
-                <span style={{ fontSize: "12.5px", color: "#64748b" }}>
+                <span style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                   {data.topObjection.questionCount} questions ({data.topObjection.fallbackCount} fallbacks)
                 </span>
               </div>
-              <p style={{ margin: 0, fontSize: "13px", color: "#334155", lineHeight: 1.5 }}>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text)", lineHeight: 1.5 }}>
                 <strong>Recommended PDP Patch:</strong> {data.topObjection.pdpPatchSuggestion}
               </p>
             </div>
