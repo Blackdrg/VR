@@ -18,3 +18,17 @@
 ## 4. Rollback Steps
 1. Revert the merge commit on `main` (`git revert -m 1 <merge-sha>`) and push to `main` to trigger a clean `deploy.yml` build, **or** route Cloud Run traffic back to the previous healthy revision in GCP Cloud Run.
 2. Restore the pre-deploy database snapshot if any schema migration was applied.
+
+## 5. Customer Data Models & Compliance Coverage
+| Model / Cache | Customer Data Held | `CUSTOMERS_REDACT` | `CUSTOMERS_DATA_REQUEST` |
+|---|---|---|---|
+| `Conversation` (+ `Message`) | `externalUserId` (email/phone), message text | Deleted by `tenantId` + normalized phone/email variants | Returned in JSON response scoped to `tenantId` |
+| `QuestionLog` | Shopper question text (PII-redacted before storage) | Purged by retention (`cron.retention-purge`) | Not linked to customer ID |
+| `FaqCache` | `originalQuestion` (PII-redacted on write + `redact-faq-cache-pii.ts`) | N/A (no customer ID) | N/A |
+| `AuditLog` | Actor/resource metadata | Purged on `SHOP_REDACT` | N/A |
+
+- **How the merchant receives a data request**: `webhooks.compliance.tsx` returns `{ ok: true, shop, conversations }` as `200` JSON.
+
+## 6. Migration / Deploy Failure & Rollback
+- **Migration failure**: `deploy.yml` runs `npx prisma migrate deploy` in `verify` (before `deploy`). If a production migration fails, the container/job exits non-zero before serving traffic.
+- **Rollback tested?**: **Not tested** against a live Cloud Run / Cloud SQL instance (no production/staging deploy has been run).
