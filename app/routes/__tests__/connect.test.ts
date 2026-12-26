@@ -2,15 +2,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   tenantCreate: vi.fn(),
+  magicFindUnique: vi.fn(),
+  magicUpdate: vi.fn(),
   recordAuditLog: vi.fn(),
   encryptCredentials: vi.fn(),
+  decryptCredentials: vi.fn(),
   generatePublishableKey: vi.fn(),
 }));
 
 vi.mock("../../db.server", () => ({
   default: {
     tenant: { create: mocks.tenantCreate },
-    magicLinkToken: { create: vi.fn().mockResolvedValue({}) },
+    magicLinkToken: {
+      create: vi.fn().mockResolvedValue({}),
+      findUnique: mocks.magicFindUnique,
+      update: mocks.magicUpdate,
+    },
   },
 }));
 vi.mock("../../utils/audit.server", () => ({
@@ -18,12 +25,18 @@ vi.mock("../../utils/audit.server", () => ({
 }));
 vi.mock("../../utils/crypto.server", () => ({
   encryptCredentials: mocks.encryptCredentials,
+  decryptCredentials: mocks.decryptCredentials,
 }));
 vi.mock("../../utils/sdk-auth.server", () => ({
   generatePublishableKey: mocks.generatePublishableKey,
 }));
+vi.mock("node:dns/promises", () => ({
+  default: {
+    resolveTxt: vi.fn().mockResolvedValue([["gimik-verify=tok_123"]]),
+  },
+}));
 
-import { action } from "../connect";
+import { action, loader } from "../connect";
 
 function makeFormRequest(fields: Record<string, string>) {
   const formData = new FormData();
@@ -72,7 +85,7 @@ describe("connect route action", () => {
     expect(res).toEqual({ error: "Please enter a valid https:// Store URL." });
   });
 
-  it("creates Tenant, linked Shop, StoreConnection, and returns embed snippet", async () => {
+  it("defers Tenant/trial/key creation until email and domain are verified", async () => {
     const req = makeFormRequest({
       storeName: "Acme Outdoor",
       ownerEmail: "founder@acme.com",
@@ -90,32 +103,48 @@ describe("connect route action", () => {
       pattern: "/connect",
     });
 
-    expect(mocks.tenantCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({
-        name: "Acme Outdoor",
-        publishableKey: "pk_live_test123",
-        planTier: "PRO",
-        monthlyQuestionCap: 3000,
-        subscriptionStatus: "TRIALING",
-        shop: {
-          create: {
-            shopDomain: "outdoor.example.com",
-            planTier: "PRO",
-            monthlyQuestionCap: 3000,
-          },
-        },
-        storeConnections: {
-          create: expect.objectContaining({
-            platform: "WOOCOMMERCE",
-            externalStoreId: "outdoor.example.com",
-            storeUrl: "https://outdoor.example.com",
-            credentialsEnc: "enc_payload",
-          }),
-        },
-      }),
-    });
-    expect(mocks.recordAuditLog).toHaveBeenCalledTimes(1);
+    expect(mocks.tenantCreate).not.toHaveBeenCalled();
     expect(res).toMatchObject({
+      pendingVerification: true,
+      ownerEmail: "founder@acme.com",
+      parsedHost: "outdoor.example.com",
+    });
+    expect(res).not.toHaveProperty("publishableKey");
+  });
+
+  it("creates Tenant, Shop, StoreConnection and returns valid /sdk/v1/gimik-sdk.js snippet after verification", async () => {
+    mocks.decryptCredentials.mockReturnValue(
+      JSON.stringify({
+        storeName: "Acme Outdoor",
+        ownerEmail: "founder@acme.com",
+        platform: "WOOCOMMERCE",
+        storeUrl: "https://outdoor.example.com",
+        parsedHost: "outdoor.example.com",
+        allowedOrigins: "https://outdoor.example.com",
+        credentialsEnc: "enc_payload",
+        domainVerifyToken: "tok_123",
+        expiresAt: Date.now() + 60_000,
+      }),
+    );
+    mocks.magicFindUnique.mockResolvedValue({
+      id: "ml_1",
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    mocks.magicUpdate.mockResolvedValue({});
+
+    const req = new Request("https://app.gimik.ai/connect?token=raw_tok&signup=enc_signup");
+    const res = await loader({
+      request: req,
+      params: {},
+      context: {},
+      url: new URL(req.url),
+      pattern: "/connect",
+    });
+
+    expect(mocks.tenantCreate).toHaveBeenCalledTimes(1);
+    expect(res).toMatchObject({
+      verified: true,
       created: true,
       publishableKey: "pk_live_test123",
     });

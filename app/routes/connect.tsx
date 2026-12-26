@@ -1,14 +1,56 @@
 import crypto from "node:crypto";
-import type { ActionFunctionArgs } from "react-router";
-import { Form, useActionData } from "react-router";
+import dns from "node:dns/promises";
+import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { Form, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { PRO_MONTHLY_CAP } from "../services/billing.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { recordAuditLog } from "../utils/audit.server";
-import { encryptCredentials } from "../utils/crypto.server";
+import { decryptCredentials, encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { createMagicLink, getTrustedOrigin } from "../utils/auth-context.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
+
+const PENDING_SIGNUP_TTL_MS = 15 * 60 * 1000;
+
+interface PendingSignupPayload {
+  storeName: string;
+  ownerEmail: string;
+  platform: "WOOCOMMERCE" | "BIGCOMMERCE" | "CUSTOM";
+  storeUrl: string;
+  parsedHost: string;
+  allowedOrigins: string;
+  credentialsEnc: string;
+  domainVerifyToken: string;
+  expiresAt: number;
+}
+
+export async function verifyDomainControl(
+  host: string,
+  expectedToken: string,
+): Promise<boolean> {
+  const expectedValue = `gimik-verify=${expectedToken}`;
+  try {
+    const records = await dns.resolveTxt(`_gimik-verify.${host}`);
+    if (records.some((chunks) => chunks.join("").includes(expectedValue))) {
+      return true;
+    }
+  } catch {
+    // Fall through to .well-known check
+  }
+  try {
+    const res = await fetch(`https://${host}/.well-known/gimik-verify.txt`, {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (res.ok) {
+      const text = await res.text();
+      if (text.includes(expectedValue)) return true;
+    }
+  } catch {
+    // Verification failed
+  }
+  return false;
+}
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const rate = await checkRateLimitAsync(`connect:${getClientIp(request)}`, 5, 60_000);
@@ -71,73 +113,127 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }
   }
 
-  let tenant: { id: string };
+  const origin = getTrustedOrigin(request);
+  const domainVerifyToken = crypto.randomBytes(16).toString("hex");
+  const pendingPayload: PendingSignupPayload = {
+    storeName,
+    ownerEmail,
+    platform,
+    storeUrl,
+    parsedHost,
+    allowedOrigins,
+    credentialsEnc,
+    domainVerifyToken,
+    expiresAt: Date.now() + PENDING_SIGNUP_TTL_MS,
+  };
+  const signupToken = encryptCredentials(JSON.stringify(pendingPayload));
+  const magic = await createMagicLink({
+    email: ownerEmail,
+    origin,
+  });
+
+  return {
+    pendingVerification: true,
+    ownerEmail,
+    parsedHost,
+    domainVerifyToken,
+    signupToken,
+    magicLinkSent: magic.sent,
+    devMagicUrl: magic.devMagicUrl,
+  };
+};
+
+export async function loader({ request }: LoaderFunctionArgs) {
+  const url = new URL(request.url);
+  const token = url.searchParams.get("token");
+  const signup = url.searchParams.get("signup");
+  if (!token || !signup) {
+    return { verified: false as const };
+  }
+
+  let payload: PendingSignupPayload;
   try {
-    const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-    tenant = await prisma.tenant.create({
-      data: {
-        name: storeName,
-        supportEmail: ownerEmail,
-        publishableKey,
-        allowedOrigins,
-        planTier: "PRO",
-        monthlyQuestionCap: PRO_MONTHLY_CAP,
-        subscriptionStatus: "TRIALING",
-        graceEndsAt: trialEndsAt,
-        shop: {
-          create: {
-            shopDomain: parsedHost,
-            planTier: "PRO",
-            monthlyQuestionCap: PRO_MONTHLY_CAP,
-          },
-        },
-        storeConnections: {
-          create: {
-            platform,
-            externalStoreId: parsedHost,
-            storeUrl,
-            credentialsEnc,
-            webhookSecret,
-          },
+    payload = JSON.parse(decryptCredentials(signup)) as PendingSignupPayload;
+  } catch {
+    return { verified: false as const, error: "Invalid or tampered signup token." };
+  }
+
+  if (Date.now() > payload.expiresAt) {
+    return { verified: false as const, error: "Pending signup has expired. Please start again." };
+  }
+
+  const tokenHash = crypto.createHash("sha256").update(token).digest("hex");
+  const magicRecord = await prisma.magicLinkToken.findUnique({
+    where: { tokenHash },
+  });
+  if (!magicRecord || magicRecord.usedAt || magicRecord.expiresAt < new Date()) {
+    return { verified: false as const, error: "Email verification link is invalid or expired." };
+  }
+
+  const domainOk = await verifyDomainControl(payload.parsedHost, payload.domainVerifyToken);
+  if (!domainOk) {
+    return {
+      verified: false as const,
+      error: `Domain control not verified for ${payload.parsedHost}. Add TXT _gimik-verify.${payload.parsedHost} = gimik-verify=${payload.domainVerifyToken} or host /.well-known/gimik-verify.txt.`,
+    };
+  }
+
+  const publishableKey = generatePublishableKey();
+  const webhookSecret = crypto.randomBytes(24).toString("hex");
+  const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
+
+  const tenant = await prisma.tenant.create({
+    data: {
+      name: payload.storeName,
+      supportEmail: payload.ownerEmail,
+      publishableKey,
+      allowedOrigins: payload.allowedOrigins,
+      planTier: "PRO",
+      monthlyQuestionCap: PRO_MONTHLY_CAP,
+      subscriptionStatus: "TRIALING",
+      graceEndsAt: trialEndsAt,
+      shop: {
+        create: {
+          shopDomain: payload.parsedHost,
+          planTier: "PRO",
+          monthlyQuestionCap: PRO_MONTHLY_CAP,
         },
       },
-    });
-  } catch (err: unknown) {
-    const code =
-      typeof err === "object" && err !== null && "code" in err
-        ? (err as { code?: string }).code
-        : undefined;
-    if (code === "P2002") {
-      return { error: `Store ${parsedHost} is already connected.` };
-    }
-    throw err;
-  }
+      storeConnections: {
+        create: {
+          platform: payload.platform,
+          externalStoreId: payload.parsedHost,
+          storeUrl: payload.storeUrl,
+          credentialsEnc: payload.credentialsEnc,
+          webhookSecret,
+        },
+      },
+    },
+  });
+
+  await prisma.magicLinkToken.update({
+    where: { id: magicRecord.id },
+    data: { usedAt: new Date(), tenantId: tenant.id },
+  });
 
   await recordAuditLog({
     tenantId: tenant.id,
     actor: "self_serve_onboarding",
     action: "TENANT_CREATED",
-    resource: `StoreConnection:${platform}:${parsedHost}`,
+    resource: `StoreConnection:${payload.platform}:${payload.parsedHost}`,
   });
 
   const origin = getTrustedOrigin(request);
-  const magic = await createMagicLink({
-    email: ownerEmail,
-    origin,
-    tenantId: tenant.id,
-  });
-
   return {
+    verified: true as const,
     created: true,
-    ownerEmail,
-    magicLinkSent: magic.sent,
-    devMagicUrl: magic.devMagicUrl,
+    ownerEmail: payload.ownerEmail,
     publishableKey,
     webhookSecret,
-    webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(parsedHost)}`,
+    webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(payload.parsedHost)}`,
     embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/v1/gimik-sdk.js" defer></script>`,
   };
-};
+}
 
 export default function ConnectStorePage() {
   const data = useActionData<typeof action>();
