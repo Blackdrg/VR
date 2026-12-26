@@ -79,7 +79,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (variants.length > 0) {
       const shopRecord = await db.shop.findUnique({
         where: { shopDomain: shop },
-        select: { tenantId: true },
+        select: { tenantId: true, supportEmail: true },
       });
       if (shopRecord?.tenantId) {
         const conversations = await db.conversation.findMany({
@@ -89,14 +89,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           },
           include: { messages: true },
         });
-        return Response.json({
-          ok: true,
-          shop,
-          conversations,
+        const dueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        await db.auditLog.create({
+          data: {
+            tenantId: shopRecord.tenantId,
+            actor: "shopify_compliance_webhook",
+            action: "CUSTOMERS_DATA_REQUEST",
+            resource: shop,
+            metadataJson: JSON.stringify({
+              dueAt,
+              conversationCount: conversations.length,
+              conversations,
+            }),
+          },
         });
       }
     }
-    return Response.json({ ok: true, shop, conversations: [] });
+    return new Response(null, { status: 200 });
   } else if (topic === "CUSTOMERS_REDACT") {
     const customer = (
       payload as { customer?: { email?: string; phone?: string } } | undefined

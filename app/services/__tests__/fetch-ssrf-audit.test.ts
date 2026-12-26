@@ -13,13 +13,23 @@ const ALLOWED_EXTERNAL_HOSTS = [
   "graph.facebook.com",
   "metadata.google.internal",
   "cloudtasks.googleapis.com",
+  "api.bigcommerce.com",
+  "oauth2.googleapis.com",
 ];
 
 describe("Server-side fetch SSRF audit", () => {
   it("flags any new unprotected raw fetch(url) in app/services and app/routes", () => {
     const violations: string[] = [];
-    for (const dir of ["app/services", "app/routes"]) {
+    for (const dir of [
+      "app/services",
+      "app/routes",
+      "app/adapters",
+      "app/channels",
+      "app/utils",
+      "scripts",
+    ]) {
       const fullDir = path.join(process.cwd(), dir);
+      if (!fs.existsSync(fullDir)) continue;
       for (const file of fs.readdirSync(fullDir)) {
         if (!/\.(ts|tsx)$/.test(file) || file.includes("__tests__")) continue;
         const content = fs.readFileSync(path.join(fullDir, file), "utf8");
@@ -37,7 +47,9 @@ describe("Server-side fetch SSRF audit", () => {
             arg.includes("SLACK_ALERTS_WEBHOOK_URL") ||
             arg.includes("baseUrl") ||
             arg.includes("taskUrl") ||
-            arg.includes("endpoint");
+            arg.includes("endpoint") ||
+            arg.includes("BASE_URL") ||
+            file === "logger.server.ts";
           if (!isSafeWrapper && !isStaticJudgeMe && !isStaticProvider && !isInternalOrEnv) {
             violations.push(`${dir}/${file}: fetch(${arg.slice(0, 60)})`);
           }

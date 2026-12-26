@@ -1,3 +1,4 @@
+import { safeFetchPublicUrl } from "../services/pdp-auditor.server";
 import { stripHtml } from "../utils/sanitize.server";
 import {
   lookupVariantInDb,
@@ -26,9 +27,12 @@ export class FeedAdapter implements CommerceAdapter {
       throw new Error("FeedAdapter.syncCatalog requires credentials.feedUrl");
     }
 
-    const res = await fetch(feedUrl, {
-      headers: { Accept: "application/json" },
-    });
+    const res = await safeFetchPublicUrl(
+      new URL(feedUrl),
+      { Accept: "application/json" },
+      10_000,
+      { httpsOnly: true },
+    );
     if (!res.ok) {
       return { syncedCount: 0, allPagesSucceeded: false, supportEmail: null };
     }

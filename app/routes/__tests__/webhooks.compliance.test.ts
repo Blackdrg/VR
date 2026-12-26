@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   shopFindUnique: vi.fn(),
   convFindMany: vi.fn(),
   convDeleteMany: vi.fn(),
+  auditCreate: vi.fn(),
 }));
 
 vi.mock("../../shopify.server", () => ({
@@ -17,6 +18,9 @@ vi.mock("../../db.server", () => ({
     conversation: {
       findMany: mocks.convFindMany,
       deleteMany: mocks.convDeleteMany,
+    },
+    auditLog: {
+      create: mocks.auditCreate,
     },
   },
 }));
@@ -57,8 +61,15 @@ describe("T08 & T09 compliance webhooks", () => {
     });
 
     expect(res.status).toBe(200);
-    const body = await res.json();
-    expect(body.conversations).toEqual([{ id: "conv_1", tenantId: "tenant_a" }]);
+    expect(await res.text()).toBe("");
+    expect(mocks.auditCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          tenantId: "tenant_a",
+          action: "CUSTOMERS_DATA_REQUEST",
+        }),
+      }),
+    );
     expect(mocks.convFindMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ tenantId: "tenant_a" }),
