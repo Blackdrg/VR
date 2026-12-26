@@ -1,8 +1,9 @@
-import { useEffect } from "react";
+import { createElement, useEffect } from "react";
 import { useBlocker } from "react-router";
 import type { AppShellMode } from "./ui";
 
 export function SaveBar({
+  shell,
   dirty,
   saving,
   onSave,
@@ -15,6 +16,14 @@ export function SaveBar({
   onDiscard: () => void;
 }) {
   const blocker = useBlocker(dirty);
+
+  useEffect(() => {
+    if (shell !== "SHOPIFY" || typeof window === "undefined") return;
+    const sb = (window as unknown as { shopify?: { saveBar?: { show: (id: string) => void; hide: (id: string) => void } } }).shopify?.saveBar;
+    if (!sb) return;
+    if (dirty) sb.show("gimik-save-bar");
+    else sb.hide("gimik-save-bar");
+  }, [shell, dirty]);
 
   useEffect(() => {
     if (blocker.state === "blocked") {
@@ -33,6 +42,19 @@ export function SaveBar({
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  if (shell === "SHOPIFY") {
+    return createElement(
+      "ui-save-bar",
+      { id: "gimik-save-bar" },
+      createElement(
+        "button",
+        { variant: "primary", onClick: onSave, disabled: saving } as Record<string, unknown>,
+        saving ? "Saving..." : "Save",
+      ),
+      createElement("button", { onClick: onDiscard, disabled: saving }, "Discard"),
+    );
+  }
 
   if (!dirty) return null;
 

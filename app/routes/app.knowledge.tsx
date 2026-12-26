@@ -6,6 +6,8 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, redirect, useFetcher, useLoaderData, useSearchParams } from "react-router";
+import { SaveBar } from "../components/SaveBar";
+import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   BookOpen,
@@ -1044,6 +1046,14 @@ export default function KnowledgeAndAiPage() {
           fetcher.submit(payload, { method: "POST" });
         }}
         onCancel={() => setPendingDelete(null)}
+      />
+      <FieldError message={fetcher.data && !fetcher.data.ok ? fetcher.data.message : null} />
+      <SaveBar
+        shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+        dirty={false}
+        saving={isBusy}
+        onSave={() => {}}
+        onDiscard={() => {}}
       />
     </div>
   );

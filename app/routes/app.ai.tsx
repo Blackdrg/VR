@@ -5,6 +5,8 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+import { SaveBar } from "../components/SaveBar";
+import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Bot,
@@ -308,6 +310,7 @@ export default function AiStudioPage() {
     | undefined;
   const saveData = saveFetcher.data as { ok?: boolean; message?: string } | undefined;
   const pinData = pinFetcher.data as { ok?: boolean; pinned?: boolean; message?: string } | undefined;
+  const aiDirty = tone !== data.initialTone || instructions !== data.customInstructions;
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
@@ -678,6 +681,22 @@ export default function AiStudioPage() {
           </simFetcher.Form>
         </section>
       </div>
+      <FieldError message={saveData && !saveData.ok ? saveData.message : null} />
+      <SaveBar
+        shell={data.shopDomain.startsWith("standalone-") ? "STANDALONE" : "SHOPIFY"}
+        dirty={aiDirty}
+        saving={isSaving}
+        onSave={() => {
+          saveFetcher.submit(
+            { intent: "saveBrandVoice", tone, customInstructions: instructions },
+            { method: "POST" },
+          );
+        }}
+        onDiscard={() => {
+          setTone(data.initialTone);
+          setInstructions(data.customInstructions);
+        }}
+      />
     </div>
   );
 }
