@@ -280,7 +280,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#ffffff",
+  background: "var(--p-color-bg-surface)",
   border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
@@ -317,10 +317,10 @@ export default function SettingsAndBillingPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
           Settings &amp; Billing
         </h1>
-        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
           Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and activity logs.
         </p>
       </div>
@@ -355,9 +355,9 @@ export default function SettingsAndBillingPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            background: fetcher.data.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${fetcher.data.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: fetcher.data.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -387,8 +387,8 @@ export default function SettingsAndBillingPage() {
               style={{
                 padding: "8px 14px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -402,8 +402,8 @@ export default function SettingsAndBillingPage() {
               style={{
                 padding: "8px 14px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -413,14 +413,14 @@ export default function SettingsAndBillingPage() {
             </Link>
           )}
         </div>
-        <div style={{ marginTop: "12px", fontSize: "13px", color: "#475569" }}>
+        <div style={{ marginTop: "12px", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
           AI Credits Used This Cycle: <strong>{data.monthlyQuestionsUsed.toLocaleString()}</strong> /{" "}
           <strong>{data.monthlyQuestionCap.toLocaleString()}</strong> ({usagePct}%)
         </div>
-        <div style={{ height: "8px", background: "#f1f5f9", borderRadius: "999px", overflow: "hidden", marginTop: "8px" }}>
-          <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#d97706" : "#059669" }} />
+        <div style={{ height: "8px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "999px", overflow: "hidden", marginTop: "8px" }}>
+          <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "var(--p-color-text-warning)" : "var(--p-color-text)" }} />
         </div>
-        <p style={{ margin: "10px 0 0", fontSize: "12.5px", color: "#64748b" }}>
+        <p style={{ margin: "10px 0 0", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
           Available plans: Pro ($29/mo · 3,000 AI credits) &amp; Growth ($49/mo · 8,000 AI credits) — 14-day free trial included.
         </p>
       </section>
@@ -449,7 +449,7 @@ export default function SettingsAndBillingPage() {
                   setSettingsDirty(true);
                 }}
                 placeholder="support@yourstore.com"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -464,7 +464,7 @@ export default function SettingsAndBillingPage() {
                   setRetentionDaysInput(e.target.value);
                   setSettingsDirty(true);
                 }}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <button
@@ -473,8 +473,8 @@ export default function SettingsAndBillingPage() {
                 padding: "9px 14px",
                 borderRadius: "8px",
                 border: "none",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 cursor: "pointer",
@@ -502,7 +502,7 @@ export default function SettingsAndBillingPage() {
                 name="gstin"
                 defaultValue={data.taxProfile.gstin}
                 placeholder="27ABCDE1234F1Z5"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -511,7 +511,7 @@ export default function SettingsAndBillingPage() {
                 type="text"
                 name="businessName"
                 defaultValue={data.taxProfile.businessName}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <div className="gimik-2col-fields" style={{ gap: "8px" }}>
@@ -522,7 +522,7 @@ export default function SettingsAndBillingPage() {
                   name="billingCountry"
                   maxLength={2}
                   defaultValue={data.taxProfile.billingCountry}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -532,7 +532,7 @@ export default function SettingsAndBillingPage() {
                   name="billingStateCode"
                   maxLength={2}
                   defaultValue={data.taxProfile.billingStateCode}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
             </div>
@@ -542,7 +542,7 @@ export default function SettingsAndBillingPage() {
                 type="text"
                 name="businessAddress"
                 defaultValue={data.taxProfile.businessAddress}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -552,7 +552,7 @@ export default function SettingsAndBillingPage() {
                 name="lutArn"
                 defaultValue={data.taxProfile.lutArn}
                 placeholder="AD270426001234X"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
             <button
@@ -565,8 +565,8 @@ export default function SettingsAndBillingPage() {
                 padding: "9px 14px",
                 borderRadius: "8px",
                 border: "none",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 cursor: "pointer",
@@ -596,9 +596,9 @@ export default function SettingsAndBillingPage() {
             name="email"
             placeholder="teammate@yourstore.com"
             required
-            style={{ flex: 1, minWidth: "200px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}
+            style={{ flex: 1, minWidth: "200px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}
           />
-          <select name="role" defaultValue="ADMIN" style={{ padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db" }}>
+          <select name="role" defaultValue="ADMIN" style={{ padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
             <option value="ADMIN">ADMIN</option>
             <option value="VIEWER">VIEWER</option>
             <option value="OWNER">OWNER</option>
@@ -612,8 +612,8 @@ export default function SettingsAndBillingPage() {
               padding: "8px 14px",
               borderRadius: "8px",
               border: "none",
-              background: "#0f172a",
-              color: "#ffffff",
+              background: "var(--p-color-text)",
+              color: "var(--p-color-bg-surface)",
               fontSize: "13px",
               fontWeight: 600,
               cursor: "pointer",
@@ -635,11 +635,11 @@ export default function SettingsAndBillingPage() {
                   alignItems: "center",
                   padding: "8px 10px",
                   borderRadius: "6px",
-                  background: "#f8fafc",
+                  background: "var(--p-color-bg-surface-secondary)",
                 }}
               >
                 <div style={{ fontSize: "13px" }}>
-                  <strong>{m.email}</strong> · <span style={{ color: "#64748b" }}>{m.role}</span>
+                  <strong>{m.email}</strong> · <span style={{ color: "var(--p-color-text-secondary)" }}>{m.role}</span>
                 </div>
                 {m.userId !== data.currentUserId && (
                   <button
@@ -648,8 +648,8 @@ export default function SettingsAndBillingPage() {
                     style={{
                       padding: "4px 8px",
                       borderRadius: "6px",
-                      border: "1px solid #e2e8f0",
-                      background: "#ffffff",
+                      border: "1px solid var(--p-color-border)",
+                      background: "var(--p-color-bg-surface)",
                       fontSize: "12px",
                       cursor: "pointer",
                     }}
@@ -688,7 +688,7 @@ export default function SettingsAndBillingPage() {
       {settingsTab === "data" && (
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
-            <ShieldAlert size={16} color="#dc2626" />
+            <ShieldAlert size={16} color="var(--p-color-text-critical)" />
             <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
               Data Export &amp; Hard Delete
             </h2>
@@ -702,9 +702,9 @@ export default function SettingsAndBillingPage() {
                 gap: "6px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#0f172a",
+                border: "1px solid var(--p-color-border-strong)",
+                background: "var(--p-color-bg-surface)",
+                color: "var(--p-color-text)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -721,9 +721,9 @@ export default function SettingsAndBillingPage() {
                 gap: "6px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#0f172a",
+                border: "1px solid var(--p-color-border-strong)",
+                background: "var(--p-color-bg-surface)",
+                color: "var(--p-color-text)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -740,9 +740,9 @@ export default function SettingsAndBillingPage() {
                 gap: "6px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#0f172a",
+                border: "1px solid var(--p-color-border-strong)",
+                background: "var(--p-color-bg-surface)",
+                color: "var(--p-color-text)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -759,9 +759,9 @@ export default function SettingsAndBillingPage() {
                 gap: "6px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                border: "1px solid #d1d5db",
-                background: "#ffffff",
-                color: "#0f172a",
+                border: "1px solid var(--p-color-border-strong)",
+                background: "var(--p-color-bg-surface)",
+                color: "var(--p-color-text)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -779,7 +779,7 @@ export default function SettingsAndBillingPage() {
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder='Type "DELETE" to purge all store data'
-              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid #fecaca", fontSize: "12.5px" }}
+              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-critical)", fontSize: "12.5px" }}
             />
             <button
               type="submit"
@@ -791,8 +791,8 @@ export default function SettingsAndBillingPage() {
                 padding: "8px 12px",
                 borderRadius: "8px",
                 border: "none",
-                background: confirmText === "DELETE" ? "#dc2626" : "#e2e8f0",
-                color: confirmText === "DELETE" ? "#ffffff" : "#94a3b8",
+                background: confirmText === "DELETE" ? "var(--p-color-text-critical)" : "var(--p-color-border)",
+                color: confirmText === "DELETE" ? "var(--p-color-bg-surface)" : "var(--p-color-text-disabled)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 cursor: confirmText === "DELETE" ? "pointer" : "not-allowed",
@@ -808,13 +808,13 @@ export default function SettingsAndBillingPage() {
       {settingsTab === "activity" && (
         <section style={cardStyle}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
-            <History size={16} color="#4f46e5" />
+            <History size={16} color="var(--p-color-bg-fill-brand)" />
             <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
               Activity Log
             </h2>
           </div>
           {data.auditLogs.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
               No audit events recorded yet.
             </p>
           ) : (
@@ -848,20 +848,20 @@ export default function SettingsAndBillingPage() {
                   key={a.id}
                   style={{
                     padding: "10px 0",
-                    borderBottom: "1px solid #f1f5f9",
+                    borderBottom: "1px solid var(--p-color-bg-surface-secondary)",
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
                     gap: "12px",
                   }}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", fontWeight: 600, color: "#0f172a" }}>
-                    <span style={{ width: "26px", height: "26px", borderRadius: "999px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", fontWeight: 600, color: "var(--p-color-text)" }}>
+                    <span style={{ width: "26px", height: "26px", borderRadius: "999px", background: "var(--p-color-bg-surface-info)", color: "var(--p-color-bg-fill-brand)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                       <History size={13} />
                     </span>
                     {label}
                   </span>
-                  <span style={{ color: "#64748b", whiteSpace: "nowrap", flexShrink: 0, fontSize: "12px", fontVariantNumeric: "tabular-nums" }}>
+                  <span style={{ color: "var(--p-color-text-secondary)", whiteSpace: "nowrap", flexShrink: 0, fontSize: "12px", fontVariantNumeric: "tabular-nums" }}>
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </li>
