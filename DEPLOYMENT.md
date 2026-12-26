@@ -26,7 +26,7 @@ Do **not** commit `.env.production` to Git.
    ```
 2. Create `.env.production` with the 20 Secret Manager entries mapped in `scripts/upload-secrets.ps1` and `infra/main.tf`:
    - **Database:** `DATABASE_URL`, `DIRECT_URL`
-   - **AI & Security:** `GEMINI_API_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, `WIDGET_JWT_SECRET`, `IP_HASH_SALT`, `CRON_SECRET`, `TURNSTILE_SECRET_KEY`
+   - **AI & Security:** `GEMINI_API_KEY`, `CREDENTIALS_ENCRYPTION_KEY`, `WIDGET_JWT_SECRET`, `IP_HASH_SALT`, `CRON_SECRET`
    - **Shopify:** `SHOPIFY_API_SECRET`
    - **Services & Billing:** `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `RESEND_API_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `RAZORPAY_WEBHOOK_SECRET`, `WHATSAPP_APP_SECRET`, `WHATSAPP_VERIFY_TOKEN`, `ERROR_WEBHOOK_URL`
 3. Upload all secrets to GCP Secret Manager:
@@ -118,7 +118,7 @@ Never bake secrets into Docker images or commit `.env` to GitHub. Store sensitiv
 | Encryption & Auth | `IP_HASH_SALT` | Secret Manager | Rotating salt for hashing shopper IPs in widget JWTs |
 | Encryption & Auth | `CRON_SECRET` | Secret Manager | Bearer token for `/cron/*` Cloud Scheduler routes |
 | AI & Bot Guard | `GEMINI_API_KEY` | Secret Manager | Google Gemini API key (`gemini-2.5-flash-lite` + embeddings) |
-| AI & Bot Guard | `TURNSTILE_SECRET_KEY` | Secret Manager | Cloudflare Turnstile server-side verification key |
+| AI & Bot Guard | | Secret Manager | Cloudflare Turnstile server-side verification key |
 | Shopify | `SHOPIFY_API_KEY` | Cloud Run Env | Public Shopify Partner App Client ID |
 | Shopify | `SHOPIFY_API_SECRET` | Secret Manager | Verifies Shopify OAuth, App Bridge JWTs, and webhook HMACs |
 | Billing & Tax | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | Secret Manager | Stripe Checkout, Billing Portal, and webhook signature verification |

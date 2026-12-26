@@ -20,7 +20,7 @@ Gimik AI Product FAQ ("Gimik", "we", "us") provides AI-powered product Q&A, shop
 
 - **PII Redaction:** Before shopper questions or conversation logs are persisted in our database, our `redactPii()` pipeline (`app/utils/pii-redact.server.ts`) automatically strips email addresses, phone numbers, and order identifiers.
 - **AI Sub-Processor:** To generate grounded product answers and embeddings, storefront queries and relevant store catalog context are transmitted securely over TLS to **Google Cloud / Google Gemini API** (`gemini-2.5-flash-lite` and `text-embedding-004`). We configure API access so that merchant and shopper data is **not** used to train public foundation models.
-- **Sub-Processors:** Google Cloud Platform (hosting, Postgres/pgvector, Cloud Tasks), Upstash Redis (rate limiting), Resend (transactional email), Cloudflare (Turnstile bot protection), and Stripe/Razorpay (payment processing).
+- **Sub-Processors:** Google Cloud Platform (hosting, Postgres/pgvector, Cloud Tasks), Upstash Redis (rate limiting), Resend (transactional email), Cloudflare (DNS/WAF protection), and Stripe/Razorpay (payment processing).
 
 ## 4. Data Retention & Automated Deletion
 

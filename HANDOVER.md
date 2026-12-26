@@ -41,7 +41,7 @@ All GCP resources are defined declaratively in `infra/`.
 2. **Secret Manager Rotation Checklist (Post-Handover):**
    Rotate all secrets in GCP Secret Manager and deploy a fresh Cloud Run revision so new versions mount automatically:
    * `DATABASE_URL` & `DIRECT_URL` (rotate Postgres password)
-   * `GEMINI_API_KEY`, `RESEND_API_KEY`, `UPSTASH_REDIS_REST_TOKEN`, `TURNSTILE_SECRET_KEY`
+   * `GEMINI_API_KEY`, `RESEND_API_KEY`, `UPSTASH_REDIS_REST_TOKEN`
    * `WIDGET_JWT_SECRET`, `IP_HASH_SALT`, `CRON_SECRET`
    * **Do NOT rotate `CREDENTIALS_ENCRYPTION_KEY` without running a re-encryption script** on existing `StoreConnection` and `HelpdeskConnection` rows.
 
