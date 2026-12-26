@@ -8,6 +8,34 @@ import { authenticate } from "../shopify.server";
  * - customers/redact
  * - shop/redact
  */
+export function buildCustomerIdentifierVariants(
+  email?: string,
+  phone?: string,
+): string[] {
+  const variants = new Set<string>();
+  if (typeof email === "string" && email.trim()) {
+    const trimmed = email.trim();
+    variants.add(trimmed);
+    variants.add(trimmed.toLowerCase());
+  }
+  if (typeof phone === "string" && phone.trim()) {
+    const trimmed = phone.trim();
+    variants.add(trimmed);
+    const digits = trimmed.replace(/\D/g, "");
+    if (digits) {
+      variants.add(digits);
+      variants.add(`+${digits}`);
+      if (digits.length > 10) {
+        const last10 = digits.slice(-10);
+        variants.add(last10);
+        variants.add(`+91${last10}`);
+        variants.add(`91${last10}`);
+      }
+    }
+  }
+  return Array.from(variants);
+}
+
 export const action = async ({ request }: ActionFunctionArgs) => {
   let shop: string;
   let topic: string;
@@ -43,14 +71,38 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (shopRecord?.tenantId) {
       await db.tenant.deleteMany({ where: { id: shopRecord.tenantId } });
     }
+  } else if (topic === "CUSTOMERS_DATA_REQUEST") {
+    const customer = (
+      payload as { customer?: { email?: string; phone?: string } } | undefined
+    )?.customer;
+    const variants = buildCustomerIdentifierVariants(customer?.email, customer?.phone);
+    if (variants.length > 0) {
+      const shopRecord = await db.shop.findUnique({
+        where: { shopDomain: shop },
+        select: { tenantId: true },
+      });
+      if (shopRecord?.tenantId) {
+        const conversations = await db.conversation.findMany({
+          where: {
+            tenantId: shopRecord.tenantId,
+            externalUserId: { in: variants },
+          },
+          include: { messages: true },
+        });
+        return Response.json({
+          ok: true,
+          shop,
+          conversations,
+        });
+      }
+    }
+    return Response.json({ ok: true, shop, conversations: [] });
   } else if (topic === "CUSTOMERS_REDACT") {
     const customer = (
       payload as { customer?: { email?: string; phone?: string } } | undefined
     )?.customer;
-    const identifiers = [customer?.phone, customer?.email].filter(
-      (v): v is string => typeof v === "string" && v.trim().length > 0,
-    );
-    if (identifiers.length > 0) {
+    const variants = buildCustomerIdentifierVariants(customer?.email, customer?.phone);
+    if (variants.length > 0) {
       const shopRecord = await db.shop.findUnique({
         where: { shopDomain: shop },
         select: { tenantId: true },
@@ -59,7 +111,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         await db.conversation.deleteMany({
           where: {
             tenantId: shopRecord.tenantId,
-            externalUserId: { in: identifiers },
+            externalUserId: { in: variants },
           },
         });
       }

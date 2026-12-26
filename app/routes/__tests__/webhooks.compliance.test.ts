@@ -1,0 +1,95 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  webhook: vi.fn(),
+  shopFindUnique: vi.fn(),
+  convFindMany: vi.fn(),
+  convDeleteMany: vi.fn(),
+}));
+
+vi.mock("../../shopify.server", () => ({
+  authenticate: { webhook: mocks.webhook },
+}));
+
+vi.mock("../../db.server", () => ({
+  default: {
+    shop: { findUnique: mocks.shopFindUnique },
+    conversation: {
+      findMany: mocks.convFindMany,
+      deleteMany: mocks.convDeleteMany,
+    },
+  },
+}));
+
+import { action, buildCustomerIdentifierVariants } from "../webhooks.compliance";
+
+describe("T08 & T09 compliance webhooks", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.shopFindUnique.mockResolvedValue({ tenantId: "tenant_a" });
+  });
+
+  it("normalizes +91, 91, spaced phone formats and email casing", () => {
+    const variants = buildCustomerIdentifierVariants(
+      "  Alice@Example.COM ",
+      "+91 98765 43210",
+    );
+    expect(variants).toContain("alice@example.com");
+    expect(variants).toContain("919876543210");
+    expect(variants).toContain("+919876543210");
+    expect(variants).toContain("9876543210");
+  });
+
+  it("CUSTOMERS_DATA_REQUEST returns only the requesting tenant's records", async () => {
+    mocks.webhook.mockResolvedValue({
+      topic: "CUSTOMERS_DATA_REQUEST",
+      shop: "shop-a.myshopify.com",
+      payload: { customer: { email: "Alice@Example.com" } },
+    });
+    mocks.convFindMany.mockResolvedValue([{ id: "conv_1", tenantId: "tenant_a" }]);
+
+    const res = await action({
+      request: new Request("https://app.gimik.ai/webhooks/compliance", { method: "POST" }),
+      params: {},
+      context: {},
+      url: new URL("https://app.gimik.ai/webhooks/compliance"),
+      pattern: "/webhooks/compliance",
+    });
+
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.conversations).toEqual([{ id: "conv_1", tenantId: "tenant_a" }]);
+    expect(mocks.convFindMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ tenantId: "tenant_a" }),
+      }),
+    );
+  });
+
+  it("CUSTOMERS_REDACT deletes matching normalized identifiers scoped to tenantId", async () => {
+    mocks.webhook.mockResolvedValue({
+      topic: "CUSTOMERS_REDACT",
+      shop: "shop-a.myshopify.com",
+      payload: { customer: { phone: "+91 98765 43210" } },
+    });
+    mocks.convDeleteMany.mockResolvedValue({ count: 1 });
+
+    const res = await action({
+      request: new Request("https://app.gimik.ai/webhooks/compliance", { method: "POST" }),
+      params: {},
+      context: {},
+      url: new URL("https://app.gimik.ai/webhooks/compliance"),
+      pattern: "/webhooks/compliance",
+    });
+
+    expect(res.status).toBe(200);
+    expect(mocks.convDeleteMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: "tenant_a",
+        externalUserId: {
+          in: expect.arrayContaining(["+919876543210", "919876543210", "9876543210"]),
+        },
+      },
+    });
+  });
+});
