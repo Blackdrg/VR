@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ui";
 import { SaveBar } from "../components/SaveBar";
 import { FieldError } from "../components/FieldError";
@@ -293,6 +293,13 @@ export default function SettingsAndBillingPage() {
   const [confirmText, setConfirmText] = useState("");
   const [settingsDirty, setSettingsDirty] = useState(false);
   const [supportEmailInput, setSupportEmailInput] = useState(data.supportEmail ?? "");
+  const [retentionDaysInput, setRetentionDaysInput] = useState(String(data.retentionDays ?? 90));
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      queueMicrotask(() => setSettingsDirty(false));
+    }
+  }, [fetcher.state, fetcher.data]);
   const [pendingRemoveMember, setPendingRemoveMember] = useState<{
     id: string;
     email: string;
@@ -436,7 +443,11 @@ export default function SettingsAndBillingPage() {
               <input
                 type="email"
                 name="supportEmail"
-                defaultValue={data.supportEmail}
+                value={supportEmailInput}
+                onChange={(e) => {
+                  setSupportEmailInput(e.target.value);
+                  setSettingsDirty(true);
+                }}
                 placeholder="support@yourstore.com"
                 style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
               />
@@ -448,7 +459,11 @@ export default function SettingsAndBillingPage() {
                 name="retentionDays"
                 min={7}
                 max={365}
-                defaultValue={data.retentionDays}
+                value={retentionDaysInput}
+                onChange={(e) => {
+                  setRetentionDaysInput(e.target.value);
+                  setSettingsDirty(true);
+                }}
                 style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
               />
             </label>
@@ -862,11 +877,18 @@ export default function SettingsAndBillingPage() {
         dirty={settingsDirty}
         saving={fetcher.state !== "idle"}
         onSave={() => {
-          setSettingsDirty(false);
-          fetcher.submit({ intent: "saveGeneral", supportEmail: supportEmailInput }, { method: "POST" });
+          fetcher.submit(
+            {
+              intent: "saveGeneral",
+              supportEmail: supportEmailInput,
+              retentionDays: retentionDaysInput,
+            },
+            { method: "POST" },
+          );
         }}
         onDiscard={() => {
           setSupportEmailInput(data.supportEmail ?? "");
+          setRetentionDaysInput(String(data.retentionDays ?? 90));
           setSettingsDirty(false);
         }}
       />

@@ -402,7 +402,7 @@ export async function cancelExternalSubscriptionIfAny(tenantId: string) {
 
 export function resolvePlanFromName(name?: string | null): PlanTier | null {
   const normalized = (name || "").toLowerCase();
-  if (normalized.includes("enterprise")) return "ENTERPRISE";
+  if (normalized.includes("enterprise")) return "ENTERPRISE" as PlanTier;
   if (normalized.includes("growth")) return "GROWTH";
   if (normalized.includes("pro")) return "PRO";
   console.error("ALERT: Unknown subscription plan name", { name });
@@ -501,7 +501,7 @@ export async function syncShopSubscription(
   });
   const resolved = activeSub ? resolvePlanFromName(activeSub.name) : null;
   const targetTier: PlanTier | "PAUSED" = activeSub
-    ? resolved ?? shopRecord.planTier
+    ? resolved ?? "PRO"
     : "PAUSED";
 
   await updateShopPlanTier(shop.id, targetTier);

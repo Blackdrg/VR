@@ -91,8 +91,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return { error: "Please enter a valid https:// Store URL." };
   }
 
-  const publishableKey = generatePublishableKey();
-  const webhookSecret = `whsec_${crypto.randomBytes(18).toString("hex")}`;
   const allowedOrigins = allowedOrigin
     ? JSON.stringify([allowedOrigin])
     : null;
@@ -118,15 +116,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const pendingPayload: PendingSignupPayload = {
     storeName,
     ownerEmail,
-    platform,
+    platform: platform as "WOOCOMMERCE" | "BIGCOMMERCE" | "CUSTOM",
     storeUrl,
     parsedHost,
-    allowedOrigins,
-    credentialsEnc,
+    allowedOrigins: allowedOrigins ?? "",
+    credentialsEnc: credentialsEnc ?? "",
     domainVerifyToken,
     expiresAt: Date.now() + PENDING_SIGNUP_TTL_MS,
   };
-  const signupToken = encryptCredentials(JSON.stringify(pendingPayload));
+  const signupToken = encryptCredentials({ payload: JSON.stringify(pendingPayload) });
   const magic = await createMagicLink({
     email: ownerEmail,
     origin,
@@ -153,7 +151,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   let payload: PendingSignupPayload;
   try {
-    payload = JSON.parse(decryptCredentials(signup)) as PendingSignupPayload;
+    const decrypted = decryptCredentials(signup);
+    if (!decrypted || typeof decrypted.payload !== "string") {
+      return { verified: false as const, error: "Invalid or tampered signup token." };
+    }
+    payload = JSON.parse(decrypted.payload) as PendingSignupPayload;
   } catch {
     return { verified: false as const, error: "Invalid or tampered signup token." };
   }
@@ -235,8 +237,24 @@ export async function loader({ request }: LoaderFunctionArgs) {
   };
 }
 
+interface ConnectViewData {
+  error?: string;
+  created?: boolean;
+  ownerEmail?: string;
+  magicLinkSent?: boolean;
+  devMagicUrl?: string;
+  publishableKey?: string;
+  webhookSecret?: string;
+  webhookUrl?: string;
+  embedSnippet?: string;
+}
+
 export default function ConnectStorePage() {
-  const data = useActionData<typeof action>();
+  const actionData = useActionData<typeof action>();
+  const loaderData = useLoaderData<typeof loader>();
+  const data = (
+    loaderData && "created" in loaderData && loaderData.created ? loaderData : actionData
+  ) as ConnectViewData | undefined;
 
   return (
     <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "40px 20px", boxSizing: "border-box" }}>
@@ -304,14 +322,14 @@ export default function ConnectStorePage() {
             </a>
             {" · "}
             <a
-              href={`/demo.html?key=${encodeURIComponent(data.publishableKey)}`}
+              href={`/demo.html?key=${encodeURIComponent(data.publishableKey ?? "")}`}
               style={{ fontWeight: 600, color: "#15803d" }}
             >
               Open Live Widget Demo with this key →
             </a>
             {" · "}
             <a
-              href={`/pricing?key=${encodeURIComponent(data.publishableKey)}`}
+              href={`/pricing?key=${encodeURIComponent(data.publishableKey ?? "")}`}
               style={{ fontWeight: 600, color: "#111827" }}
             >
               Upgrade / Manage Billing →

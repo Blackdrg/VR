@@ -113,8 +113,8 @@ describe("connect route action", () => {
   });
 
   it("creates Tenant, Shop, StoreConnection and returns valid /sdk/v1/gimik-sdk.js snippet after verification", async () => {
-    mocks.decryptCredentials.mockReturnValue(
-      JSON.stringify({
+    mocks.decryptCredentials.mockReturnValue({
+      payload: JSON.stringify({
         storeName: "Acme Outdoor",
         ownerEmail: "founder@acme.com",
         platform: "WOOCOMMERCE",
@@ -125,7 +125,7 @@ describe("connect route action", () => {
         domainVerifyToken: "tok_123",
         expiresAt: Date.now() + 60_000,
       }),
-    );
+    });
     mocks.magicFindUnique.mockResolvedValue({
       id: "ml_1",
       usedAt: null,

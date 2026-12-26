@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ui";
 import { fetchWithPinnedDns } from "../services/pdp-auditor.server";
 import { SaveBar } from "../components/SaveBar";
@@ -394,6 +394,12 @@ export default function ChannelsPage() {
   } | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   const [channelsDirty, setChannelsDirty] = useState(false);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      queueMicrotask(() => setChannelsDirty(false));
+    }
+  }, [fetcher.state, fetcher.data]);
   const [confirmRotateOpen, setConfirmRotateOpen] = useState(false);
   const [activeHelpdeskProvider, setActiveHelpdeskProvider] = useState<string>(
     data.helpdesk.provider || "GORGIAS",
@@ -1543,10 +1549,36 @@ export default function ChannelsPage() {
         dirty={channelsDirty}
         saving={fetcher.state !== "idle"}
         onSave={() => {
-          setChannelsDirty(false);
-          fetcher.submit({ intent: "saveWidget" }, { method: "POST" });
+          const payload: Record<string, string> = {
+            intent: "saveWidget",
+            headingText: heading,
+            placeholderText: placeholder,
+            accentColor: accent,
+            borderRadiusPx: String(radius),
+            quickChips: chipsText,
+            defaultTheme,
+            defaultLocale,
+            buttonLabel,
+          };
+          if (isEnabled) payload.isEnabled = "on";
+          if (enableNudge) payload.enableNudge = "on";
+          if (enableStream) payload.enableStream = "on";
+          fetcher.submit(payload, { method: "POST" });
         }}
-        onDiscard={() => setChannelsDirty(false)}
+        onDiscard={() => {
+          setIsEnabled(data.widget.isEnabled);
+          setHeading(data.widget.headingText);
+          setPlaceholder(data.widget.placeholderText);
+          setAccent(data.widget.accentColor);
+          setRadius(data.widget.borderRadiusPx);
+          setChipsText(data.widget.quickChips.join(", "));
+          setDefaultTheme(data.widget.defaultTheme);
+          setDefaultLocale(data.widget.defaultLocale);
+          setButtonLabel(data.widget.buttonLabel);
+          setEnableNudge(data.widget.enableNudge);
+          setEnableStream(data.widget.enableStream);
+          setChannelsDirty(false);
+        }}
       />
     </div>
   );

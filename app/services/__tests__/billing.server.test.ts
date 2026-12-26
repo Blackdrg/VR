@@ -33,7 +33,7 @@ describe("billing helpers", () => {
   it("resolves plan tier from Shopify subscription names", () => {
     expect(resolvePlanFromName("Growth Plan ($49/mo)")).toBe("GROWTH");
     expect(resolvePlanFromName("Pro Plan ($29/mo)")).toBe("PRO");
-    expect(resolvePlanFromName(undefined)).toBe("PRO");
+    expect(resolvePlanFromName(undefined)).toBeNull();
   });
 
   it("builds the Shopify Managed Pricing URL", () => {
