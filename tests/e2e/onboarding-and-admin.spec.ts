@@ -238,7 +238,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
 
     // 1. Dirty state shows SaveBar; Discard restores original value
     await emailInput.fill("dirty@example.com");
-    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Discard" }).click();
     await expect(emailInput).toHaveValue(originalEmail);
 
@@ -256,7 +256,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     });
 
     await emailInput.fill("bad-email");
-    await page.getByRole("button", { name: "Save" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Invalid support email address")).toBeVisible();
     await expect(emailInput).toHaveValue("bad-email");
 
@@ -265,7 +265,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     const originInput = page.locator('input[name="allowedOrigins"], textarea[name="allowedOrigins"]').first();
     if (await originInput.isVisible()) {
       await originInput.fill("https://unsaved.example.com");
-      await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
       let dialogSeen = false;
       page.once("dialog", async (dialog) => {
         dialogSeen = true;
