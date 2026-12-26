@@ -32,6 +32,7 @@ jobs:
       CRON_SECRET: ci-cron-secret
       SHOPIFY_API_KEY: ci-shopify-key
       SHOPIFY_API_SECRET: ci-shopify-secret
+      SHOPIFY_APP_URL: http://localhost:4173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -60,6 +61,10 @@ jobs:
         run: |
           docker run -d --name gimik-ci -p 3000:3000 \
             -e NODE_ENV=production \
+            -e PORT=3000 \
+            -e SHOPIFY_APP_URL=http://localhost:3000 \
+            -e SHOPIFY_API_KEY=ci-shopify-key \
+            -e SHOPIFY_API_SECRET=ci-shopify-secret \
             -e SESSION_SECRET=ci-session-secret \
             -e WIDGET_JWT_SECRET=ci-widget-secret \
             -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gimik \
