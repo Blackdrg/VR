@@ -263,4 +263,68 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
       expect(dialogSeen).toBe(true);
     }
   });
+
+  test("Settings, Channels, Knowledge, and AI Studio: edit, discard, save and reload persistence", async ({ page }) => {
+    const devLoginRes = await page.goto("/auth/dev-login");
+    expect(devLoginRes?.ok()).toBe(true);
+
+    // 1. Settings: edit, save, reload
+    await page.goto("/app/settings");
+    await page.getByRole("button", { name: /General & Tax/i }).click();
+    const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
+    await emailInput.fill("persisted-support@gimik.local");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
+    await page.reload();
+    await page.getByRole("button", { name: /General & Tax/i }).click();
+    await expect(page.locator('input[type="email"], input[placeholder*="@"]').first()).toHaveValue("persisted-support@gimik.local");
+
+    // 2. Channels: edit heading, save, reload, confirm untouched fields stay unchanged
+    await page.goto("/app/channels");
+    const headingInput = page.locator('input[name="headingText"]').first();
+    if (await headingInput.isVisible()) {
+      const enabledCheckbox = page.locator('input[name="isEnabled"]').first();
+      const wasEnabled = await enabledCheckbox.isChecked();
+      await headingInput.fill("Updated Widget Heading");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
+      await page.reload();
+      await expect(page.locator('input[name="headingText"]').first()).toHaveValue("Updated Widget Heading");
+      expect(await page.locator('input[name="isEnabled"]').first().isChecked()).toBe(wasEnabled);
+    }
+
+    // 3. Knowledge: edit, discard restores, save and reload
+    await page.goto("/app/knowledge");
+    const shippingInput = page.locator('textarea[name="shippingPolicy"], input[name="shippingPolicy"]').first();
+    if (await shippingInput.isVisible()) {
+      const origShipping = await shippingInput.inputValue();
+      await shippingInput.fill("Temp shipping policy");
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Discard", exact: true }).click();
+      await expect(shippingInput).toHaveValue(origShipping);
+
+      await shippingInput.fill("Free 30-day shipping");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
+      await page.reload();
+      await expect(page.locator('textarea[name="shippingPolicy"], input[name="shippingPolicy"]').first()).toHaveValue("Free 30-day shipping");
+    }
+
+    // 4. AI Studio: edit, discard restores, save and reload
+    await page.goto("/app/ai");
+    const instructionsInput = page.locator('textarea[name="customInstructions"]').first();
+    if (await instructionsInput.isVisible()) {
+      const origInstructions = await instructionsInput.inputValue();
+      await instructionsInput.fill("Temp AI instructions");
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Discard", exact: true }).click();
+      await expect(instructionsInput).toHaveValue(origInstructions);
+
+      await instructionsInput.fill("Always be concise and helpful.");
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
+      await page.reload();
+      await expect(page.locator('textarea[name="customInstructions"]').first()).toHaveValue("Always be concise and helpful.");
+    }
+  });
 });
