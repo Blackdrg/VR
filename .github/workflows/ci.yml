@@ -45,6 +45,10 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: T23 Dry-run tenant backfill and PII redaction scripts
+        run: |
+          npx tsx scripts/backfill-shopify-tenants.ts
+          npx tsx scripts/redact-faq-cache-pii.ts
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:
