@@ -68,6 +68,11 @@ provider "google" {
 
 data "google_project" "current" {}
 
+locals {
+  service_name     = "gimik-api"
+  resolved_app_url = var.cloud_run_url != "" ? var.cloud_run_url : "https://${local.service_name}-${data.google_project.current.number}.${var.region}.run.app"
+}
+
 # ── Service Accounts ────────────────────────────────────────────────────────
 resource "google_service_account" "runtime" {
   account_id   = "gimik-runtime"
@@ -127,7 +132,7 @@ resource "google_secret_manager_secret_iam_member" "runtime_accessor" {
 
 # ── Cloud Run Web Service ───────────────────────────────────────────────────
 resource "google_cloud_run_v2_service" "api" {
-  name     = "gimik-api"
+  name     = local.service_name
   location = var.region
   ingress  = "INGRESS_TRAFFIC_ALL"
 
@@ -232,15 +237,15 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "CLOUD_RUN_URL"
-        value = var.cloud_run_url
+        value = local.resolved_app_url
       }
       env {
         name  = "SHOPIFY_APP_URL"
-        value = var.cloud_run_url != "" ? var.cloud_run_url : "https://faq-objection-buster-${data.google_project.current.number}.${var.region}.run.app"
+        value = local.resolved_app_url
       }
       env {
         name  = "CLOUD_TASKS_SERVICE_URL"
-        value = var.cloud_run_url
+        value = local.resolved_app_url
       }
       env {
         name  = "SHOPIFY_APP_HANDLE"
