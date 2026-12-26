@@ -400,11 +400,13 @@ export async function cancelExternalSubscriptionIfAny(tenantId: string) {
   return { canceled: false };
 }
 
-export function resolvePlanFromName(name?: string | null): PlanTier {
+export function resolvePlanFromName(name?: string | null): PlanTier | null {
   const normalized = (name || "").toLowerCase();
+  if (normalized.includes("enterprise")) return "ENTERPRISE";
   if (normalized.includes("growth")) return "GROWTH";
   if (normalized.includes("pro")) return "PRO";
-  return "PRO";
+  console.error("ALERT: Unknown subscription plan name", { name });
+  return null;
 }
 
 export async function updateShopPlanTier(
@@ -497,8 +499,9 @@ export async function syncShopSubscription(
     const s = sub.status?.toUpperCase();
     return s === "ACTIVE" || s === "TRIALING";
   });
+  const resolved = activeSub ? resolvePlanFromName(activeSub.name) : null;
   const targetTier: PlanTier | "PAUSED" = activeSub
-    ? resolvePlanFromName(activeSub.name)
+    ? resolved ?? shopRecord.planTier
     : "PAUSED";
 
   await updateShopPlanTier(shop.id, targetTier);
