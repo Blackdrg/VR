@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ui";
 import { SaveBar } from "../components/SaveBar";
+import { AppButton } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import type {
   ActionFunctionArgs,
@@ -467,21 +468,13 @@ export default function SettingsAndBillingPage() {
                 style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
               />
             </label>
-            <button
+            <AppButton
+              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              variant="primary"
               type="submit"
-              style={{
-                padding: "9px 14px",
-                borderRadius: "8px",
-                border: "none",
-                background: "var(--p-color-text)",
-                color: "var(--p-color-bg-surface)",
-                fontSize: "13px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
             >
               Save General Settings
-            </button>
+            </AppButton>
           </fetcher.Form>
         </section>
 
