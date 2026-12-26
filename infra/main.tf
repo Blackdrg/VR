@@ -66,6 +66,8 @@ provider "google" {
   region  = var.region
 }
 
+data "google_project" "current" {}
+
 # ── Service Accounts ────────────────────────────────────────────────────────
 resource "google_service_account" "runtime" {
   account_id   = "gimik-runtime"
@@ -234,7 +236,7 @@ resource "google_cloud_run_v2_service" "api" {
       }
       env {
         name  = "SHOPIFY_APP_URL"
-        value = var.cloud_run_url
+        value = var.cloud_run_url != "" ? var.cloud_run_url : "https://faq-objection-buster-${data.google_project.current.number}.${var.region}.run.app"
       }
       env {
         name  = "CLOUD_TASKS_SERVICE_URL"
