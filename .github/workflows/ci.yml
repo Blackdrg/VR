@@ -67,6 +67,8 @@ jobs:
             -e SHOPIFY_API_SECRET=ci-shopify-secret \
             -e SESSION_SECRET=ci-session-secret \
             -e WIDGET_JWT_SECRET=ci-widget-secret \
+            -e GEMINI_API_KEY=ci-dummy-gemini-key \
+            -e CREDENTIALS_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
             -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gimik \
             gimik-app:ci
           sleep 5
