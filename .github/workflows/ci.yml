@@ -48,8 +48,39 @@ jobs:
       - name: T23 Dry-run tenant backfill and PII redaction scripts on seeded DB
         run: |
           npx tsx scripts/seed-dev.ts
-          npx tsx scripts/backfill-shopify-tenants.ts
-          npx tsx scripts/redact-faq-cache-pii.ts
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function run() {
+              const shop = await prisma.shop.upsert({
+                where: { shopDomain: "unlinked-t23.myshopify.com" },
+                update: { tenantId: null },
+                create: { shopDomain: "unlinked-t23.myshopify.com", planTier: "PRO", monthlyQuestionCap: 3000 },
+              });
+              await prisma.faqCache.upsert({
+                where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } },
+                update: { originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
+                create: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash", originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
+              });
+              await prisma.$disconnect();
+            }
+            run();
+          '
+          backfill_out=$(npx tsx scripts/backfill-shopify-tenants.ts)
+          echo "$backfill_out"
+          redact_out=$(npx tsx scripts/redact-faq-cache-pii.ts)
+          echo "$redact_out"
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function verify() {
+              const shop = await prisma.shop.findUnique({ where: { shopDomain: "unlinked-t23.myshopify.com" } });
+              if (!shop || shop.tenantId !== null) throw new Error("Shop was modified during dry-run!");
+              const faq = await prisma.faqCache.findUnique({ where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } } });
+              if (!faq || !faq.originalQuestion.includes("t23-pii@example.com")) throw new Error("FaqCache was modified during dry-run!");
+              console.log("T23_DRY_RUN_VERIFIED_UNCHANGED");
+              await prisma.$disconnect();
+            }
+            verify();
+          '
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:
