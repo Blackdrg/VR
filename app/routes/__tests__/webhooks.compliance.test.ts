@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   convFindMany: vi.fn(),
   convDeleteMany: vi.fn(),
   auditCreate: vi.fn(),
+  auditFindMany: vi.fn(),
+  auditDeleteMany: vi.fn(),
 }));
 
 vi.mock("../../shopify.server", () => ({
@@ -25,7 +27,8 @@ vi.mock("../../db.server", () => ({
     },
     auditLog: {
       create: mocks.auditCreate,
-      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+      findMany: mocks.auditFindMany,
+      deleteMany: mocks.auditDeleteMany,
     },
   },
 }));
@@ -80,13 +83,18 @@ describe("T08 & T09 compliance webhooks", () => {
     expect(meta).not.toHaveProperty("conversations");
   });
 
-  it("CUSTOMERS_REDACT deletes matching normalized identifiers scoped to tenantId", async () => {
+  it("CUSTOMERS_REDACT deletes matching normalized identifiers and only that customer's data request", async () => {
     mocks.webhook.mockResolvedValue({
       topic: "CUSTOMERS_REDACT",
       shop: "shop-a.myshopify.com",
       payload: { customer: { phone: "+91 98765 43210" } },
     });
     mocks.convDeleteMany.mockResolvedValue({ count: 1 });
+    mocks.auditFindMany.mockResolvedValue([
+      { id: "req_target", metadataJson: JSON.stringify({ customerIdentifiers: ["+919876543210"] }) },
+      { id: "req_other_customer", metadataJson: JSON.stringify({ customerIdentifiers: ["other@example.com"] }) },
+    ]);
+    mocks.auditDeleteMany.mockResolvedValue({ count: 1 });
 
     const res = await action({
       request: new Request("https://app.gimik.ai/webhooks/compliance", { method: "POST" }),
@@ -103,6 +111,12 @@ describe("T08 & T09 compliance webhooks", () => {
         externalUserId: {
           in: expect.arrayContaining(["+919876543210", "919876543210", "9876543210"]),
         },
+      },
+    });
+    expect(mocks.auditDeleteMany).toHaveBeenCalledWith({
+      where: {
+        id: { in: ["req_target"] },
+        tenantId: "tenant_a",
       },
     });
   });

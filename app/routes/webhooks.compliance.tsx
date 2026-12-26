@@ -120,12 +120,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             externalUserId: { in: variants },
           },
         });
-        await db.auditLog.deleteMany({
+        const existingRequests = await db.auditLog.findMany({
           where: {
             tenantId: shopRecord.tenantId,
             action: "CUSTOMERS_DATA_REQUEST",
           },
+          select: { id: true, metadataJson: true },
         });
+        const matchingIds = existingRequests
+          .filter((r) => {
+            if (!r.metadataJson) return false;
+            return variants.some((v) => r.metadataJson!.includes(v));
+          })
+          .map((r) => r.id);
+        if (matchingIds.length > 0) {
+          await db.auditLog.deleteMany({
+            where: {
+              id: { in: matchingIds },
+              tenantId: shopRecord.tenantId,
+            },
+          });
+        }
       }
     }
   }
