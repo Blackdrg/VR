@@ -131,7 +131,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       isEnabled: wc?.isEnabled ?? true,
       headingText: wc?.headingText ?? "Have a question about this product?",
       placeholderText: wc?.placeholderText ?? "Ask about sizing, shipping, returns...",
-      accentColor: wc?.accentColor ?? "#111827",
+      accentColor: wc?.accentColor ?? "var(--p-color-text)",
       borderRadiusPx: wc?.borderRadiusPx ?? 8,
       quickChips,
       ...sdkPrefs,
@@ -162,7 +162,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const isEnabled = formData.get("isEnabled") === "on";
     const headingText = String(formData.get("headingText") || "Have a question about this product?").slice(0, 120);
     const placeholderText = String(formData.get("placeholderText") || "Ask about sizing, shipping, returns...").slice(0, 120);
-    const accentColor = String(formData.get("accentColor") || "#111827").slice(0, 20);
+    const accentColor = String(formData.get("accentColor") || "var(--p-color-text)").slice(0, 20);
     const borderRadiusPx = Math.min(24, Math.max(0, Number(formData.get("borderRadiusPx") || 8)));
     const chipsRaw = String(formData.get("quickChips") || "");
     const quickChips = JSON.stringify(
@@ -355,7 +355,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type SubTab = "studio" | "sdk" | "whatsapp" | "helpdesk";
 
 const cardStyle: React.CSSProperties = {
-  background: "#ffffff",
+  background: "var(--p-color-bg-surface)",
   border: "1px solid rgba(15, 23, 42, 0.09)",
   borderRadius: "10px",
   padding: "18px",
@@ -469,10 +469,10 @@ export default function ChannelsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       <div>
-        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
           Storefront &amp; Channels
         </h1>
-        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
           Design your storefront widget, install the embed snippet, and configure WhatsApp &amp; Helpdesk handoff.
         </p>
       </div>
@@ -493,14 +493,14 @@ export default function ChannelsPage() {
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: "12px",
-            background: "#f8fafc",
+            background: "var(--p-color-bg-surface-secondary)",
           }}
         >
           <div>
-            <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
+            <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--p-color-text)" }}>
               Shopify Theme App Extension
             </div>
-            <div style={{ fontSize: "12.5px", color: "#475569", marginTop: "2px" }}>
+            <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
               Add the <strong>AI Product FAQ</strong> block to your Product template and enable the <strong>AI Shopping Launcher</strong> app embed.
             </div>
           </div>
@@ -514,8 +514,8 @@ export default function ChannelsPage() {
                 gap: "6px",
                 padding: "9px 14px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -533,9 +533,9 @@ export default function ChannelsPage() {
                 gap: "6px",
                 padding: "9px 14px",
                 borderRadius: "8px",
-                border: "1px solid #cbd5e1",
-                background: "#ffffff",
-                color: "#0f172a",
+                border: "1px solid var(--p-color-border-strong)",
+                background: "var(--p-color-bg-surface)",
+                color: "var(--p-color-text)",
                 fontSize: "13px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -553,9 +553,9 @@ export default function ChannelsPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: banner.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${banner.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: banner.ok ? "#166534" : "#991b1b",
+            background: banner.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${banner.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: banner.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -594,7 +594,7 @@ export default function ChannelsPage() {
                   name="headingText"
                   value={heading}
                   onChange={(e) => setHeading(e.target.value)}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
 
@@ -605,7 +605,7 @@ export default function ChannelsPage() {
                   name="placeholderText"
                   value={placeholder}
                   onChange={(e) => setPlaceholder(e.target.value)}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
 
@@ -616,7 +616,7 @@ export default function ChannelsPage() {
                   name="quickChips"
                   value={chipsText}
                   onChange={(e) => setChipsText(e.target.value)}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
 
@@ -628,7 +628,7 @@ export default function ChannelsPage() {
                     name="accentColor"
                     value={accent}
                     onChange={(e) => setAccent(e.target.value)}
-                    style={{ width: "100%", maxWidth: "100%", height: "38px", marginTop: "4px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                    style={{ width: "100%", maxWidth: "100%", height: "38px", marginTop: "4px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                   />
                 </label>
                 <label style={{ fontSize: "12.5px", fontWeight: 600, minWidth: 0 }}>
@@ -657,7 +657,7 @@ export default function ChannelsPage() {
                       setDefaultTheme(val);
                       if (val === "dark" || val === "light") setPreviewTheme(val);
                     }}
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box", background: "#fff" }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box", background: "var(--p-color-bg-surface)" }}
                   >
                     <option value="auto">Auto (System)</option>
                     <option value="light">Light</option>
@@ -670,7 +670,7 @@ export default function ChannelsPage() {
                     name="defaultLocale"
                     value={defaultLocale}
                     onChange={(e) => setDefaultLocale(e.target.value)}
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box", background: "#fff" }}
+                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box", background: "var(--p-color-bg-surface)" }}
                   >
                     {Object.entries(LOCALE_LABELS).map(([code, meta]) => (
                       <option key={code} value={code}>
@@ -689,7 +689,7 @@ export default function ChannelsPage() {
                   value={buttonLabel}
                   onChange={(e) => setButtonLabel(e.target.value)}
                   maxLength={40}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
 
@@ -735,8 +735,8 @@ export default function ChannelsPage() {
                   padding: "10px 14px",
                   borderRadius: "8px",
                   border: "none",
-                  background: "#0f172a",
-                  color: "#ffffff",
+                  background: "var(--p-color-text)",
+                  color: "var(--p-color-bg-surface)",
                   fontSize: "13px",
                   fontWeight: 600,
                   cursor: isBusy ? "wait" : "pointer",
@@ -755,7 +755,7 @@ export default function ChannelsPage() {
                 value={previewProduct}
                 onChange={(e) => setPreviewProduct(e.target.value)}
                 aria-label="Preview product"
-                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #d1d5db", fontSize: "12.5px", maxWidth: "200px" }}
+                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", fontSize: "12.5px", maxWidth: "200px" }}
               >
                 {data.products.length === 0 ? (
                   <option value="Classic Everyday Backpack">Classic Everyday Backpack</option>
@@ -772,9 +772,9 @@ export default function ChannelsPage() {
                   style={{
                     padding: "5px 9px",
                     borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    background: previewSurface === "floating" ? "#0f172a" : "#fff",
-                    color: previewSurface === "floating" ? "#fff" : "#334155",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: previewSurface === "floating" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                    color: previewSurface === "floating" ? "var(--p-color-bg-surface)" : "var(--p-color-text)",
                     fontSize: "12px",
                     fontWeight: 600,
                     cursor: "pointer",
@@ -791,9 +791,9 @@ export default function ChannelsPage() {
                     gap: "4px",
                     padding: "5px 8px",
                     borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    background: previewTheme === "dark" ? "#18181b" : "#fff",
-                    color: previewTheme === "dark" ? "#f4f4f5" : "#334155",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                    color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)",
                     fontSize: "12px",
                     fontWeight: 600,
                     cursor: "pointer",
@@ -809,9 +809,9 @@ export default function ChannelsPage() {
                   style={{
                     padding: "5px 8px",
                     borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    background: previewMode === "desktop" ? "#0f172a" : "#fff",
-                    color: previewMode === "desktop" ? "#fff" : "#334155",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: previewMode === "desktop" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                    color: previewMode === "desktop" ? "var(--p-color-bg-surface)" : "var(--p-color-text)",
                     cursor: "pointer",
                   }}
                   aria-label="Desktop preview"
@@ -824,9 +824,9 @@ export default function ChannelsPage() {
                   style={{
                     padding: "5px 8px",
                     borderRadius: "6px",
-                    border: "1px solid #d1d5db",
-                    background: previewMode === "mobile" ? "#0f172a" : "#fff",
-                    color: previewMode === "mobile" ? "#fff" : "#334155",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: previewMode === "mobile" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                    color: previewMode === "mobile" ? "var(--p-color-bg-surface)" : "var(--p-color-text)",
                     cursor: "pointer",
                   }}
                   aria-label="Mobile preview"
@@ -842,7 +842,7 @@ export default function ChannelsPage() {
                 border: "1px solid var(--g-border-strong)",
                 borderRadius: "12px",
                 overflow: "hidden",
-                background: previewTheme === "dark" ? "#09090b" : "#f8fafc",
+                background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface-secondary)",
               }}
               dir={activeLocaleMeta.rtl ? "rtl" : "ltr"}
             >
@@ -853,20 +853,20 @@ export default function ChannelsPage() {
                   alignItems: "center",
                   gap: "10px",
                   padding: "8px 12px",
-                  background: previewTheme === "dark" ? "#18181b" : "#e2e8f0",
-                  borderBottom: `1px solid ${previewTheme === "dark" ? "#27272a" : "#cbd5e1"}`,
+                  background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border)",
+                  borderBottom: `1px solid ${previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border-strong)"}`,
                 }}
               >
                 <div style={{ display: "flex", gap: "5px" }}>
-                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#ef4444" }} />
-                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#f59e0b" }} />
-                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "#10b981" }} />
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "var(--p-color-bg-fill-critical)" }} />
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "var(--p-color-text)" }} />
+                  <span style={{ width: "9px", height: "9px", borderRadius: "999px", background: "var(--p-color-text)" }} />
                 </div>
                 <div
                   style={{
                     flex: 1,
-                    background: previewTheme === "dark" ? "#09090b" : "#ffffff",
-                    color: previewTheme === "dark" ? "#a1a1aa" : "#64748b",
+                    background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                    color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text-secondary)",
                     borderRadius: "6px",
                     padding: "3px 10px",
                     fontSize: "11px",
@@ -888,14 +888,14 @@ export default function ChannelsPage() {
                   alignItems: "center",
                   gap: "12px",
                   flexWrap: "wrap",
-                  borderBottom: `1px dashed ${previewTheme === "dark" ? "#27272a" : "#e2e8f0"}`,
+                  borderBottom: `1px dashed ${previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border)"}`,
                 }}
               >
                 <div>
-                  <div style={{ fontSize: "13px", fontWeight: 700, color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a" }}>
+                  <div style={{ fontSize: "13px", fontWeight: 700, color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)" }}>
                     {previewProduct}
                   </div>
-                  <div style={{ fontSize: "12px", color: previewTheme === "dark" ? "#a1a1aa" : "#64748b" }}>
+                  <div style={{ fontSize: "12px", color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text-secondary)" }}>
                     $189.00 · In Stock
                   </div>
                 </div>
@@ -903,8 +903,8 @@ export default function ChannelsPage() {
                   style={{
                     padding: "6px 12px",
                     borderRadius: "6px",
-                    background: previewTheme === "dark" ? "#27272a" : "#0f172a",
-                    color: "#ffffff",
+                    background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "11.5px",
                     fontWeight: 600,
                   }}
@@ -925,11 +925,11 @@ export default function ChannelsPage() {
               <div
                 style={{
                   width: previewSurface === "floating" ? "min(340px, 100%)" : previewMode === "mobile" ? "min(320px, 100%)" : "100%",
-                  border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "rgba(0,0,0,0.08)"}`,
+                  border: `1px solid ${previewTheme === "dark" ? "var(--p-color-text)" : "rgba(0,0,0,0.08)"}`,
                   boxShadow: previewSurface === "floating" ? "0 12px 32px rgba(0,0,0,0.22)" : "0 2px 10px rgba(0,0,0,0.04)",
                   borderRadius: `${radius}px`,
-                  background: previewTheme === "dark" ? "#18181b" : "#ffffff",
-                  color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a",
+                  background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                  color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)",
                   overflow: "hidden",
                   transition: "width 0.2s ease",
                 }}
@@ -942,7 +942,7 @@ export default function ChannelsPage() {
                       alignItems: "center",
                       padding: "10px 14px",
                       background: accent,
-                      color: "#ffffff",
+                      color: "var(--p-color-bg-surface)",
                       fontSize: "13px",
                       fontWeight: 600,
                     }}
@@ -955,13 +955,13 @@ export default function ChannelsPage() {
                   </div>
                 )}
                 <div style={{ padding: "16px" }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: previewTheme === "dark" ? "#a1a1aa" : "#64748b", marginBottom: "6px" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: "11px", color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text-secondary)", marginBottom: "6px" }}>
                   <span>{previewSurface === "floating" ? "Floating Drawer" : "Interactive Preview"}: {previewProduct}</span>
                   <span>{defaultLocale.toUpperCase()}</span>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
                   <Sparkles size={16} color={accent} />
-                  <strong style={{ fontSize: "15px", color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a" }}>{heading}</strong>
+                  <strong style={{ fontSize: "15px", color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)" }}>{heading}</strong>
                 </div>
                 <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginBottom: "10px" }}>
                   {chipsText
@@ -976,10 +976,10 @@ export default function ChannelsPage() {
                         style={{
                           padding: "5px 10px",
                           borderRadius: "999px",
-                          border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#e2e8f0"}`,
-                          background: previewTheme === "dark" ? "#27272a" : "#f8fafc",
+                          border: `1px solid ${previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border)"}`,
+                          background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface-secondary)",
                           fontSize: "12px",
-                          color: previewTheme === "dark" ? "#f4f4f5" : "#334155",
+                          color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)",
                           cursor: "pointer",
                         }}
                       >
@@ -995,7 +995,7 @@ export default function ChannelsPage() {
                         maxWidth: "85%",
                         padding: "8px 10px",
                         borderRadius: "10px",
-                        background: previewTheme === "dark" ? "#27272a" : "#f1f5f9",
+                        background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface-secondary)",
                         fontSize: "12.5px",
                       }}
                     >
@@ -1008,8 +1008,8 @@ export default function ChannelsPage() {
                     style={{
                       padding: "10px 12px",
                       borderRadius: "8px",
-                      background: previewTheme === "dark" ? "#27272a" : "#f0fdf4",
-                      border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#bbf7d0"}`,
+                      background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface-success)",
+                      border: `1px solid ${previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border-success)"}`,
                       fontSize: "12.5px",
                       marginBottom: "10px",
                       lineHeight: 1.45,
@@ -1019,7 +1019,7 @@ export default function ChannelsPage() {
                       {previewAnswer.question}
                     </div>
                     <div>{previewAnswer.answer}</div>
-                    <div style={{ fontSize: "11px", color: previewTheme === "dark" ? "#a1a1aa" : "#15803d", marginTop: "6px" }}>
+                    <div style={{ fontSize: "11px", color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text-success)", marginTop: "6px" }}>
                       Simulated Preview · Grounded in Product Specs
                     </div>
                   </div>
@@ -1040,9 +1040,9 @@ export default function ChannelsPage() {
                       flex: 1,
                       minWidth: 0,
                       padding: "8px 10px",
-                      border: `1px solid ${previewTheme === "dark" ? "#3f3f46" : "#d1d5db"}`,
-                      background: previewTheme === "dark" ? "#09090b" : "#ffffff",
-                      color: previewTheme === "dark" ? "#f4f4f5" : "#0f172a",
+                      border: `1px solid ${previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-border-strong)"}`,
+                      background: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                      color: previewTheme === "dark" ? "var(--p-color-text)" : "var(--p-color-text)",
                       borderRadius: `${radius}px`,
                       fontSize: "13px",
                     }}
@@ -1055,7 +1055,7 @@ export default function ChannelsPage() {
                       border: "none",
                       borderRadius: `${radius}px`,
                       background: accent,
-                      color: "#ffffff",
+                      color: "var(--p-color-bg-surface)",
                       fontSize: "13px",
                       fontWeight: 600,
                       cursor: "pointer",
@@ -1076,7 +1076,7 @@ export default function ChannelsPage() {
                     padding: "10px 14px",
                     borderRadius: "999px",
                     background: accent,
-                    color: "#ffffff",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     boxShadow: "0 4px 14px rgba(0,0,0,0.18)",
@@ -1103,12 +1103,12 @@ export default function ChannelsPage() {
             <div style={{ fontSize: "13px", marginBottom: "10px" }}>
               Key: <code>{data.publishableKey || "Not generated"}</code>
             </div>
-            <div style={{ borderRadius: "10px", overflow: "hidden", border: "1px solid #1e293b", background: "#0f172a" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 12px", background: "#1e293b", color: "#94a3b8", fontSize: "11.5px", fontWeight: 600 }}>
+            <div style={{ borderRadius: "10px", overflow: "hidden", border: "1px solid var(--p-color-text)", background: "var(--p-color-text)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 12px", background: "var(--p-color-text)", color: "var(--p-color-text-disabled)", fontSize: "11.5px", fontWeight: 600 }}>
                 <span>gimik-embed.html</span>
                 <span>Script Tag</span>
               </div>
-              <pre style={{ background: "#0f172a", color: "#e2e8f0", padding: "14px", fontSize: "12px", whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.55, minHeight: "88px", margin: 0 }}>
+              <pre style={{ background: "var(--p-color-text)", color: "var(--p-color-border)", padding: "14px", fontSize: "12px", whiteSpace: "pre-wrap", wordBreak: "break-all", lineHeight: 1.55, minHeight: "88px", margin: 0 }}>
                 {embedCode}
               </pre>
             </div>
@@ -1122,8 +1122,8 @@ export default function ChannelsPage() {
                   gap: "6px",
                   padding: "7px 12px",
                   borderRadius: "8px",
-                  border: "1px solid #d1d5db",
-                  background: "#ffffff",
+                  border: "1px solid var(--p-color-border-strong)",
+                  background: "var(--p-color-bg-surface)",
                   fontSize: "12.5px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -1141,9 +1141,9 @@ export default function ChannelsPage() {
                   gap: "6px",
                   padding: "7px 12px",
                   borderRadius: "8px",
-                  border: "1px solid #fecaca",
-                  background: "#fef2f2",
-                  color: "#991b1b",
+                  border: "1px solid var(--p-color-border-critical)",
+                  background: "var(--p-color-bg-surface-critical)",
+                  color: "var(--p-color-text)",
                   fontSize: "12.5px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -1168,7 +1168,7 @@ export default function ChannelsPage() {
 
           <section style={cardStyle}>
             <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>Allowed Origins Whitelist</h2>
-            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "#64748b" }}>
+            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
               One origin per line (e.g. <code>https://shop.example.com</code>).
             </p>
             <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
@@ -1178,7 +1178,7 @@ export default function ChannelsPage() {
                 rows={5}
                 defaultValue={data.allowedOrigins}
                 placeholder={"https://shop.example.com\nhttps://staging.example.com"}
-                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #d1d5db", fontSize: "13px", boxSizing: "border-box" }}
+                style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid var(--p-color-border-strong)", fontSize: "13px", boxSizing: "border-box" }}
               />
               <button
                 type="submit"
@@ -1190,8 +1190,8 @@ export default function ChannelsPage() {
                   padding: "9px 14px",
                   borderRadius: "8px",
                   border: "none",
-                  background: "#0f172a",
-                  color: "#ffffff",
+                  background: "var(--p-color-text)",
+                  color: "var(--p-color-bg-surface)",
                   fontSize: "13px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -1204,36 +1204,36 @@ export default function ChannelsPage() {
           </section>
 
           <details style={{ ...cardStyle, gridColumn: "1 / -1" }}>
-            <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontSize: "14.5px", fontWeight: 700, color: "#0f172a" }}>
-              <Sparkles size={16} color="#0f766e" />
+            <summary style={{ cursor: "pointer", display: "flex", alignItems: "center", gap: "8px", fontSize: "14.5px", fontWeight: 700, color: "var(--p-color-text)" }}>
+              <Sparkles size={16} color="var(--p-color-text)" />
               <span>Developer &amp; Agentic Commerce Settings (UCP Discovery &amp; MCP Endpoint)</span>
             </summary>
-            <p style={{ margin: "10px 0 10px", fontSize: "12.5px", color: "#64748b" }}>
+            <p style={{ margin: "10px 0 10px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
               Expose verified product truth, pinned FAQs, and cart links to external AI shopping agents.
             </p>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "10px", fontSize: "12.5px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>UCP Discovery URL</div>
+                  <div style={{ fontSize: "11px", color: "var(--p-color-text-secondary)", fontWeight: 600 }}>UCP Discovery URL</div>
                   <code style={{ wordBreak: "break-all" }}>{data.appUrl}/.well-known/ucp?key={data.publishableKey}</code>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyText("ucpUrl", `${data.appUrl}/.well-known/ucp?key=${data.publishableKey}`)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                  style={{ border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "ucpUrl" ? "Copied" : "Copy URL"}
                 </button>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 600 }}>MCP Endpoint (JSON-RPC)</div>
+                  <div style={{ fontSize: "11px", color: "var(--p-color-text-secondary)", fontWeight: 600 }}>MCP Endpoint (JSON-RPC)</div>
                   <code style={{ wordBreak: "break-all" }}>{data.appUrl}/api/ucp/mcp</code>
                 </div>
                 <button
                   type="button"
                   onClick={() => copyText("mcpUrl", `${data.appUrl}/api/ucp/mcp`)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                  style={{ border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "mcpUrl" ? "Copied" : "Copy URL"}
                 </button>
@@ -1245,10 +1245,10 @@ export default function ChannelsPage() {
         if (data.platform === "SHOPIFY") {
           return (
             <details style={cardStyle}>
-              <summary style={{ cursor: "pointer", fontSize: "14px", fontWeight: 600, color: "#0f172a" }}>
+              <summary style={{ cursor: "pointer", fontSize: "14px", fontWeight: 600, color: "var(--p-color-text)" }}>
                 Advanced / Headless Storefront SDK (Hydrogen, Custom Frontends)
               </summary>
-              <p style={{ margin: "6px 0 0", fontSize: "12.5px", color: "#64748b" }}>
+              <p style={{ margin: "6px 0 0", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                 Standard Shopify Online Store 2.0 themes use the Theme App Extension above and do not need the headless script snippet.
               </p>
               {sdkGrid}
@@ -1264,22 +1264,22 @@ export default function ChannelsPage() {
           <section style={cardStyle}>
             <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>WhatsApp Cloud API</h2>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px", marginBottom: "14px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <code style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>{data.appUrl}/webhooks/whatsapp</code>
                 <button
                   type="button"
                   onClick={() => copyText("waUrl", `${data.appUrl}/webhooks/whatsapp`)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                  style={{ border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "waUrl" ? "Copied" : "Copy URL"}
                 </button>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <span style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>Verify Token: <code>{data.verifyToken}</code></span>
                 <button
                   type="button"
                   onClick={() => copyText("waTok", data.verifyToken)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                  style={{ border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "waTok" ? "Copied" : "Copy Token"}
                 </button>
@@ -1290,15 +1290,15 @@ export default function ChannelsPage() {
               <input type="hidden" name="intent" value="saveWhatsAppConfig" />
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                 Phone Number ID
-                <input type="text" name="phoneNumberId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }} />
+                <input type="text" name="phoneNumberId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }} />
               </label>
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                 WABA ID
-                <input type="text" name="wabaId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }} />
+                <input type="text" name="wabaId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }} />
               </label>
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
                 Permanent Access Token
-                <input type="password" name="accessToken" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }} />
+                <input type="password" name="accessToken" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }} />
               </label>
               <button
                 type="submit"
@@ -1306,8 +1306,8 @@ export default function ChannelsPage() {
                   padding: "9px 14px",
                   borderRadius: "8px",
                   border: "none",
-                  background: "#0f172a",
-                  color: "#ffffff",
+                  background: "var(--p-color-text)",
+                  color: "var(--p-color-bg-surface)",
                   fontSize: "13px",
                   fontWeight: 600,
                   cursor: "pointer",
@@ -1323,13 +1323,13 @@ export default function ChannelsPage() {
               WhatsApp Contacts ({data.whatsappContacts.length})
             </h2>
             {data.whatsappContacts.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>No WhatsApp shoppers recorded yet.</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>No WhatsApp shoppers recorded yet.</p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
                 {data.whatsappContacts.map((c) => (
                   <div
                     key={c.id}
-                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", borderRadius: "6px", background: "#f8fafc" }}
+                    style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 10px", borderRadius: "6px", background: "var(--p-color-bg-surface-secondary)" }}
                   >
                     <span style={{ fontSize: "13px", fontWeight: 500 }}>{c.waId}</span>
                     <button
@@ -1344,8 +1344,8 @@ export default function ChannelsPage() {
                         padding: "4px 10px",
                         borderRadius: "999px",
                         border: "none",
-                        background: !c.optedOut ? "#dcfce7" : "#fee2e2",
-                        color: !c.optedOut ? "#166534" : "#991b1b",
+                        background: !c.optedOut ? "var(--p-color-bg-surface-success)" : "var(--p-color-text)",
+                        color: !c.optedOut ? "var(--p-color-text-success)" : "var(--p-color-text)",
                         fontSize: "12px",
                         fontWeight: 600,
                         cursor: "pointer",
@@ -1385,7 +1385,7 @@ export default function ChannelsPage() {
                   key={prov}
                   style={{
                     ...cardStyle,
-                    borderColor: selected ? "#0f172a" : "#e2e8f0",
+                    borderColor: selected ? "var(--p-color-text)" : "var(--p-color-border)",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "space-between",
@@ -1394,7 +1394,7 @@ export default function ChannelsPage() {
                 >
                   <div>
                     <strong style={{ fontSize: "14px" }}>{prov}</strong>
-                    <div style={{ fontSize: "12px", color: configured ? "#059669" : "#64748b", marginTop: "3px" }}>
+                    <div style={{ fontSize: "12px", color: configured ? "var(--p-color-text)" : "var(--p-color-text-secondary)", marginTop: "3px" }}>
                       {configured ? "Connected" : "Not configured"}
                     </div>
                   </div>
@@ -1404,9 +1404,9 @@ export default function ChannelsPage() {
                     style={{
                       padding: "6px 10px",
                       borderRadius: "6px",
-                      border: "1px solid #d1d5db",
-                      background: selected ? "#0f172a" : "#ffffff",
-                      color: selected ? "#ffffff" : "#0f172a",
+                      border: "1px solid var(--p-color-border-strong)",
+                      background: selected ? "var(--p-color-text)" : "var(--p-color-bg-surface)",
+                      color: selected ? "var(--p-color-bg-surface)" : "var(--p-color-text)",
                       fontSize: "12.5px",
                       fontWeight: 600,
                       cursor: "pointer",
@@ -1434,7 +1434,7 @@ export default function ChannelsPage() {
                   defaultValue={data.helpdesk.baseUrl}
                   placeholder={`https://yourstore.${activeHelpdeskProvider.toLowerCase()}.com`}
                   required
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -1443,7 +1443,7 @@ export default function ChannelsPage() {
                   type="email"
                   name="email"
                   placeholder="support@yourstore.com"
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
               <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
@@ -1452,10 +1452,10 @@ export default function ChannelsPage() {
                   type="password"
                   name="apiKey"
                   required
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid #d1d5db", boxSizing: "border-box" }}
+                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "#334155" }}>
+              <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--p-color-text)" }}>
                 <input type="checkbox" name="autoEscalate" defaultChecked />
                 Auto-escalate on 2 consecutive fallbacks or shopper request
               </label>
@@ -1469,8 +1469,8 @@ export default function ChannelsPage() {
                     padding: "9px 14px",
                     borderRadius: "8px",
                     border: "none",
-                    background: "#0f172a",
-                    color: "#ffffff",
+                    background: "var(--p-color-text)",
+                    color: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: "pointer",
@@ -1490,9 +1490,9 @@ export default function ChannelsPage() {
                     gap: "6px",
                     padding: "9px 14px",
                     borderRadius: "8px",
-                    border: "1px solid #d1d5db",
-                    background: data.helpdesk.baseUrl ? "#ffffff" : "#f8fafc",
-                    color: data.helpdesk.baseUrl ? "#0f172a" : "#94a3b8",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: data.helpdesk.baseUrl ? "var(--p-color-bg-surface)" : "var(--p-color-bg-surface-secondary)",
+                    color: data.helpdesk.baseUrl ? "var(--p-color-text)" : "var(--p-color-text-disabled)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: data.helpdesk.baseUrl ? "pointer" : "not-allowed",
@@ -1509,23 +1509,23 @@ export default function ChannelsPage() {
             <h2 style={{ margin: "0 0 6px", fontSize: "15px", fontWeight: 600 }}>
               Closed-Ticket Resolution Webhook
             </h2>
-            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "#64748b" }}>
+            <p style={{ margin: "0 0 10px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
               Configure {activeHelpdeskProvider} to POST closed/resolved tickets here so Gimik automatically drafts verified FAQs for your Inbox.
             </p>
             <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "12.5px" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "#f8fafc", borderRadius: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
                 <code style={{ minWidth: 0, flex: 1, wordBreak: "break-all" }}>
                   {data.appUrl}/webhooks/helpdesk?key={data.publishableKey}
                 </code>
                 <button
                   type="button"
                   onClick={() => copyText("hdWebhook", `${data.appUrl}/webhooks/helpdesk?key=${data.publishableKey}`)}
-                  style={{ border: "1px solid #d1d5db", background: "#fff", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
+                  style={{ border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", borderRadius: "5px", padding: "4px 10px", fontSize: "11.5px", cursor: "pointer", whiteSpace: "nowrap", flexShrink: 0 }}
                 >
                   {copied === "hdWebhook" ? "Copied" : "Copy URL"}
                 </button>
               </div>
-              <div style={{ padding: "8px 10px", background: "#f8fafc", borderRadius: "6px", color: "#475569" }}>
+              <div style={{ padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px", color: "var(--p-color-text-secondary)" }}>
                 Required Header: <code>x-gimik-webhook-secret</code> = your saved Helpdesk API Token (or <code>HELPDESK_WEBHOOK_SECRET</code>).
               </div>
             </div>
