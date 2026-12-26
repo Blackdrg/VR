@@ -33,3 +33,17 @@
 ```bash
 gcloud run services update-traffic gimik-api --region=asia-south1 --to-revisions="PREVIOUS_REV=100"
 ```
+
+## Owner Pre-Launch Checklist
+1. **Replace Shared/Dev Secrets:**
+   Generate fresh production values for `SESSION_SECRET`, `WIDGET_JWT_SECRET`, `CREDENTIALS_ENCRYPTION_KEY`, `IP_HASH_SALT`, `CRON_SECRET`, and `CLOUDFLARE_ORIGIN_SECRET`.
+   If encrypted store/helpdesk credentials already exist in the database, rotate them using:
+   ```bash
+   npx tsx scripts/rotate-encryption-key.ts
+   ```
+2. **Set Domain & `shopify.app.toml` URLs:**
+   Update `application_url` (line 5) and `[app_proxy].url` (line 14) in `shopify.app.toml` to your live production domain, and set `SHOPIFY_APP_URL` in Terraform/Cloud Run.
+3. **Verify Cloudflare Rule:**
+   Confirm `CLOUDFLARE_PROXIED=true` and the Transform Rule injects `x-cloudflare-origin-secret` matching `CLOUDFLARE_ORIGIN_SECRET`.
+4. **Live Shopify Install Test:**
+   Run `shopify app deploy` (owner-only), install on a development store, and verify OAuth, embedded admin load, and storefront widget `/apps/faq-buster` proxy response.
