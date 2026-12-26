@@ -164,13 +164,13 @@ export default function PricingPage() {
           margin: "48px auto",
           padding: "24px",
           fontFamily: "system-ui, -apple-system, sans-serif",
-          color: "#111827",
-          border: "1px solid #e5e7eb",
+          color: "var(--p-color-text)",
+          border: "1px solid var(--p-color-border)",
           borderRadius: "12px",
         }}
       >
         <h1 style={{ margin: "0 0 8px" }}>Shopify Managed Pricing</h1>
-        <p style={{ color: "#4b5563", margin: "0 0 16px" }}>
+        <p style={{ color: "var(--p-color-text-secondary)", margin: "0 0 16px" }}>
           Shopify stores manage their subscription exclusively inside Shopify Admin.
         </p>
         <a
@@ -178,8 +178,8 @@ export default function PricingPage() {
           style={{
             display: "inline-block",
             padding: "10px 16px",
-            background: "#4f46e5",
-            color: "#ffffff",
+            background: "var(--p-color-bg-fill-brand)",
+            color: "var(--p-color-bg-surface)",
             borderRadius: "8px",
             textDecoration: "none",
             fontWeight: 600,
@@ -192,43 +192,43 @@ export default function PricingPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "40px 20px", boxSizing: "border-box" }}>
+    <div style={{ minHeight: "100vh", background: "var(--p-color-bg)", padding: "40px 20px", boxSizing: "border-box" }}>
     <main
       style={{
         maxWidth: "1020px",
         margin: "0 auto",
         padding: "28px",
-        background: "#ffffff",
+        background: "var(--p-color-bg-surface)",
         border: "1px solid rgba(15, 23, 42, 0.08)",
         borderRadius: "12px",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        color: "#111827",
+        color: "var(--p-color-text)",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <h1 style={{ margin: "0 0 6px" }}>Gimik AI Plans &amp; Subscriptions</h1>
-          <p style={{ margin: 0, color: "#4b5563" }}>
+          <p style={{ margin: 0, color: "var(--p-color-text-secondary)" }}>
             Start with a <strong>14-day free trial</strong> on Pro ($29/mo) or Growth ($49/mo). Shopify stores use Shopify Managed Pricing in Admin; WooCommerce, BigCommerce &amp; Custom stores subscribe via Stripe or Razorpay.
           </p>
         </div>
-        <a href="/connect" style={{ color: "#111827", fontWeight: 600 }}>
+        <a href="/connect" style={{ color: "var(--p-color-text)", fontWeight: 600 }}>
           + Connect a Store
         </a>
       </div>
 
       {status === "success" && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "#f0fdf4", border: "1px solid #86efac", borderRadius: "8px", color: "#166534" }}>
+        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-success)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text-success)" }}>
           Payment received! Your plan will activate as soon as the payment webhook arrives.
         </p>
       )}
       {status === "canceled" && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "#fefce8", border: "1px solid #fde047", borderRadius: "8px", color: "#854d0e" }}>
+        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-warning)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text)" }}>
           Checkout was canceled. No charges were made.
         </p>
       )}
       {actionData?.error && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "#fef2f2", border: "1px solid #fca5a5", borderRadius: "8px", color: "#991b1b" }}>
+        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-critical)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text)" }}>
           {actionData.error}
         </p>
       )}
@@ -240,8 +240,8 @@ export default function PricingPage() {
           display: "flex",
           gap: "8px",
           padding: "14px",
-          background: "#f9fafb",
-          border: "1px solid #e5e7eb",
+          background: "var(--p-color-bg-surface-secondary)",
+          border: "1px solid var(--p-color-border)",
           borderRadius: "8px",
         }}
       >
@@ -249,11 +249,11 @@ export default function PricingPage() {
           name="key"
           defaultValue={key}
           placeholder="Paste your pk_live_... publishable key"
-          style={{ flex: 1, padding: "8px 10px", border: "1px solid #d1d5db", borderRadius: "6px" }}
+          style={{ flex: 1, padding: "8px 10px", border: "1px solid var(--p-color-border-strong)", borderRadius: "6px" }}
         />
         <button
           type="submit"
-          style={{ padding: "8px 16px", background: "#111827", color: "#fff", border: 0, borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
+          style={{ padding: "8px 16px", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", border: 0, borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
         >
           Load Account
         </button>
@@ -264,7 +264,7 @@ export default function PricingPage() {
           style={{
             marginTop: "16px",
             padding: "14px",
-            background: "#f3f4f6",
+            background: "var(--p-color-bg-surface-secondary)",
             borderRadius: "8px",
             display: "flex",
             justifyContent: "space-between",
@@ -283,7 +283,7 @@ export default function PricingPage() {
               <input type="hidden" name="publishableKey" value={tenant.publishableKey} />
               <button
                 type="submit"
-                style={{ padding: "6px 12px", background: "#fff", border: "1px solid #d1d5db", borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
+                style={{ padding: "6px 12px", background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border-strong)", borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
               >
                 Manage Stripe Billing
               </button>
@@ -307,7 +307,7 @@ export default function PricingPage() {
             <div
               key={tier}
               style={{
-                border: isCurrent ? "2px solid #111827" : "1px solid #e5e7eb",
+                border: isCurrent ? "2px solid var(--p-color-text)" : "1px solid var(--p-color-border)",
                 borderRadius: "10px",
                 padding: "18px",
                 display: "flex",
@@ -321,7 +321,7 @@ export default function PricingPage() {
                 <p style={{ margin: "0 0 12px", fontWeight: 700, fontSize: "16px" }}>
                   {plan.priceLabel}
                 </p>
-                <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "#374151", lineHeight: 1.5 }}>
+                <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--p-color-text)", lineHeight: 1.5 }}>
                   {plan.features.map((f) => (
                     <li key={f}>{f}</li>
                   ))}
@@ -339,8 +339,8 @@ export default function PricingPage() {
                     style={{
                       width: "100%",
                       padding: "9px 12px",
-                      background: "#4f46e5",
-                      color: "#fff",
+                      background: "var(--p-color-bg-fill-brand)",
+                      color: "var(--p-color-bg-surface)",
                       border: 0,
                       borderRadius: "8px",
                       fontWeight: 600,
@@ -361,8 +361,8 @@ export default function PricingPage() {
                     style={{
                       width: "100%",
                       padding: "9px 12px",
-                      background: "#2563eb",
-                      color: "#fff",
+                      background: "var(--p-color-bg-fill-info)",
+                      color: "var(--p-color-bg-surface)",
                       border: 0,
                       borderRadius: "6px",
                       fontWeight: 600,
