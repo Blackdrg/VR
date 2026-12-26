@@ -36,7 +36,7 @@ vi.mock("node:dns/promises", () => ({
   },
 }));
 
-import { action, loader } from "../connect";
+import { action, loader, verifyDomainControl } from "../connect";
 
 function makeFormRequest(fields: Record<string, string>) {
   const formData = new FormData();
@@ -164,5 +164,11 @@ describe("connect route action", () => {
       pattern: "/sdk/v1/gimik-sdk.js",
     });
     expect(sdkRes.status).toBe(200);
+  });
+
+  it("verifyDomainControl refuses localhost and metadata IPs (SSRF)", async () => {
+    expect(await verifyDomainControl("127.0.0.1", "tok_123")).toBe(false);
+    expect(await verifyDomainControl("169.254.169.254", "tok_123")).toBe(false);
+    expect(await verifyDomainControl("localhost", "tok_123")).toBe(false);
   });
 });

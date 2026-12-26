@@ -10,6 +10,7 @@ import { decryptCredentials, encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { createMagicLink, getTrustedOrigin } from "../utils/auth-context.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
+import { safeFetchPublicUrl, validatePublicProductUrl } from "../services/pdp-auditor.server";
 
 const PENDING_SIGNUP_TTL_MS = 15 * 60 * 1000;
 
@@ -29,6 +30,10 @@ export async function verifyDomainControl(
   host: string,
   expectedToken: string,
 ): Promise<boolean> {
+  const validated = validatePublicProductUrl(`https://${host}/.well-known/gimik-verify.txt`);
+  if (!validated.ok) {
+    return false;
+  }
   const expectedValue = `gimik-verify=${expectedToken}`;
   try {
     const records = await dns.resolveTxt(`_gimik-verify.${host}`);
@@ -39,9 +44,7 @@ export async function verifyDomainControl(
     // Fall through to .well-known check
   }
   try {
-    const res = await fetch(`https://${host}/.well-known/gimik-verify.txt`, {
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await safeFetchPublicUrl(validated.url, {}, 5000, { httpsOnly: true });
     if (res.ok) {
       const text = await res.text();
       if (text.includes(expectedValue)) return true;
