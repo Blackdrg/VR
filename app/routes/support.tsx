@@ -21,7 +21,7 @@ export default function SupportPage() {
         padding: "0 20px",
         fontFamily: "system-ui, -apple-system, sans-serif",
         lineHeight: 1.6,
-        color: "#111827",
+        color: "var(--p-color-text)",
       }}
     >
       <h1>Support — {appName}</h1>
