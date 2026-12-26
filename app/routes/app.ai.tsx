@@ -316,10 +316,10 @@ export default function AiStudioPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
             AI Studio
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
             Shape your assistant&apos;s tone, store rules, and test grounded answers across products and locales.
           </p>
         </div>
@@ -338,9 +338,9 @@ export default function AiStudioPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: saveData.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${saveData.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: saveData.ok ? "#166534" : "#991b1b",
+            background: saveData.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${saveData.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: saveData.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -357,7 +357,7 @@ export default function AiStudioPage() {
         {/* Left: AI Brain Controls (42%) */}
         <section className="gimik-card-elevated" style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#eef2ff", color: "#4f46e5", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+            <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "var(--p-color-bg-surface-info)", color: "var(--p-color-bg-fill-brand)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
               <Bot size={16} />
             </span>
             <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
@@ -370,7 +370,7 @@ export default function AiStudioPage() {
             <input type="hidden" name="tone" value={tone} />
 
             <div>
-              <div style={{ fontSize: "12.5px", fontWeight: 600, marginBottom: "8px", color: "#0f172a" }}>
+              <div style={{ fontSize: "12.5px", fontWeight: 600, marginBottom: "8px", color: "var(--p-color-text)" }}>
                 Assistant Tone
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -385,8 +385,8 @@ export default function AiStudioPage() {
                         textAlign: "left",
                         padding: "10px 12px",
                         borderRadius: "10px",
-                        border: active ? "1.5px solid #4f46e5" : "1px solid var(--g-border)",
-                        background: active ? "#eef2ff" : "#ffffff",
+                        border: active ? "1.5px solid var(--p-color-bg-fill-brand)" : "1px solid var(--g-border)",
+                        background: active ? "var(--p-color-bg-surface-info)" : "var(--p-color-bg-surface)",
                         cursor: "pointer",
                         display: "flex",
                         justifyContent: "space-between",
@@ -395,15 +395,15 @@ export default function AiStudioPage() {
                       }}
                     >
                       <div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: active ? "#3730a3" : "#0f172a" }}>
+                        <div style={{ fontSize: "13px", fontWeight: 700, color: active ? "var(--p-color-text)" : "var(--p-color-text)" }}>
                           {opt.title}
                         </div>
-                        <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+                        <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
                           {opt.desc}
                         </div>
                       </div>
                       {active && (
-                        <span style={{ width: "20px", height: "20px", borderRadius: "999px", background: "#4f46e5", color: "#fff", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                        <span style={{ width: "20px", height: "20px", borderRadius: "999px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
                           <Check size={12} />
                         </span>
                       )}
@@ -415,10 +415,10 @@ export default function AiStudioPage() {
 
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
-                <label htmlFor="ai-instructions" style={{ fontSize: "12.5px", fontWeight: 600, color: "#0f172a" }}>
+                <label htmlFor="ai-instructions" style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
                   Custom Store Instructions
                 </label>
-                <span style={{ fontSize: "11.5px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                <span style={{ fontSize: "11.5px", color: "var(--p-color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>
                   {instructions.length} / 480
                 </span>
               </div>
@@ -467,7 +467,7 @@ export default function AiStudioPage() {
         <section className="gimik-ai-spotlight" style={{ display: "flex", flexDirection: "column", gap: "14px", justifyContent: "space-between" }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "#4f46e5", color: "#ffffff", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+              <span style={{ width: "28px", height: "28px", borderRadius: "8px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
                 <Sparkles size={15} />
               </span>
               <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
@@ -531,7 +531,7 @@ export default function AiStudioPage() {
               style={{
                 flex: 1,
                 minHeight: "230px",
-                background: "#ffffff",
+                background: "var(--p-color-bg-surface)",
                 border: "1px solid rgba(99, 102, 241, 0.16)",
                 borderRadius: "10px",
                 padding: "16px",
@@ -550,10 +550,10 @@ export default function AiStudioPage() {
               ) : simData ? (
                 simData.ok && simData.sandboxReply ? (
                   <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-                    <div style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: "12px 12px 2px 12px", background: "#4f46e5", color: "#fff", fontSize: "13px", fontWeight: 500 }}>
+                    <div style={{ alignSelf: "flex-end", maxWidth: "85%", padding: "9px 13px", borderRadius: "12px 12px 2px 12px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 500 }}>
                       {simData.sandboxQuestion || question}
                     </div>
-                    <div style={{ background: "#f8fafc", border: "1px solid var(--g-border)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <div style={{ background: "var(--p-color-bg-surface-secondary)", border: "1px solid var(--g-border)", borderRadius: "10px", padding: "12px 14px", display: "flex", flexDirection: "column", gap: "10px" }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                         <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                           <span className={`gimik-pill-badge ${simData.sandboxModel === "CACHE_HIT" ? "is-success" : "is-indigo"}`}>
@@ -564,12 +564,12 @@ export default function AiStudioPage() {
                             <span className="gimik-pill-badge is-warn">Fallback Triggered</span>
                           )}
                         </div>
-                        <span style={{ fontSize: "12px", color: "#64748b", fontVariantNumeric: "tabular-nums" }}>
+                        <span style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", fontVariantNumeric: "tabular-nums" }}>
                           {simData.sandboxLatencyMs} ms
                         </span>
                       </div>
 
-                      <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "#0f172a" }}>
+                      <p style={{ margin: 0, fontSize: "13.5px", lineHeight: 1.55, color: "var(--p-color-text)" }}>
                         {simData.sandboxReply}
                       </p>
 
@@ -597,9 +597,9 @@ export default function AiStudioPage() {
                           style={{
                             padding: "5px 10px",
                             fontSize: "12px",
-                            borderColor: pinData?.pinned ? "#86efac" : undefined,
-                            background: pinData?.pinned ? "#ecfdf5" : undefined,
-                            color: pinData?.pinned ? "#065f46" : undefined,
+                            borderColor: pinData?.pinned ? "var(--p-color-text)" : undefined,
+                            background: pinData?.pinned ? "var(--p-color-text)" : undefined,
+                            color: pinData?.pinned ? "var(--p-color-text)" : undefined,
                           }}
                         >
                           {pinData?.pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
@@ -609,16 +609,16 @@ export default function AiStudioPage() {
                     </div>
                   </div>
                 ) : (
-                  <div style={{ color: "#991b1b", fontSize: "13px" }}>
+                  <div style={{ color: "var(--p-color-text)", fontSize: "13px" }}>
                     {simData.message || "Unable to simulate answer."}
                   </div>
                 )
               ) : (
                 <div style={{ textAlign: "center", display: "flex", flexDirection: "column", gap: "10px", padding: "8px" }}>
-                  <div style={{ fontSize: "14px", fontWeight: 700, color: "#0f172a" }}>
+                  <div style={{ fontSize: "14px", fontWeight: 700, color: "var(--p-color-text)" }}>
                     Test your AI before shoppers see it
                   </div>
-                  <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                  <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                     Click a sample shopper prompt below or enter your own question.
                   </div>
                   <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", justifyContent: "center" }}>
@@ -664,7 +664,7 @@ export default function AiStudioPage() {
               </button>
             </div>
 
-            <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "#475569", justifyContent: "flex-start" }}>
+            <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "var(--p-color-text-secondary)", justifyContent: "flex-start" }}>
               <span className="gimik-switch">
                 <input
                   type="checkbox"
