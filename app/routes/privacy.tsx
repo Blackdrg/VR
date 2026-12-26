@@ -26,11 +26,11 @@ export default function PrivacyPolicy() {
         padding: "0 20px",
         fontFamily: "system-ui, -apple-system, sans-serif",
         lineHeight: 1.6,
-        color: "#111827",
+        color: "var(--p-color-text)",
       }}
     >
       <h1>Privacy Policy — {appName}</h1>
-      <p style={{ color: "#6b7280" }}>
+      <p style={{ color: "var(--p-color-text-secondary)" }}>
         Effective Date: {updatedAt} · Last Updated: {updatedAt}
       </p>
       <p>
