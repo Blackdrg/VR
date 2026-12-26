@@ -221,15 +221,15 @@ export default function PdpAuditPage() {
     <div
       style={{
         minHeight: "100vh",
-        background: "#f6f7fb",
-        color: "#0f172a",
+        background: "var(--p-color-bg)",
+        color: "var(--p-color-text)",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
       }}
     >
       <header
         style={{
-          background: "#ffffff",
-          borderBottom: "1px solid #e2e8f0",
+          background: "var(--p-color-bg-surface)",
+          borderBottom: "1px solid var(--p-color-border)",
           padding: "14px 24px",
           display: "flex",
           justifyContent: "space-between",
@@ -245,7 +245,7 @@ export default function PdpAuditPage() {
             alignItems: "center",
             gap: "10px",
             textDecoration: "none",
-            color: "#0f172a",
+            color: "var(--p-color-text)",
             fontWeight: 700,
             fontSize: "16px",
           }}
@@ -255,8 +255,8 @@ export default function PdpAuditPage() {
               width: "28px",
               height: "28px",
               borderRadius: "8px",
-              background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
-              color: "#ffffff",
+              background: "linear-gradient(135deg, var(--p-color-bg-fill-brand) 0%, var(--p-color-bg-fill-brand) 100%)",
+              color: "var(--p-color-bg-surface)",
               display: "grid",
               placeItems: "center",
             }}
@@ -268,7 +268,7 @@ export default function PdpAuditPage() {
         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
           <a
             href="/"
-            style={{ color: "#475569", textDecoration: "none", fontSize: "14px", fontWeight: 500 }}
+            style={{ color: "var(--p-color-text-secondary)", textDecoration: "none", fontSize: "14px", fontWeight: 500 }}
           >
             Home
           </a>
@@ -277,8 +277,8 @@ export default function PdpAuditPage() {
             style={{
               padding: "8px 14px",
               borderRadius: "8px",
-              background: "#4f46e5",
-              color: "#ffffff",
+              background: "var(--p-color-bg-fill-brand)",
+              color: "var(--p-color-bg-surface)",
               textDecoration: "none",
               fontSize: "13.5px",
               fontWeight: 600,
@@ -307,9 +307,9 @@ export default function PdpAuditPage() {
               fontWeight: 600,
               padding: "4px 12px",
               borderRadius: "999px",
-              background: "#eef2ff",
-              color: "#4338ca",
-              border: "1px solid #c7d2fe",
+              background: "var(--p-color-bg-surface-info)",
+              color: "var(--p-color-text)",
+              border: "1px solid var(--p-color-border-info)",
               marginBottom: "12px",
             }}
           >
@@ -318,7 +318,7 @@ export default function PdpAuditPage() {
           <h1 style={{ margin: "0 0 10px", fontSize: "clamp(26px, 3.6vw, 38px)", lineHeight: 1.15 }}>
             5 Buying Doubts Missing From Your Product Page
           </h1>
-          <p style={{ margin: "0 0 20px", fontSize: "16px", color: "#475569", lineHeight: 1.5 }}>
+          <p style={{ margin: "0 0 20px", fontSize: "16px", color: "var(--p-color-text-secondary)", lineHeight: 1.5 }}>
             Paste any public product URL. Gimik AI scans the page copy and reveals the exact
             unanswered objections costing you Add-to-Cart conversions—plus a live widget preview.
           </p>
@@ -329,10 +329,10 @@ export default function PdpAuditPage() {
               display: "flex",
               gap: "8px",
               flexWrap: "wrap",
-              background: "#ffffff",
+              background: "var(--p-color-bg-surface)",
               padding: "8px",
               borderRadius: "12px",
-              border: "1px solid #cbd5e1",
+              border: "1px solid var(--p-color-border-strong)",
               boxShadow: "0 4px 16px rgba(15, 23, 42, 0.06)",
             }}
           >
@@ -358,8 +358,8 @@ export default function PdpAuditPage() {
               style={{
                 padding: "10px 20px",
                 borderRadius: "8px",
-                background: "#4f46e5",
-                color: "#ffffff",
+                background: "var(--p-color-bg-fill-brand)",
+                color: "var(--p-color-bg-surface)",
                 border: "none",
                 fontSize: "14px",
                 fontWeight: 600,
@@ -374,9 +374,9 @@ export default function PdpAuditPage() {
         {error && (
           <div
             style={{
-              background: "#fef2f2",
-              border: "1px solid #fecaca",
-              color: "#991b1b",
+              background: "var(--p-color-bg-surface-critical)",
+              border: "1px solid var(--p-color-border-critical)",
+              color: "var(--p-color-text)",
               padding: "14px 18px",
               borderRadius: "10px",
               fontSize: "14px",
@@ -391,8 +391,8 @@ export default function PdpAuditPage() {
             {/* Product Summary & Share Bar */}
             <section
               style={{
-                background: "#ffffff",
-                border: "1px solid #e2e8f0",
+                background: "var(--p-color-bg-surface)",
+                border: "1px solid var(--p-color-border)",
                 borderRadius: "12px",
                 padding: "20px",
                 display: "flex",
@@ -412,7 +412,7 @@ export default function PdpAuditPage() {
                       height: "68px",
                       objectFit: "cover",
                       borderRadius: "10px",
-                      border: "1px solid #e2e8f0",
+                      border: "1px solid var(--p-color-border)",
                     }}
                   />
                 )}
@@ -424,21 +424,21 @@ export default function PdpAuditPage() {
                         fontWeight: 600,
                         padding: "2px 8px",
                         borderRadius: "999px",
-                        background: "#f1f5f9",
-                        color: "#334155",
+                        background: "var(--p-color-bg-surface-secondary)",
+                        color: "var(--p-color-text)",
                       }}
                     >
                       {report.product.platformHint}
                     </span>
                     {report.product.price && (
-                      <span style={{ fontSize: "13px", fontWeight: 600, color: "#0f172a" }}>
+                      <span style={{ fontSize: "13px", fontWeight: 600, color: "var(--p-color-text)" }}>
                         {report.product.currency ? `${report.product.currency} ` : ""}
                         {report.product.price}
                       </span>
                     )}
                   </div>
                   <h2 style={{ margin: "4px 0", fontSize: "19px" }}>{report.product.title}</h2>
-                  <p style={{ margin: 0, fontSize: "13.5px", color: "#475569" }}>{report.summary}</p>
+                  <p style={{ margin: 0, fontSize: "13.5px", color: "var(--p-color-text-secondary)" }}>{report.summary}</p>
                 </div>
               </div>
 
@@ -448,14 +448,14 @@ export default function PdpAuditPage() {
                     textAlign: "center",
                     padding: "10px 16px",
                     borderRadius: "10px",
-                    background: report.overallScore >= 70 ? "#f0fdf4" : "#fffbeb",
-                    border: `1px solid ${report.overallScore >= 70 ? "#bbf7d0" : "#fde68a"}`,
+                    background: report.overallScore >= 70 ? "var(--p-color-bg-surface-success)" : "var(--p-color-text)",
+                    border: `1px solid ${report.overallScore >= 70 ? "var(--p-color-border-success)" : "var(--p-color-border-warning)"}`,
                   }}
                 >
-                  <div style={{ fontSize: "11px", fontWeight: 600, color: "#64748b", textTransform: "uppercase" }}>
+                  <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--p-color-text-secondary)", textTransform: "uppercase" }}>
                     PDP Clarity Score
                   </div>
-                  <div style={{ fontSize: "24px", fontWeight: 800, color: "#0f172a" }}>
+                  <div style={{ fontSize: "24px", fontWeight: 800, color: "var(--p-color-text)" }}>
                     {report.overallScore}/100
                   </div>
                 </div>
@@ -465,8 +465,8 @@ export default function PdpAuditPage() {
                   style={{
                     padding: "10px 14px",
                     borderRadius: "8px",
-                    border: "1px solid #cbd5e1",
-                    background: "#ffffff",
+                    border: "1px solid var(--p-color-border-strong)",
+                    background: "var(--p-color-bg-surface)",
                     fontSize: "13px",
                     fontWeight: 600,
                     cursor: "pointer",
@@ -495,8 +495,8 @@ export default function PdpAuditPage() {
                   <div
                     key={item.id}
                     style={{
-                      background: "#ffffff",
-                      border: "1px solid #e2e8f0",
+                      background: "var(--p-color-bg-surface)",
+                      border: "1px solid var(--p-color-border)",
                       borderRadius: "10px",
                       padding: "16px",
                       display: "flex",
@@ -511,8 +511,8 @@ export default function PdpAuditPage() {
                           fontWeight: 700,
                           padding: "2px 9px",
                           borderRadius: "999px",
-                          background: "#fef3c7",
-                          color: "#92400e",
+                          background: "var(--p-color-bg-surface-warning)",
+                          color: "var(--p-color-text-warning)",
                         }}
                       >
                         #{idx + 1} · {item.category}
@@ -523,7 +523,7 @@ export default function PdpAuditPage() {
                         style={{
                           border: "none",
                           background: "transparent",
-                          color: "#4f46e5",
+                          color: "var(--p-color-bg-fill-brand)",
                           fontSize: "12.5px",
                           fontWeight: 600,
                           cursor: "pointer",
@@ -532,18 +532,18 @@ export default function PdpAuditPage() {
                         Test in Live Widget →
                       </button>
                     </div>
-                    <div style={{ fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+                    <div style={{ fontSize: "15px", fontWeight: 700, color: "var(--p-color-text)" }}>
                       &ldquo;{item.doubt}&rdquo;
                     </div>
-                    <div style={{ fontSize: "13px", color: "#475569", lineHeight: 1.45 }}>
+                    <div style={{ fontSize: "13px", color: "var(--p-color-text-secondary)", lineHeight: 1.45 }}>
                       <strong>Conversion impact:</strong> {item.whyItHurts}
                     </div>
                     <div
                       style={{
                         fontSize: "13px",
-                        color: "#1e293b",
-                        background: "#f8fafc",
-                        borderLeft: "3px solid #4f46e5",
+                        color: "var(--p-color-text)",
+                        background: "var(--p-color-bg-surface-secondary)",
+                        borderLeft: "3px solid var(--p-color-bg-fill-brand)",
                         padding: "8px 10px",
                         borderRadius: "4px",
                       }}
@@ -557,8 +557,8 @@ export default function PdpAuditPage() {
               {/* Right: Live Interactive Gimik AI PDP Widget Preview */}
               <section
                 style={{
-                  background: "#ffffff",
-                  border: "2px solid #4f46e5",
+                  background: "var(--p-color-bg-surface)",
+                  border: "2px solid var(--p-color-bg-fill-brand)",
                   borderRadius: "12px",
                   padding: "20px",
                   boxShadow: "0 8px 24px rgba(79, 70, 229, 0.1)",
@@ -566,7 +566,7 @@ export default function PdpAuditPage() {
                   top: "20px",
                 }}
               >
-                <div style={{ fontSize: "11.5px", fontWeight: 700, color: "#4f46e5", textTransform: "uppercase", marginBottom: "6px" }}>
+                <div style={{ fontSize: "11.5px", fontWeight: 700, color: "var(--p-color-bg-fill-brand)", textTransform: "uppercase", marginBottom: "6px" }}>
                   Live Interactive PDP Preview
                 </div>
                 <h3 style={{ margin: "0 0 12px", fontSize: "16px" }}>
@@ -582,8 +582,8 @@ export default function PdpAuditPage() {
                       style={{
                         padding: "6px 10px",
                         borderRadius: "999px",
-                        border: "1px solid #e2e8f0",
-                        background: "#f8fafc",
+                        border: "1px solid var(--p-color-border)",
+                        background: "var(--p-color-bg-surface-secondary)",
                         fontSize: "12px",
                         cursor: "pointer",
                         textAlign: "left",
@@ -610,7 +610,7 @@ export default function PdpAuditPage() {
                       flex: 1,
                       padding: "10px 12px",
                       borderRadius: "8px",
-                      border: "1px solid #cbd5e1",
+                      border: "1px solid var(--p-color-border-strong)",
                       fontSize: "13.5px",
                     }}
                   />
@@ -620,8 +620,8 @@ export default function PdpAuditPage() {
                     style={{
                       padding: "10px 16px",
                       borderRadius: "8px",
-                      background: "#111827",
-                      color: "#ffffff",
+                      background: "var(--p-color-text)",
+                      color: "var(--p-color-bg-surface)",
                       border: "none",
                       fontSize: "13.5px",
                       fontWeight: 600,
@@ -635,8 +635,8 @@ export default function PdpAuditPage() {
                 {previewAnswer && (
                   <div
                     style={{
-                      background: "#f8fafc",
-                      border: "1px solid #e2e8f0",
+                      background: "var(--p-color-bg-surface-secondary)",
+                      border: "1px solid var(--p-color-border)",
                       borderRadius: "8px",
                       padding: "12px 14px",
                       fontSize: "13.5px",
@@ -644,7 +644,7 @@ export default function PdpAuditPage() {
                     }}
                   >
                     {previewMeta && (
-                      <div style={{ fontSize: "11px", fontWeight: 600, color: "#4f46e5", marginBottom: "4px" }}>
+                      <div style={{ fontSize: "11px", fontWeight: 600, color: "var(--p-color-bg-fill-brand)", marginBottom: "4px" }}>
                         {previewMeta}
                       </div>
                     )}
@@ -656,13 +656,13 @@ export default function PdpAuditPage() {
                   style={{
                     marginTop: "16px",
                     paddingTop: "14px",
-                    borderTop: "1px solid #f1f5f9",
+                    borderTop: "1px solid var(--p-color-bg-surface-secondary)",
                     display: "flex",
                     flexDirection: "column",
                     gap: "8px",
                   }}
                 >
-                  <div style={{ fontSize: "12.5px", color: "#475569" }}>
+                  <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
                     Deploy this exact widget + FAQPage SEO schema on your store in 60 seconds.
                   </div>
                   <a
@@ -672,8 +672,8 @@ export default function PdpAuditPage() {
                       textAlign: "center",
                       padding: "11px 16px",
                       borderRadius: "8px",
-                      background: "#4f46e5",
-                      color: "#ffffff",
+                      background: "var(--p-color-bg-fill-brand)",
+                      color: "var(--p-color-bg-surface)",
                       textDecoration: "none",
                       fontSize: "14px",
                       fontWeight: 600,
