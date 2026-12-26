@@ -46,3 +46,6 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
+        env:
+          NODE_ENV: test
+          DEV_AUTH_BYPASS: "1"
