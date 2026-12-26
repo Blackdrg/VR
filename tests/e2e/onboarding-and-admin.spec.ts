@@ -231,6 +231,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     expect(devLoginRes?.ok()).toBe(true);
 
     await page.goto("/app/settings");
+    await page.getByRole("button", { name: /General & Tax/i }).click();
     const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
     await expect(emailInput).toBeVisible();
     const originalEmail = await emailInput.inputValue();
