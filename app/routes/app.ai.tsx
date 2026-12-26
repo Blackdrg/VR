@@ -688,7 +688,7 @@ export default function AiStudioPage() {
         saving={isSaving}
         onSave={() => {
           saveFetcher.submit(
-            { intent: "saveBrandVoice", tone, customInstructions: instructions },
+            { intent: "saveInstructions", tone, customInstructions: instructions },
             { method: "POST" },
           );
         }}
