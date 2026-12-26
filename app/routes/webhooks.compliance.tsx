@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
+import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -82,13 +83,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         select: { tenantId: true, supportEmail: true },
       });
       if (shopRecord?.tenantId) {
-        const conversations = await db.conversation.findMany({
-          where: {
-            tenantId: shopRecord.tenantId,
-            externalUserId: { in: variants },
-          },
-          include: { messages: true },
-        });
         const dueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
         await db.auditLog.create({
           data: {
@@ -98,8 +92,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             resource: shop,
             metadataJson: JSON.stringify({
               dueAt,
-              conversationCount: conversations.length,
-              conversations,
+              status: "PENDING",
+              customerIdentifiers: variants,
             }),
           },
         });

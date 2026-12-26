@@ -12,6 +12,10 @@ vi.mock("../../shopify.server", () => ({
   authenticate: { webhook: mocks.webhook },
 }));
 
+vi.mock("../../utils/webhook-dedup.server", () => ({
+  isDuplicateWebhook: vi.fn().mockResolvedValue(false),
+}));
+
 vi.mock("../../db.server", () => ({
   default: {
     shop: { findUnique: mocks.shopFindUnique },
@@ -70,11 +74,9 @@ describe("T08 & T09 compliance webhooks", () => {
         }),
       }),
     );
-    expect(mocks.convFindMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({ tenantId: "tenant_a" }),
-      }),
-    );
+    const meta = JSON.parse(mocks.auditCreate.mock.calls[0][0].data.metadataJson);
+    expect(meta.status).toBe("PENDING");
+    expect(meta).not.toHaveProperty("conversations");
   });
 
   it("CUSTOMERS_REDACT deletes matching normalized identifiers scoped to tenantId", async () => {
