@@ -235,9 +235,9 @@ export function SubscriptionStatusBanner({
         padding: "8px 14px",
         marginBottom: "16px",
         borderRadius: "10px",
-        background: isPaused ? "#fef2f2" : "#eef2ff",
-        border: `1px solid ${isPaused ? "#fecaca" : "#c7d2fe"}`,
-        color: isPaused ? "#991b1b" : "#3730a3",
+        background: isPaused ? "var(--p-color-bg-surface-critical)" : "var(--p-color-bg-surface-info)",
+        border: `1px solid ${isPaused ? "var(--p-color-border-critical)" : "var(--p-color-border-info)"}`,
+        color: isPaused ? "var(--p-color-text)" : "var(--p-color-text)",
         fontSize: "12.5px",
       }}
     >
@@ -253,8 +253,8 @@ export function SubscriptionStatusBanner({
           style={{
             padding: "5px 11px",
             borderRadius: "6px",
-            background: isPaused ? "#991b1b" : "#4f46e5",
-            color: "#ffffff",
+            background: isPaused ? "var(--p-color-text)" : "var(--p-color-bg-fill-brand)",
+            color: "var(--p-color-bg-surface)",
             fontSize: "12px",
             fontWeight: 600,
             textDecoration: "none",
@@ -269,8 +269,8 @@ export function SubscriptionStatusBanner({
           style={{
             padding: "6px 12px",
             borderRadius: "6px",
-            background: isPaused ? "#991b1b" : "#92400e",
-            color: "#ffffff",
+            background: isPaused ? "var(--p-color-text)" : "var(--p-color-text-warning)",
+            color: "var(--p-color-bg-surface)",
             fontSize: "12.5px",
             fontWeight: 600,
             textDecoration: "none",
@@ -334,7 +334,7 @@ export default function App() {
               justifyContent: "space-between",
               gap: "8px",
               padding: "6px 10px 18px",
-              borderBottom: "1px solid #f1f5f9",
+              borderBottom: "1px solid var(--p-color-bg-surface-secondary)",
               marginBottom: "12px",
             }}
           >
@@ -344,8 +344,8 @@ export default function App() {
                   width: "30px",
                   height: "30px",
                   borderRadius: "8px",
-                  background: "linear-gradient(135deg, #4f46e5 0%, #6366f1 100%)",
-                  color: "#fff",
+                  background: "linear-gradient(135deg, var(--p-color-bg-fill-brand) 0%, var(--p-color-bg-fill-brand) 100%)",
+                  color: "var(--p-color-bg-surface)",
                   display: "inline-flex",
                   alignItems: "center",
                   justifyContent: "center",
@@ -358,7 +358,7 @@ export default function App() {
                 <div style={{ fontSize: "14px", fontWeight: 700, lineHeight: 1.2 }}>
                   Gimik AI
                 </div>
-                <div style={{ fontSize: "11px", color: "#64748b" }}>
+                <div style={{ fontSize: "11px", color: "var(--p-color-text-secondary)" }}>
                   Objection Buster
                 </div>
               </div>
@@ -397,14 +397,14 @@ export default function App() {
                         borderRadius: "8px",
                         fontSize: "13.5px",
                         fontWeight: active ? 600 : 500,
-                        color: active ? "#4f46e5" : "#475569",
-                        background: active ? "#eef2ff" : "transparent",
-                        borderLeft: active ? "3px solid #4f46e5" : "3px solid transparent",
+                        color: active ? "var(--p-color-bg-fill-brand)" : "var(--p-color-text-secondary)",
+                        background: active ? "var(--p-color-bg-surface-info)" : "transparent",
+                        borderLeft: active ? "3px solid var(--p-color-bg-fill-brand)" : "3px solid transparent",
                         textDecoration: "none",
                         transition: "background 0.15s ease, color 0.15s ease",
                       }}
                     >
-                      <Icon size={16} color={active ? "#4f46e5" : "#64748b"} />
+                      <Icon size={16} color={active ? "var(--p-color-bg-fill-brand)" : "var(--p-color-text-secondary)"} />
                       <span style={{ flex: 1 }}>{item.label}</span>
                       {item.href === "/app/inbox" && unansweredCount > 0 && (
                         <span className="gimik-pill-badge is-warn">
@@ -418,14 +418,14 @@ export default function App() {
             ))}
           </nav>
 
-          <div style={{ borderTop: "1px solid #f1f5f9", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
+          <div style={{ borderTop: "1px solid var(--p-color-bg-surface-secondary)", paddingTop: "12px", display: "flex", flexDirection: "column", gap: "10px" }}>
             <div className="gimik-credit-card-dark">
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "#cbd5e1", marginBottom: "6px" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "11.5px", color: "var(--p-color-border-strong)", marginBottom: "6px" }}>
                 <span>Monthly Credits</span>
-                <strong style={{ color: "#ffffff", fontVariantNumeric: "tabular-nums" }}>{creditsUsed} / {creditsCap}</strong>
+                <strong style={{ color: "var(--p-color-bg-surface)", fontVariantNumeric: "tabular-nums" }}>{creditsUsed} / {creditsCap}</strong>
               </div>
               <div style={{ height: "5px", background: "rgba(255,255,255,0.14)", borderRadius: "999px", overflow: "hidden" }}>
-                <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "#f59e0b" : "#6366f1", borderRadius: "999px" }} />
+                <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "var(--p-color-text)" : "var(--p-color-bg-fill-brand)", borderRadius: "999px" }} />
               </div>
             </div>
             <Form method="post" action="/logout">
@@ -439,9 +439,9 @@ export default function App() {
                   padding: "8px 10px",
                   fontSize: "13px",
                   borderRadius: "8px",
-                  border: "1px solid #e2e8f0",
-                  background: "#ffffff",
-                  color: "#475569",
+                  border: "1px solid var(--p-color-border)",
+                  background: "var(--p-color-bg-surface)",
+                  color: "var(--p-color-text-secondary)",
                   cursor: "pointer",
                 }}
               >
@@ -454,7 +454,7 @@ export default function App() {
 
         <div className="gimik-standalone-content">
           <header className="gimik-topbar">
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "#334155", minWidth: 0 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "13px", color: "var(--p-color-text)", minWidth: 0 }}>
               <button
                 type="button"
                 className="gimik-mobile-menu-btn"
@@ -475,16 +475,16 @@ export default function App() {
               onClick={() => setAiDrawerOpen(true)}
               className="gimik-btn-secondary"
             >
-              <Sparkles size={14} color="#4f46e5" />
+              <Sparkles size={14} color="var(--p-color-bg-fill-brand)" />
               <span>Test AI</span>
               <kbd
                 style={{
                   fontSize: "10.5px",
                   padding: "1px 5px",
                   borderRadius: "4px",
-                  background: "#eef2ff",
-                  border: "1px solid #c7d2fe",
-                  color: "#4338ca",
+                  background: "var(--p-color-bg-surface-info)",
+                  border: "1px solid var(--p-color-border-info)",
+                  color: "var(--p-color-text)",
                   fontFamily: "inherit",
                 }}
               >
