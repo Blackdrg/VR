@@ -125,8 +125,61 @@ async function* fetchExportBatches(
 
 export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const type = params.type ?? "";
-  if (!["questions", "objections", "attribution", "tenant"].includes(type)) {
+  if (!["questions", "objections", "attribution", "tenant", "customer-data"].includes(type)) {
     return new Response("Invalid export type", { status: 400 });
+  }
+
+  if (type === "customer-data") {
+    const ctx = await requireDashboardAuth(request);
+    if (ctx.role !== "OWNER") {
+      return new Response("Forbidden", { status: 403 });
+    }
+    const url = new URL(request.url);
+    const requestId = url.searchParams.get("requestId") || "";
+    const reqLog = await prisma.auditLog.findFirst({
+      where: {
+        id: requestId,
+        tenantId: ctx.tenantId,
+        action: "CUSTOMERS_DATA_REQUEST",
+      },
+    });
+    if (!reqLog) {
+      return new Response("Data request not found", { status: 404 });
+    }
+    const meta = reqLog.metadataJson ? JSON.parse(reqLog.metadataJson) : {};
+    const variants: string[] = Array.isArray(meta.customerIdentifiers)
+      ? meta.customerIdentifiers
+      : [];
+    const conversations =
+      variants.length > 0
+        ? await prisma.conversation.findMany({
+            where: {
+              tenantId: ctx.tenantId,
+              externalUserId: { in: variants },
+            },
+            include: { messages: true },
+          })
+        : [];
+    await prisma.auditLog.update({
+      where: { id: reqLog.id },
+      data: {
+        metadataJson: JSON.stringify({
+          ...meta,
+          status: "FULFILLED",
+          fulfilledAt: new Date().toISOString(),
+        }),
+      },
+    });
+    return new Response(
+      JSON.stringify({ requestId: reqLog.id, shop: reqLog.resource, conversations }, null, 2),
+      {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Content-Disposition": `attachment; filename="customer-data-${reqLog.id}.json"`,
+        },
+      },
+    );
   }
 
   const exportShop = await resolveExportShop(request);

@@ -120,6 +120,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             externalUserId: { in: variants },
           },
         });
+        await db.auditLog.deleteMany({
+          where: {
+            tenantId: shopRecord.tenantId,
+            action: "CUSTOMERS_DATA_REQUEST",
+          },
+        });
       }
     }
   }

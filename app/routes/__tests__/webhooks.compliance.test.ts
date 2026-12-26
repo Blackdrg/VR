@@ -25,6 +25,7 @@ vi.mock("../../db.server", () => ({
     },
     auditLog: {
       create: mocks.auditCreate,
+      deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
     },
   },
 }));
