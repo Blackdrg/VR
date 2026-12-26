@@ -35,8 +35,16 @@ vi.mock("node:dns/promises", () => ({
     resolveTxt: vi.fn().mockResolvedValue([["gimik-verify=tok_123"]]),
   },
 }));
+vi.mock("node:dns", () => ({
+  default: {
+    promises: {
+      resolveTxt: vi.fn().mockResolvedValue([["gimik-verify=tok_123"]]),
+    },
+  },
+}));
 
-import { action, loader, verifyDomainControl } from "../connect";
+import { action, loader } from "../connect";
+import { verifyDomainControl } from "../../services/pdp-auditor.server";
 
 function makeFormRequest(fields: Record<string, string>) {
   const formData = new FormData();
