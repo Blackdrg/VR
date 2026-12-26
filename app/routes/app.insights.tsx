@@ -241,8 +241,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 const cardStyle: React.CSSProperties = {
-  background: "#ffffff",
-  border: "1px solid #e2e8f0",
+  background: "var(--p-color-bg-surface)",
+  border: "1px solid var(--p-color-border)",
   borderRadius: "10px",
   padding: "16px",
 };
@@ -260,10 +260,10 @@ export default function InsightsPage() {
     <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "#0f172a" }}>
+          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
             Revenue &amp; Insights
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "#64748b" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
             30-day conversion funnel, ticket deflection savings, and multilingual shopper objection clusters.
           </p>
         </div>
@@ -276,9 +276,9 @@ export default function InsightsPage() {
               gap: "6px",
               padding: "7px 12px",
               borderRadius: "8px",
-              border: "1px solid #d1d5db",
-              background: "#ffffff",
-              color: "#0f172a",
+              border: "1px solid var(--p-color-border-strong)",
+              background: "var(--p-color-bg-surface)",
+              color: "var(--p-color-text)",
               fontSize: "12.5px",
               fontWeight: 600,
               textDecoration: "none",
@@ -296,9 +296,9 @@ export default function InsightsPage() {
               gap: "6px",
               padding: "7px 12px",
               borderRadius: "8px",
-              border: "1px solid #d1d5db",
-              background: "#ffffff",
-              color: "#0f172a",
+              border: "1px solid var(--p-color-border-strong)",
+              background: "var(--p-color-bg-surface)",
+              color: "var(--p-color-text)",
               fontSize: "12.5px",
               fontWeight: 600,
               textDecoration: "none",
@@ -316,9 +316,9 @@ export default function InsightsPage() {
           style={{
             padding: "10px 14px",
             borderRadius: "8px",
-            background: fetcher.data.ok ? "#f0fdf4" : "#fef2f2",
-            border: `1px solid ${fetcher.data.ok ? "#bbf7d0" : "#fecaca"}`,
-            color: fetcher.data.ok ? "#166534" : "#991b1b",
+            background: fetcher.data.ok ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface-critical)",
+            border: `1px solid ${fetcher.data.ok ? "var(--p-color-border-success)" : "var(--p-color-border-critical)"}`,
+            color: fetcher.data.ok ? "var(--p-color-text-success)" : "var(--p-color-text)",
             fontSize: "13px",
             display: "flex",
             alignItems: "center",
@@ -346,7 +346,7 @@ export default function InsightsPage() {
           <div className="gimik-kpi-value">
             {data.funnel.questions.toLocaleString()}
           </div>
-          <div className="gimik-kpi-sub" style={{ color: "#059669" }}>
+          <div className="gimik-kpi-sub" style={{ color: "var(--p-color-text)" }}>
             {data.funnel.deflectedTickets.toLocaleString()} deflected (~${data.funnel.estimatedSupportSavedUsd.toLocaleString()} saved)
           </div>
         </div>
@@ -361,7 +361,7 @@ export default function InsightsPage() {
         </div>
         <div className="gimik-card-elevated">
           <div className="gimik-kpi-label">
-            <TrendingUp size={14} color="#0f172a" />
+            <TrendingUp size={14} color="var(--p-color-text)" />
             <span>Attributed GMV</span>
           </div>
           <div className="gimik-kpi-value">
@@ -376,17 +376,17 @@ export default function InsightsPage() {
       {/* Visual Conversion Funnel Bar */}
       <section className="gimik-card-elevated">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
-          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "#0f172a" }}>
+          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 700, color: "var(--p-color-text)" }}>
             30-Day Conversion Funnel
           </h2>
           <span className="gimik-pill-badge is-indigo">Step-to-step conversion</span>
         </div>
         <ConversionFunnelBar
           steps={[
-            { label: "Widget Views", value: data.funnel.impressions, color: "#6366f1" },
-            { label: "Questions Asked", value: data.funnel.questions, color: "#4f46e5" },
-            { label: "Add-to-Cart Events", value: data.funnel.atcEvents, color: "#10b981" },
-            { label: "Attributed Orders", value: data.funnel.orders, color: "#059669" },
+            { label: "Widget Views", value: data.funnel.impressions, color: "var(--p-color-bg-fill-brand)" },
+            { label: "Questions Asked", value: data.funnel.questions, color: "var(--p-color-bg-fill-brand)" },
+            { label: "Add-to-Cart Events", value: data.funnel.atcEvents, color: "var(--p-color-text)" },
+            { label: "Attributed Orders", value: data.funnel.orders, color: "var(--p-color-text)" },
           ]}
         />
       </section>
@@ -403,7 +403,7 @@ export default function InsightsPage() {
                 Objection Clusters ({data.analyzedQuestions} questions analyzed)
               </h2>
             </div>
-            <div style={{ fontSize: "12px", color: "#64748b", marginTop: "2px" }}>
+            <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
               Store-wide shopper objection themes · select a target product for pins &amp; PDP patches
             </div>
           </div>
@@ -413,7 +413,7 @@ export default function InsightsPage() {
               <select
                 value={selectedProductId}
                 onChange={(e) => setSelectedProductId(e.target.value)}
-                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid #d1d5db", fontSize: "12.5px", maxWidth: "220px" }}
+                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", fontSize: "12.5px", maxWidth: "220px" }}
               >
                 {data.products.map((p) => (
                   <option key={p.id} value={p.shopifyProductId}>
@@ -427,7 +427,7 @@ export default function InsightsPage() {
 
         {data.clusters.length === 0 ? (
           <div style={{ padding: "18px 0", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: "10px" }}>
-            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>
+            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
               No shopper questions recorded in the last 14 days yet.
             </p>
             <Link
@@ -438,8 +438,8 @@ export default function InsightsPage() {
                 gap: "6px",
                 padding: "7px 12px",
                 borderRadius: "8px",
-                background: "#0f172a",
-                color: "#ffffff",
+                background: "var(--p-color-text)",
+                color: "var(--p-color-bg-surface)",
                 fontSize: "12.5px",
                 fontWeight: 600,
                 textDecoration: "none",
@@ -457,17 +457,17 @@ export default function InsightsPage() {
                 style={{
                   padding: "14px",
                   borderRadius: "8px",
-                  border: "1px solid #e2e8f0",
-                  background: "#f8fafc",
+                  border: "1px solid var(--p-color-border)",
+                  background: "var(--p-color-bg-surface-secondary)",
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <AlertTriangle size={15} color="#d97706" />
+                    <AlertTriangle size={15} color="var(--p-color-text-warning)" />
                     <strong style={{ fontSize: "14px", textTransform: "capitalize" }}>
                       {cluster.theme.replace(/[-_]/g, " ")}
                     </strong>
-                    <span style={{ fontSize: "12px", color: "#64748b" }}>
+                    <span style={{ fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
                       {cluster.questionCount} questions · {cluster.fallbackCount} fallbacks · {cluster.negativeVoteCount} negative votes
                     </span>
                   </div>
@@ -497,9 +497,9 @@ export default function InsightsPage() {
                             gap: "5px",
                             padding: "6px 10px",
                             borderRadius: "6px",
-                            border: isPinned ? "1px solid #86efac" : "1px solid #d1d5db",
-                            background: isPinned ? "#f0fdf4" : "#ffffff",
-                            color: isPinned ? "#166534" : "#0f172a",
+                            border: isPinned ? "1px solid var(--p-color-text)" : "1px solid var(--p-color-border-strong)",
+                            background: isPinned ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface)",
+                            color: isPinned ? "var(--p-color-text-success)" : "var(--p-color-text)",
                             fontSize: "12px",
                             fontWeight: 600,
                             cursor: isPinned ? "default" : "pointer",
@@ -523,8 +523,8 @@ export default function InsightsPage() {
                         gap: "5px",
                         padding: "6px 10px",
                         borderRadius: "6px",
-                        border: "1px solid #d1d5db",
-                        background: "#ffffff",
+                        border: "1px solid var(--p-color-border-strong)",
+                        background: "var(--p-color-bg-surface)",
                         fontSize: "12px",
                         fontWeight: 600,
                         cursor: "pointer",
@@ -553,8 +553,8 @@ export default function InsightsPage() {
                           padding: "6px 10px",
                           borderRadius: "6px",
                           border: "none",
-                          background: "#0f172a",
-                          color: "#ffffff",
+                          background: "var(--p-color-text)",
+                          color: "var(--p-color-bg-surface)",
                           fontSize: "12px",
                           fontWeight: 600,
                           cursor: "pointer",
@@ -566,12 +566,12 @@ export default function InsightsPage() {
                     )}
                   </div>
                 </div>
-                <p style={{ margin: "10px 0 8px", fontSize: "13px", color: "#334155", lineHeight: 1.5 }}>
+                <p style={{ margin: "10px 0 8px", fontSize: "13px", color: "var(--p-color-text)", lineHeight: 1.5 }}>
                   <strong>Suggested Patch:</strong> {cluster.pdpPatchSuggestion}
                 </p>
                 {cluster.sampleQuestions.length > 0 && (
-                  <div className="gimik-inset-panel" style={{ padding: "8px 12px", fontSize: "12px", color: "#475569" }}>
-                    <strong style={{ color: "#0f172a" }}>Sample shopper quotes:</strong>{" "}
+                  <div className="gimik-inset-panel" style={{ padding: "8px 12px", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
+                    <strong style={{ color: "var(--p-color-text)" }}>Sample shopper quotes:</strong>{" "}
                     {cluster.sampleQuestions.slice(0, 3).map((q) => `"${q}"`).join(" · ")}
                   </div>
                 )}
