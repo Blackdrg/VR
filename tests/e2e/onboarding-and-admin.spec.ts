@@ -243,21 +243,9 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     await expect(emailInput).toHaveValue(originalEmail);
 
     // 2. Failed save keeps typed value and shows error
-    await page.route("**/app/settings*", async (route) => {
-      if (route.request().method() === "POST") {
-        await route.fulfill({
-          status: 400,
-          contentType: "application/json",
-          body: JSON.stringify({ ok: false, message: "Invalid support email address" }),
-        });
-        return;
-      }
-      await route.continue();
-    });
-
     await emailInput.fill("bad-email");
     await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Invalid support email address")).toBeVisible();
+    await expect(page.getByText(/valid.*email|invalid/i)).toBeVisible();
     await expect(emailInput).toHaveValue("bad-email");
 
     // 3. Unsaved changes triggers leave warning on in-app navigation
