@@ -379,13 +379,20 @@ async function readResponseWithByteCap(
 
 const MAX_REDIRECTS = 3;
 
-async function safeFetchPublicUrl(
+export async function safeFetchPublicUrl(
   initialUrl: URL,
-  headers: Record<string, string>,
-  timeoutMs: number,
+  headers: Record<string, string> = {},
+  timeoutMs = 10_000,
+  options: { httpsOnly?: boolean } = {},
 ): Promise<Response> {
+  if (options.httpsOnly && initialUrl.protocol !== "https:") {
+    throw new Error("Only https:// URLs are allowed.");
+  }
   let currentUrl = initialUrl;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (options.httpsOnly && currentUrl.protocol !== "https:") {
+      throw new Error("Only https:// URLs are allowed.");
+    }
     const res = await fetchWithPinnedDns(currentUrl.toString(), {
       method: "GET",
       redirect: "manual",
@@ -405,6 +412,9 @@ async function safeFetchPublicUrl(
       const validated = validatePublicProductUrl(nextRaw);
       if (!validated.ok) {
         throw new Error(validated.error);
+      }
+      if (options.httpsOnly && validated.url.protocol !== "https:") {
+        throw new Error("Only https:// URLs are allowed.");
       }
       currentUrl = validated.url;
       continue;
