@@ -86,7 +86,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     headingText: config?.headingText ?? "Have a question about this product?",
     placeholderText:
       config?.placeholderText ?? "Ask about sizing, shipping, returns...",
-    accentColor: config?.accentColor ?? "#111827",
+    accentColor: config?.accentColor ?? "var(--p-color-text)",
     borderRadiusPx: config?.borderRadiusPx ?? 8,
     quickChips,
     topFaqs,
