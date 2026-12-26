@@ -50,7 +50,7 @@ variable "razorpay_plan_enterprise" {
 }
 variable "shopify_scopes" {
   type    = string
-  default = "read_products,read_legal_policies,read_content,write_products"
+  default = "read_products,write_products,read_orders,read_legal_policies,read_content"
 }
 variable "digest_from_email" {
   type    = string
@@ -58,7 +58,7 @@ variable "digest_from_email" {
 }
 variable "cloudflare_proxied" {
   type    = string
-  default = "false"
+  default = "true"
 }
 
 provider "google" {
