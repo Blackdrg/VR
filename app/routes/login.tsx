@@ -59,34 +59,34 @@ export default function StandaloneLoginPage() {
   const actionData = useActionData<typeof action>();
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f6f7fb", padding: "60px 20px", boxSizing: "border-box" }}>
+    <div style={{ minHeight: "100vh", background: "var(--p-color-bg)", padding: "60px 20px", boxSizing: "border-box" }}>
     <main
       style={{
         maxWidth: "460px",
         margin: "0 auto",
         padding: "28px",
-        background: "#ffffff",
+        background: "var(--p-color-bg-surface)",
         border: "1px solid rgba(15, 23, 42, 0.08)",
         borderRadius: "12px",
         fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        color: "#111827",
+        color: "var(--p-color-text)",
       }}
     >
       <h1 style={{ marginBottom: "8px" }}>Sign in to Gimik AI</h1>
-      <p style={{ color: "#4b5563", marginTop: 0 }}>
+      <p style={{ color: "var(--p-color-text-secondary)", marginTop: 0 }}>
         Passwordless magic-link login for WooCommerce, BigCommerce, and Headless store owners.
       </p>
 
       {actionData?.error && (
-        <p style={{ color: "#b91c1c", fontWeight: 600 }}>{actionData.error}</p>
+        <p style={{ color: "var(--p-color-text-critical)", fontWeight: 600 }}>{actionData.error}</p>
       )}
 
       {actionData?.submitted && (
         <div
           style={{
             padding: "12px",
-            background: "#f0fdf4",
-            border: "1px solid #86efac",
+            background: "var(--p-color-bg-surface-success)",
+            border: "1px solid var(--p-color-text)",
             borderRadius: "8px",
             marginBottom: "16px",
           }}
@@ -128,8 +128,8 @@ export default function StandaloneLoginPage() {
           type="submit"
           style={{
             padding: "10px 14px",
-            background: "#4f46e5",
-            color: "#fff",
+            background: "var(--p-color-bg-fill-brand)",
+            color: "var(--p-color-bg-surface)",
             border: 0,
             borderRadius: "8px",
             fontWeight: 600,
@@ -140,7 +140,7 @@ export default function StandaloneLoginPage() {
         </button>
       </Form>
 
-      <p style={{ marginTop: "20px", fontSize: "14px", color: "#6b7280" }}>
+      <p style={{ marginTop: "20px", fontSize: "14px", color: "var(--p-color-text-secondary)" }}>
         New store? <a href="/connect">Connect a store</a> · Shopify merchant?{" "}
         <a href="/">Sign in with Shopify</a>
       </p>
