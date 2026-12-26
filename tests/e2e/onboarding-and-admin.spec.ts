@@ -244,7 +244,10 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
 
     // 2. Failed save keeps typed value and shows error
     await emailInput.fill("bad-email");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
     await expect(page.getByRole("alert").filter({ hasText: /valid.*email|invalid/i })).toBeVisible();
     await expect(emailInput).toHaveValue("bad-email");
 
@@ -273,7 +276,10 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     await page.getByRole("button", { name: /General & Tax/i }).click();
     const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
     await emailInput.fill("persisted-support@gimik.local");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
     await page.reload();
     await page.getByRole("button", { name: /General & Tax/i }).click();
@@ -286,7 +292,10 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
       const enabledCheckbox = page.locator('input[name="isEnabled"]').first();
       const wasEnabled = await enabledCheckbox.isChecked();
       await headingInput.fill("Updated Widget Heading");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
       await page.reload();
       await expect(page.locator('input[name="headingText"]').first()).toHaveValue("Updated Widget Heading");
@@ -304,7 +313,10 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
       await expect(shippingInput).toHaveValue(origShipping);
 
       await shippingInput.fill("Free 30-day shipping");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
       await page.reload();
       await expect(page.locator('textarea[name="shippingPolicy"], input[name="shippingPolicy"]').first()).toHaveValue("Free 30-day shipping");
@@ -321,7 +333,10 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
       await expect(instructionsInput).toHaveValue(origInstructions);
 
       await instructionsInput.fill("Always be concise and helpful.");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.getByRole("button", { name: "Save", exact: true }).click(),
+    ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
       await page.reload();
       await expect(page.locator('textarea[name="customInstructions"]').first()).toHaveValue("Always be concise and helpful.");
