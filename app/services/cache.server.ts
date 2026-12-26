@@ -46,8 +46,26 @@ export function buildScopedQuestionKey(
   return variantId ? `${normalizedQuestion}::variant:${variantId}` : normalizedQuestion;
 }
 
-const DYNAMIC_QUERY_PATTERN =
-  /\b(in\s+stock|out\s+of\s+stock|available|availability|how\s+many\s+left|price|cost|discount|promo\s*code|coupon|delivery\s+date|arrive\s+by|shipping\s+time\s+to)\b/i;
+const DYNAMIC_QUERY_PATTERNS: RegExp[] = [
+  // English
+  /\b(in\s+stock|out\s+of\s+stock|available|availability|how\s+many\s+left|how\s+much(\s+is|\s+does|\s+for)?|what('?s|\s+is)\s+the\s+price|on\s+sale|price|cost|discount|promo\s*code|coupon|delivery\s+date|arrive\s+by|shipping\s+time\s+to|when\s+will\s+it\s+arrive)\b/i,
+  // French
+  /\b(en\s+stock|rupture\s+de\s+stock|disponible|disponibilit[ée]|combien\s+reste|prix|co[ûu]t|combien\s+co[ûu]te|en\s+promo(tion)?|r[ée]duction|code\s+promo|date\s+de\s+livraison|d[ée]lai\s+de\s+livraison)\b/i,
+  // German
+  /\b(auf\s+lager|vorr[äa]tig|verf[üu]gbar|verf[üu]gbarkeit|wie\s+viel\s+noch|preis|kosten|wie\s+viel\s+kostet|im\s+angebot|rabatt|gutschein|lieferdatum|lieferzeit|wann\s+kommt)\b/i,
+  // Spanish
+  /\b(en\s+stock|agotado|disponible|disponibilidad|cu[áa]ntos\s+quedan|precio|cuesta|cu[áa]nto\s+cuesta|en\s+oferta|descuento|c[óo]digo\s+promocional|cup[óo]n|fecha\s+de\s+entrega|tiempo\s+de\s+env[íi]o)\b/i,
+  // Hindi (no \b for Devanagari)
+  /(कीमत|दाम|मूल्य|कितने का|कितना का|स्टॉक|उपलब्ध|उपलब्धता|बचा है|छूट|डिस्काउंट|ऑफर|कूपन|डिलीवरी|कब तक मिलेगा)/,
+  // Arabic (no \b for Arabic script)
+  /(السعر|سعر|التكلفة|بكم|كم سعر|متوفر|المخزون|نفذ|نفد|خصم|تخفيض|كوبون|كود خصم|تاريخ التوصيل|موعد التوصيل|متى يصل)/,
+];
+
+const DYNAMIC_ANSWER_PATTERNS: RegExp[] = [
+  /[$€£₹¥]\s*\d+|\b(USD|EUR|GBP|INR|AED|SAR)\s*\d+/i,
+  /\b(\d+\s+(in\s+stock|left|available|remaining|units?)|currently\s+(in|out\s+of)\s+stock)\b/i,
+  /(स्टॉक में|उपलब्ध है|متوفر في المخزون)/,
+];
 
 /**
  * Volatility classifier (< 2ms): returns true for live-state queries
@@ -55,7 +73,12 @@ const DYNAMIC_QUERY_PATTERN =
  */
 export function isDynamicQuery(question: string): boolean {
   if (!question) return false;
-  return DYNAMIC_QUERY_PATTERN.test(question);
+  return DYNAMIC_QUERY_PATTERNS.some((re) => re.test(question));
+}
+
+export function isDynamicAnswer(answer: string): boolean {
+  if (!answer) return false;
+  return DYNAMIC_ANSWER_PATTERNS.some((re) => re.test(answer));
 }
 
 export async function lookupCachedAnswer(
@@ -209,6 +232,10 @@ export async function saveCachedAnswer(params: {
   answerText: string;
   scope?: "PRODUCT" | "POLICY" | "GLOBAL";
 }) {
+  if (isDynamicQuery(params.originalQuestion) || isDynamicAnswer(params.answerText)) {
+    return null;
+  }
+
   const safeOriginalQuestion = redactPii(params.originalQuestion);
   const existing = await prisma.faqCache.findUnique({
     where: {
