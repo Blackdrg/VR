@@ -225,4 +225,53 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     await page.getByRole("button", { name: "Upload PDF" }).click();
     await expect(page.locator("#status")).toHaveText("chunks:4");
   });
+
+  test("Settings and Channels: failed save keeps typed values, discard restores, and unsaved changes warns on navigation", async ({ page }) => {
+    const devLoginRes = await page.goto("/auth/dev-login");
+    expect(devLoginRes?.ok()).toBe(true);
+
+    await page.goto("/app/settings");
+    const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
+    await expect(emailInput).toBeVisible();
+    const originalEmail = await emailInput.inputValue();
+
+    // 1. Dirty state shows SaveBar; Discard restores original value
+    await emailInput.fill("dirty@example.com");
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await page.getByRole("button", { name: "Discard" }).click();
+    await expect(emailInput).toHaveValue(originalEmail);
+
+    // 2. Failed save keeps typed value and shows error
+    await page.route("**/app/settings*", async (route) => {
+      if (route.request().method() === "POST") {
+        await route.fulfill({
+          status: 400,
+          contentType: "application/json",
+          body: JSON.stringify({ ok: false, message: "Invalid support email address" }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
+    await emailInput.fill("bad-email");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Invalid support email address")).toBeVisible();
+    await expect(emailInput).toHaveValue("bad-email");
+
+    // 3. Unsaved changes triggers leave warning on in-app navigation
+    await page.goto("/app/channels");
+    const originInput = page.locator('input[name="allowedOrigins"], textarea[name="allowedOrigins"]').first();
+    if (await originInput.isVisible()) {
+      await originInput.fill("https://unsaved.example.com");
+      await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+      let dialogSeen = false;
+      page.once("dialog", async (dialog) => {
+        dialogSeen = true;
+        await dialog.dismiss();
+      });
+      await page.getByRole("link", { name: /Settings/i }).first().click();
+      expect(dialogSeen).toBe(true);
+    }
+  });
 });
