@@ -219,3 +219,7 @@ When `CLOUDFLARE_PROXIED=true`, `getClientIp()` only trusts `cf-connecting-ip` i
 In Cloudflare Dashboard → **Rules → Transform Rules → Modify Request Header**:
 - **When incoming requests match:** All incoming requests (or hostname equals your custom domain)
 - **Set static header:** `x-cloudflare-origin-secret` = `<value of CLOUDFLARE_ORIGIN_SECRET>`
+
+## CI Verification & Untested Scope
+- **Verified in CI (`ci.yml` & `deploy.yml`)**: `prisma migrate deploy` on pgvector Postgres, `typecheck`, `lint`, unit + DB integration tests, `build`, 15/15 Playwright e2e tests, and Docker `/health` (`200`) / `/auth/dev-login` (`404`).
+- **Still Untested**: Live Shopify install test and AI evals (requires `GEMINI_API_KEY`).

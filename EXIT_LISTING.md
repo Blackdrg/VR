@@ -24,3 +24,7 @@ Gimik AI Product FAQ embeds directly below the Add to Cart button on Shopify Onl
 | **Does it break Shopify Lighthouse scores or violate Shopify App Store policies?** | No. The Theme App Extension is zero-dependency Vanilla JS, lazy-loaded via `IntersectionObserver`, and hides cleanly after a 4s timeout if unreachable. Auth uses App Bridge session tokens, billing uses Shopify Managed Pricing, and all 4 mandatory compliance/uninstall webhooks are verified. |
 | **What are the biggest untapped growth levers for a new owner?** | (1) Turning on Shopify App Store Ads targeting "Product FAQ" and "AI Q&A", (2) expanding into WooCommerce/BigCommerce marketplaces using the already-built adapters and Shadow DOM SDK, and (3) upselling WhatsApp + Gorgias/Zendesk handoff on paid Pro ($29/mo) and Growth ($49/mo) tiers. |
 | **Why are you selling?** | Built specifically as a clean, automated micro-SaaS asset from day one; ready to hand off to a growth-focused operator or agency while I move on to my next engineering build. |
+
+## CI Verification & Untested Scope
+- **Verified in CI**: `prisma migrate deploy` on pgvector Postgres, `typecheck`, `lint`, unit + DB integration tests, `build`, 15/15 Playwright e2e tests, and Docker `/health` (`200`) / `/auth/dev-login` (`404`).
+- **Still Untested**: Live Shopify install test and AI evals (requires `GEMINI_API_KEY`).

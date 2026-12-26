@@ -57,6 +57,7 @@ async function main() {
 
   console.log(
     JSON.stringify({
+      mode: execute ? "execute" : "dry-run",
       scanned: shops.length,
       tenantsCreated: created,
       metafieldsSynced,

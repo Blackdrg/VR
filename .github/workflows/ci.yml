@@ -61,6 +61,8 @@ jobs:
                 update: { originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
                 create: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash", originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
               });
+              const tenantCount = await prisma.tenant.count();
+              console.log(JSON.stringify({ tenantCountBefore: tenantCount }));
               await prisma.$disconnect();
             }
             run();
@@ -76,6 +78,8 @@ jobs:
               if (!shop || shop.tenantId !== null) throw new Error("Shop was modified during dry-run!");
               const faq = await prisma.faqCache.findUnique({ where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } } });
               if (!faq || !faq.originalQuestion.includes("t23-pii@example.com")) throw new Error("FaqCache was modified during dry-run!");
+              const afterCount = await prisma.tenant.count();
+              if (afterCount !== 1) throw new Error(`Expected 1 tenant (unchanged), got ${afterCount}`);
               console.log("T23_DRY_RUN_VERIFIED_UNCHANGED");
               await prisma.$disconnect();
             }
