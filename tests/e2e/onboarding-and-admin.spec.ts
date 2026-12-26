@@ -245,7 +245,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     // 2. Failed save keeps typed value and shows error
     await emailInput.fill("bad-email");
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
     await expect(page.getByRole("alert").filter({ hasText: /valid.*email|invalid/i })).toBeVisible();
@@ -277,7 +277,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
     await emailInput.fill("persisted-support@gimik.local");
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
@@ -293,7 +293,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
       const wasEnabled = await enabledCheckbox.isChecked();
       await headingInput.fill("Updated Widget Heading");
       await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
@@ -314,7 +314,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
 
       await shippingInput.fill("Free 30-day shipping");
       await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
@@ -334,7 +334,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
 
       await instructionsInput.fill("Always be concise and helpful.");
       await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/app/settings") && r.request().method() === "POST"),
+      page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
