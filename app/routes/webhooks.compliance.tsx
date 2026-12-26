@@ -51,6 +51,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   console.log(`Received compliance webhook ${topic} for ${shop}`);
+  if (await isDuplicateWebhook(request, topic, shop)) {
+    return new Response(null, { status: 200 });
+  }
 
   if (topic === "SHOP_REDACT") {
     const shopRecord = await db.shop.findUnique({
