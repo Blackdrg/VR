@@ -1,13 +1,13 @@
 import crypto from "node:crypto";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
-import { Form, useActionData, useLoaderData } from "react-router";
+import { data, Form, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
 import { PRO_MONTHLY_CAP } from "../services/billing.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { recordAuditLog } from "../utils/audit.server";
 import { decryptCredentials, encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
-import { createMagicLink, getTrustedOrigin } from "../utils/auth-context.server";
+import { buildSessionCookieHeader, createMagicLink, getTrustedOrigin, hashToken } from "../utils/auth-context.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
 import { verifyDomainControl } from "../services/pdp-auditor.server";
 
@@ -129,6 +129,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const pendingId = url.searchParams.get("pending") || "";
+  const magicToken = url.searchParams.get("magicToken") || "";
   if (pendingId && !url.searchParams.get("verify")) {
     const record = await prisma.pendingSignup.findUnique({
       where: { id: pendingId },
@@ -141,6 +142,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
           return {
             pendingVerification: true,
             pendingId,
+            magicToken,
             ownerEmail: payload.ownerEmail,
             parsedHost: payload.parsedHost,
             domainVerifyToken: payload.domainVerifyToken,
@@ -152,8 +154,8 @@ export async function loader({ request }: LoaderFunctionArgs) {
       }
     }
   }
-  const token = url.searchParams.get("token");
-  const signup = url.searchParams.get("signup");
+  const token = url.searchParams.get("token") || url.searchParams.get("magicToken");
+  const signup = url.searchParams.get("signup") || url.searchParams.get("signupToken");
   if (!token || !signup) {
     return { verified: false as const };
   }
@@ -251,16 +253,43 @@ export async function loader({ request }: LoaderFunctionArgs) {
     resource: `StoreConnection:${payload.platform}:${payload.parsedHost}`,
   });
 
+  const user = await prisma.user.upsert({
+    where: { email: payload.ownerEmail },
+    update: {},
+    create: { email: payload.ownerEmail },
+  });
+  await prisma.tenantMember.upsert({
+    where: { tenantId_userId: { tenantId: tenant.id, userId: user.id } },
+    update: {},
+    create: { tenantId: tenant.id, userId: user.id, role: "OWNER" },
+  });
+  const rawSessionToken = crypto.randomBytes(32).toString("hex");
+  await prisma.authSession.create({
+    data: {
+      userId: user.id,
+      tenantId: tenant.id,
+      tokenHash: hashToken(rawSessionToken),
+      expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000),
+    },
+  });
+
   const origin = getTrustedOrigin(request);
-  return {
-    verified: true as const,
-    created: true,
-    ownerEmail: payload.ownerEmail,
-    publishableKey,
-    webhookSecret,
-    webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(payload.parsedHost)}`,
-    embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/v1/gimik-sdk.js" defer></script>`,
-  };
+  return data(
+    {
+      verified: true as const,
+      created: true,
+      ownerEmail: payload.ownerEmail,
+      publishableKey,
+      webhookSecret,
+      webhookUrl: `${origin}/webhooks/woocommerce?storeId=${encodeURIComponent(payload.parsedHost)}`,
+      embedSnippet: `<div data-gimik-key="${publishableKey}" data-product-id="YOUR_PRODUCT_ID" data-api-base="${origin}" data-mode="chat"></div>\n<script src="${origin}/sdk/v1/gimik-sdk.js" defer></script>`,
+    },
+    {
+      headers: {
+        "Set-Cookie": buildSessionCookieHeader(rawSessionToken),
+      },
+    },
+  );
 }
 
 interface ConnectViewData {
@@ -268,6 +297,7 @@ interface ConnectViewData {
   created?: boolean;
   pendingVerification?: boolean;
   pendingId?: string;
+  magicToken?: string;
   parsedHost?: string;
   domainVerifyToken?: string;
   signupToken?: string;
@@ -360,7 +390,7 @@ export default function ConnectStorePage() {
           </p>
           <pre style={{ overflowX: "auto", padding: "8px" }}>{data.domainVerifyToken}</pre>
           <a
-            href={`/connect?verify=1&signupToken=${encodeURIComponent(data.signupToken || "")}`}
+            href={`/connect?verify=1&signupToken=${encodeURIComponent(data.signupToken || "")}${data.magicToken ? `&magicToken=${encodeURIComponent(data.magicToken)}` : ""}`}
             style={{
               display: "inline-block",
               marginTop: "8px",

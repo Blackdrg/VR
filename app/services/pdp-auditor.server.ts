@@ -811,6 +811,26 @@ export async function verifyDomainControl(
   host: string,
   expectedToken: string,
 ): Promise<boolean> {
+  if (process.env.ALLOW_LOCAL_STAGING_OVERRIDES === "true") {
+    const allowedHosts = (process.env.ALLOW_LOCAL_MERCHANT_HOSTS || "")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    const hostnameOnly = host.split(":")[0]?.toLowerCase() || "";
+    if (allowedHosts.includes(hostnameOnly)) {
+      try {
+        const res = await fetch(`http://${host}/.well-known/gimik-verify.txt`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const text = await res.text();
+          if (text.includes(expectedToken)) return true;
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
   const validated = validatePublicProductUrl(`https://${host}/.well-known/gimik-verify.txt`);
   if (!validated.ok) {
     return false;

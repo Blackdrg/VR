@@ -10,22 +10,23 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   }
 
   const pending = url.searchParams.get("pending") || "";
-  const result = await verifyMagicLinkAndCreateSession(token, {
-    allowPending: Boolean(pending),
-  });
+  if (pending) {
+    // Do NOT consume the token or create a user/session before domain verification.
+    return redirect(
+      `/connect?pending=${encodeURIComponent(pending)}&magicToken=${encodeURIComponent(token)}`,
+    );
+  }
+
+  const result = await verifyMagicLinkAndCreateSession(token);
   if (!result.ok) {
     return new Response(result.error, { status: 401 });
   }
 
-  const target = result.publishableKey
-    ? "/app"
-    : pending
-      ? `/connect?pending=${encodeURIComponent(pending)}`
-      : "/connect";
+  const target = result.publishableKey ? "/app" : "/connect";
 
   return redirect(target, {
-    headers: result.cookieHeader
-      ? { "Set-Cookie": result.cookieHeader }
-      : undefined,
+    headers: {
+      "Set-Cookie": result.cookieHeader,
+    },
   });
 };
