@@ -11,9 +11,7 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
-  Copy,
   Download,
-  Pin,
   Sparkles,
   TrendingUp,
 } from "lucide-react";

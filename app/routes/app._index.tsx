@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { WidgetStatusCard } from "../components/WidgetStatusCard";
 import { SetupGuide } from "../components/SetupGuide";
-import { AppButton, AppSelect, AppTextField, type AppShellMode } from "../components/ui/index";
+import { AppButton, AppSelect, AppTextField } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -16,10 +16,7 @@ import {
   DollarSign,
   HelpCircle,
   IndianRupee,
-  Loader2,
   MessageSquare,
-  Play,
-  RefreshCw,
   Sparkles,
   ThumbsUp,
   Zap,
