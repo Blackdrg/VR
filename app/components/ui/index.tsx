@@ -420,3 +420,169 @@ export function AppBanner({
     </div>
   );
 }
+
+export function AppTextField({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  placeholder,
+  type = "text",
+  required,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  type?: string;
+  required?: boolean;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-text-field
+        label={label}
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        required={required}
+        onInput={(e: Event) => onChange?.((e.target as HTMLInputElement).value)}
+      />
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <input
+        name={name}
+        type={type}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        required={required}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      />
+    </label>
+  );
+}
+
+export function AppSelect({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  options,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  options: Array<{ label: string; value: string }>;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-select
+        label={label}
+        name={name}
+        value={value}
+        onChange={(e: Event) => onChange?.((e.target as HTMLSelectElement).value)}
+      >
+        {options.map((o) => (
+          <s-option key={o.value} value={o.value}>
+            {o.label}
+          </s-option>
+        ))}
+      </s-select>
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <select
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function AppTextArea({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  placeholder,
+  rows = 3,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  rows?: number;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-text-area
+        label={label}
+        name={name}
+        value={value}
+        placeholder={placeholder}
+        rows={rows}
+        onInput={(e: Event) => onChange?.((e.target as HTMLTextAreaElement).value)}
+      />
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <textarea
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        rows={rows}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      />
+    </label>
+  );
+}
