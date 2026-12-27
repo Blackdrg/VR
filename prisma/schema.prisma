@@ -339,6 +339,22 @@ model PendingSignup {
   @@index([expiresAt])
 }
 
+model PendingCheckout {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  provider       String
+  planTier       String
+  idempotencyKey String
+  checkoutUrl    String?
+  sessionId      String?
+  status         String   @default("pending")
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
 model ProcessedWebhook {
   id         String   @id
   topic      String
