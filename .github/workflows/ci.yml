@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, launch-fixes]
 
 jobs:
   verify:
@@ -45,6 +45,59 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Dry-run mask-existing-pii.ts on seeded QuestionLog and FaqCache
+        run: |
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function seed() {
+              const shop = await prisma.shop.upsert({
+                where: { shopDomain: "pii-dryrun-ci.myshopify.com" },
+                update: {},
+                create: { shopDomain: "pii-dryrun-ci.myshopify.com", planTier: "PRO", monthlyQuestionCap: 3000 },
+              });
+              await prisma.questionLog.create({
+                data: {
+                  shopId: shop.id,
+                  shopifyProductId: "ci-prod-1",
+                  questionText: "Email ci-leak@example.com or call +91 98765 43210",
+                  answerText: "Reply to ci-leak@example.com",
+                  latencyMs: 10,
+                },
+              });
+              await prisma.faqCache.upsert({
+                where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "ci-prod-1", questionHash: "ci-pii-hash" } },
+                update: { originalQuestion: "Email ci-leak@example.com", answerText: "Call +91 98765 43210" },
+                create: { shopId: shop.id, shopifyProductId: "ci-prod-1", questionHash: "ci-pii-hash", originalQuestion: "Email ci-leak@example.com", answerText: "Call +91 98765 43210" },
+              });
+            }
+            seed().finally(() => prisma.$disconnect());
+          '
+          DRY_RUN_OUT=$(npx tsx scripts/mask-existing-pii.ts)
+          echo "$DRY_RUN_OUT"
+          node -e '
+            const fs = require("fs");
+            const out = process.argv[1];
+            const jsonStart = out.indexOf("{");
+            const parsed = JSON.parse(out.slice(jsonStart));
+            if (parsed.mode !== "dry-run") throw new Error("Expected dry-run mode");
+            if (parsed.questionLog.wouldUpdateOrUpdated < 1) throw new Error("Expected QuestionLog match");
+            if (parsed.faqCache.wouldUpdateOrUpdated < 1) throw new Error("Expected FaqCache match");
+          ' "$DRY_RUN_OUT"
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function verifyUnchanged() {
+              const shop = await prisma.shop.findUniqueOrThrow({ where: { shopDomain: "pii-dryrun-ci.myshopify.com" } });
+              const q = await prisma.questionLog.findFirstOrThrow({ where: { shopId: shop.id } });
+              const c = await prisma.faqCache.findFirstOrThrow({ where: { shopId: shop.id } });
+              if (!q.questionText.includes("ci-leak@example.com") || !q.questionText.includes("+91 98765 43210")) {
+                throw new Error("QuestionLog was modified during dry-run!");
+              }
+              if (!c.originalQuestion.includes("ci-leak@example.com") || !c.answerText.includes("+91 98765 43210")) {
+                throw new Error("FaqCache was modified during dry-run!");
+              }
+            }
+            verifyUnchanged().finally(() => prisma.$disconnect());
+          '
       - name: T23 Dry-run tenant backfill and PII redaction scripts on seeded DB
         run: |
           npx tsx scripts/seed-dev.ts
