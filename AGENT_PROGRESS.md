@@ -20,7 +20,7 @@
 | T05 | TODO | 0 | | Stop caching price/stock/discount/delivery (en,hi,ar,fr,de,es) + purge script |
 | T06 | DONE | 1 | `npx vitest run app/routes/__tests__/connect.test.ts` (4/4 passed) | Deferred Tenant/Shop/trial/key creation until email magic link + DNS TXT/`.well-known` domain proof |
 | T07 | DONE | 1 | `npx vitest run app/services/__tests__/ssrf-protection.test.ts` (21/21 passed) | Exported `safeFetchPublicUrl` with `httpsOnly` + redirect recheck; verified localhost, 169.254.169.254, private IPv4/IPv6 |
-| T08 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (3/3 passed) | Implemented `CUSTOMERS_DATA_REQUEST` returning tenant-scoped conversations |
+| T08 | DONE | 2 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (5/5 passed); all 3 CI checks passed (`7e3cba9`) | Implemented `CUSTOMERS_DATA_REQUEST` export, owner-only list/download, overdue banner on app open (`app/routes/app.tsx`), and e2e + failure tests |
 | T09 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (3/3 passed) | Added `buildCustomerIdentifierVariants` normalizing `+91`, `91`, spaced phones, and email casing |
 | T10 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.app_subscriptions.update.test.ts` (4/4 passed) | Confirmed active subscriptions with Shopify GraphQL before pausing on non-ACTIVE events |
 | T11 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.app_subscriptions.update.test.ts` (4/4 passed) | Mapped Pro/Growth/Enterprise explicitly; unknown names log alert and return null |
