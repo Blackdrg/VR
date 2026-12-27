@@ -39,10 +39,11 @@ COPY --from=builder --chown=appuser:nodejs /app/node_modules ./node_modules
 COPY --from=builder --chown=appuser:nodejs /app/build ./build
 COPY --from=builder --chown=appuser:nodejs /app/public ./public
 COPY --from=builder --chown=appuser:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=appuser:nodejs /app/server.mjs ./server.mjs
 
 USER appuser
 
 EXPOSE 8080
 
 # Use exec form so Node receives SIGTERM directly from Cloud Run for graceful shutdown
-CMD ["./node_modules/.bin/react-router-serve", "./build/server/index.js"]
+CMD ["node", "server.mjs"]

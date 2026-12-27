@@ -28,4 +28,16 @@ test.describe("Staging HTTPS Real-Page Flows", () => {
     const res = await request.get("/health");
     expect(res.status()).toBe(200);
   });
+
+  test("rejects POST /connect.data from a foreign Origin", async ({ request }) => {
+    const res = await request.post("/connect.data", {
+      headers: { Origin: "https://evil.attacker.com" },
+      form: {
+        storeName: "Evil Store",
+        ownerEmail: "evil@attacker.com",
+        storeUrl: "https://evil.attacker.com",
+      },
+    });
+    expect([400, 403]).toContain(res.status());
+  });
 });
