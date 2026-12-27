@@ -423,7 +423,7 @@ export default function AiStudioPage() {
                 </span>
               </div>
               <AppTextArea
-                shell={shell}
+                shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
                 name="customInstructions"
                 rows={4}
                 value={instructions}
@@ -434,7 +434,7 @@ export default function AiStudioPage() {
                 {INSTRUCTION_TEMPLATES.map((tpl) => (
                   <AppButton
                     key={tpl.label}
-                    shell={shell}
+                    shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
                     variant="secondary"
                     onClick={() =>
                       setInstructions((prev) =>
@@ -449,7 +449,7 @@ export default function AiStudioPage() {
             </div>
 
             <AppButton
-              shell={shell}
+              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
               type="submit"
               variant="primary"
               disabled={isSaving}
