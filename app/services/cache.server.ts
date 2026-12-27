@@ -58,14 +58,18 @@ const DYNAMIC_QUERY_PATTERNS: RegExp[] = [
   /\b(en\s+stock|agotado|disponible|disponibilidad|cu[áa]ntos\s+quedan|precio|cuesta|cu[áa]nto\s+cuesta|en\s+oferta|descuento|c[óo]digo\s+promocional|cup[óo]n|fecha\s+de\s+entrega|tiempo\s+de\s+env[íi]o)\b/i,
   // Hindi (no \b for Devanagari)
   /(कीमत|दाम|मूल्य|कितने का|कितना का|स्टॉक|उपलब्ध|उपलब्धता|बचा है|छूट|डिस्काउंट|ऑफर|कूपन|डिलीवरी|कब तक मिलेगा)/,
+  // Hinglish
+  /\b(kimat|keemat|daam|kitne\s+ka|kitna\s+ka|rupaye|rupaya|stock\s+mein|available\s+hai|mil\s+jayega)\b/i,
+  // German / French / Spanish price & stock
+  /\b(preis|kostet|kosten|auf\s+lager|vorrätig|ausverkauft|prix|coûte|rupture\s+de\s+stock|épuisé|precio|cuesta|agotado|sin\s+stock|disponible)\b/i,
   // Arabic (no \b for Arabic script)
   /(السعر|سعر|التكلفة|بكم|كم سعر|متوفر|المخزون|نفذ|نفد|خصم|تخفيض|كوبون|كود خصم|تاريخ التوصيل|موعد التوصيل|متى يصل)/,
 ];
 
 const DYNAMIC_ANSWER_PATTERNS: RegExp[] = [
-  /[$€£₹¥]\s*\d+|\b(USD|EUR|GBP|INR|AED|SAR)\s*\d+/i,
-  /\b(\d+\s+(in\s+stock|left|available|remaining|units?)|currently\s+(in|out\s+of)\s+stock)\b/i,
-  /(स्टॉक में|उपलब्ध है|متوفر في المخزون)/,
+  /[$€£₹¥]\s*\d+|\b(USD|EUR|GBP|INR|AED|SAR|Rs\.?)\s*\d+|\d+\s*(rupees?|rs\.?)\b/i,
+  /\b(\d+\s+(in\s+stock|left|available|remaining|units?)|currently\s+(in|out\s+of)\s+stock|sold\s+out|out\s+of\s+stock)\b/i,
+  /(स्टॉक में|उपलब्ध है|متوفر في المخزون|ausverkauft|rupture de stock|agotado)/i,
 ];
 
 /**
@@ -77,8 +81,11 @@ export function isDynamicQuery(question: string): boolean {
   return DYNAMIC_QUERY_PATTERNS.some((re) => re.test(question));
 }
 
-export function isDynamicAnswer(answer: string): boolean {
-  if (!answer) return false;
+export function isDynamicAnswer(
+  answer: string,
+  options?: { isMerchantApproved?: boolean },
+): boolean {
+  if (!answer || options?.isMerchantApproved) return false;
   return DYNAMIC_ANSWER_PATTERNS.some((re) => re.test(answer));
 }
 
@@ -235,8 +242,16 @@ export async function saveCachedAnswer(params: {
   originalQuestion: string;
   answerText: string;
   scope?: "PRODUCT" | "POLICY" | "GLOBAL";
+  usedLivePriceOrStock?: boolean;
+  isMerchantApproved?: boolean;
 }) {
-  if (isDynamicQuery(params.originalQuestion) || isDynamicAnswer(params.answerText)) {
+  if (params.usedLivePriceOrStock) {
+    return null;
+  }
+  if (
+    !params.isMerchantApproved &&
+    (isDynamicQuery(params.originalQuestion) || isDynamicAnswer(params.answerText))
+  ) {
     return null;
   }
 
