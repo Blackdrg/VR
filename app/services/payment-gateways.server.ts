@@ -93,7 +93,7 @@ export async function createStripeCheckoutSession(params: {
     form.set("tax_id_collection[enabled]", "true");
     form.set("billing_address_collection", "required");
   }
-  form.set("subscription_data[trial_period_days]", "7");
+  form.set("subscription_data[trial_period_days]", "14");
   form.set("subscription_data[metadata][tenantId]", params.tenantId);
   form.set("subscription_data[metadata][planTier]", params.planTier);
   if (params.customerEmail) {
