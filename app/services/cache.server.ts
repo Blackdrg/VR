@@ -109,6 +109,7 @@ export async function lookupCachedAnswer(
   if (
     cached &&
     !cached.invalidatedAt &&
+    !cached.needsReview &&
     (!cached.expiresAt || cached.expiresAt > now)
   ) {
     prisma.faqCache
@@ -150,6 +151,7 @@ export async function lookupCachedAnswer(
             WHERE "shopId" = ${shopId}
               AND "shopifyProductId" = ${shopifyProductId}
               AND "invalidatedAt" IS NULL
+              AND "needsReview" = false
               AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
               AND embedding IS NOT NULL
             ORDER BY embedding <=> ${literal}::vector
@@ -191,6 +193,7 @@ export async function lookupCachedAnswer(
         WHERE "shopId" = ${shopId}
           AND "shopifyProductId" = ${shopifyProductId}
           AND "invalidatedAt" IS NULL
+          AND "needsReview" = false
           AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
           AND similarity(lower("originalQuestion"), ${normalized}) >= ${FUZZY_SIMILARITY_THRESHOLD}
         ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
