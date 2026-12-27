@@ -66,6 +66,7 @@ export async function createMagicLink(params: {
   email: string;
   origin: string;
   tenantId?: string | null;
+  pendingId?: string;
 }): Promise<{ sent: boolean; devMagicUrl?: string }> {
   const email = params.email.trim().toLowerCase();
   const rawToken = crypto.randomBytes(32).toString("hex");
@@ -80,7 +81,10 @@ export async function createMagicLink(params: {
     },
   });
 
-  const magicUrl = `${params.origin}/auth/magic?token=${encodeURIComponent(rawToken)}`;
+  const pendingSuffix = params.pendingId
+    ? `&pending=${encodeURIComponent(params.pendingId)}`
+    : "";
+  const magicUrl = `${params.origin}/auth/magic?token=${encodeURIComponent(rawToken)}${pendingSuffix}`;
   const emailConfigured =
     (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
     Boolean(process.env.RESEND_API_KEY?.trim());

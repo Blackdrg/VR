@@ -100,13 +100,24 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     expiresAt: Date.now() + PENDING_SIGNUP_TTL_MS,
   };
   const signupToken = encryptCredentials({ payload: JSON.stringify(pendingPayload) });
+  const pendingId = crypto.randomBytes(16).toString("hex");
+  await prisma.auditLog.create({
+    data: {
+      actor: "pending_signup",
+      action: "PENDING_SIGNUP",
+      resource: pendingId,
+      metadataJson: signupToken,
+    },
+  });
   const magic = await createMagicLink({
     email: ownerEmail,
     origin,
+    pendingId,
   });
 
   return {
     pendingVerification: true,
+    pendingId,
     ownerEmail,
     parsedHost,
     domainVerifyToken,
@@ -118,6 +129,31 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
 export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
+  const pendingId = url.searchParams.get("pending") || "";
+  if (pendingId && !url.searchParams.get("verify")) {
+    const record = await prisma.auditLog.findFirst({
+      where: { action: "PENDING_SIGNUP", resource: pendingId },
+      orderBy: { createdAt: "desc" },
+    });
+    if (record?.metadataJson) {
+      try {
+        const decrypted = decryptCredentials(record.metadataJson);
+        const payload = JSON.parse(decrypted.payload || "{}") as PendingSignupPayload;
+        if (payload.expiresAt && Date.now() <= payload.expiresAt) {
+          return {
+            pendingVerification: true,
+            pendingId,
+            ownerEmail: payload.ownerEmail,
+            parsedHost: payload.parsedHost,
+            domainVerifyToken: payload.domainVerifyToken,
+            signupToken: record.metadataJson,
+          };
+        }
+      } catch {
+        // Ignore invalid/expired pending signup
+      }
+    }
+  }
   const token = url.searchParams.get("token");
   const signup = url.searchParams.get("signup");
   if (!token || !signup) {
@@ -232,6 +268,11 @@ export async function loader({ request }: LoaderFunctionArgs) {
 interface ConnectViewData {
   error?: string;
   created?: boolean;
+  pendingVerification?: boolean;
+  pendingId?: string;
+  parsedHost?: string;
+  domainVerifyToken?: string;
+  signupToken?: string;
   ownerEmail?: string;
   magicLinkSent?: boolean;
   devMagicUrl?: string;
@@ -245,7 +286,9 @@ export default function ConnectStorePage() {
   const actionData = useActionData<typeof action>();
   const loaderData = useLoaderData<typeof loader>();
   const data = (
-    loaderData && "created" in loaderData && loaderData.created ? loaderData : actionData
+    loaderData && ("created" in loaderData && loaderData.created || "pendingVerification" in loaderData && loaderData.pendingVerification)
+      ? loaderData
+      : actionData
   ) as ConnectViewData | undefined;
 
   return (
@@ -291,6 +334,49 @@ export default function ConnectStorePage() {
 
       {data?.error && (
         <p style={{ color: "var(--p-color-text-critical)", fontWeight: 600 }}>{data.error}</p>
+      )}
+
+      {data?.pendingVerification && !data?.created && (
+        <div
+          style={{
+            padding: "16px",
+            background: "var(--p-color-bg-surface-secondary)",
+            border: "1px solid var(--p-color-border)",
+            borderRadius: "8px",
+            marginBottom: "24px",
+          }}
+        >
+          <strong>Verify your email &amp; domain</strong>
+          <p style={{ margin: "8px 0" }}>
+            We sent a sign-in link to <strong>{data.ownerEmail}</strong>.
+          </p>
+          {data.devMagicUrl && (
+            <p style={{ margin: "8px 0", fontSize: "13px" }}>
+              Dev magic link: <a href={data.devMagicUrl}>{data.devMagicUrl}</a>
+            </p>
+          )}
+          <p style={{ margin: "8px 0", fontSize: "13px" }}>
+            To prove domain ownership for <strong>{data.parsedHost}</strong>, add a DNS TXT record at{" "}
+            <code>_gimik-verify.{data.parsedHost}</code> or host{" "}
+            <code>https://{data.parsedHost}/.well-known/gimik-verify.txt</code> with value:
+          </p>
+          <pre style={{ overflowX: "auto", padding: "8px" }}>{data.domainVerifyToken}</pre>
+          <a
+            href={`/connect?verify=1&signupToken=${encodeURIComponent(data.signupToken || "")}`}
+            style={{
+              display: "inline-block",
+              marginTop: "8px",
+              padding: "10px 16px",
+              background: "var(--p-color-bg-fill-brand)",
+              color: "var(--p-color-bg-surface)",
+              borderRadius: "8px",
+              textDecoration: "none",
+              fontWeight: 600,
+            }}
+          >
+            Verify Domain &amp; Complete Setup
+          </a>
+        </div>
       )}
 
       {data?.created && (

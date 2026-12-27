@@ -14,7 +14,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return new Response(result.error, { status: 401 });
   }
 
-  const target = result.publishableKey ? "/app" : "/connect";
+  const pending = url.searchParams.get("pending") || "";
+  const target = result.publishableKey
+    ? "/app"
+    : pending
+      ? `/connect?pending=${encodeURIComponent(pending)}`
+      : "/connect";
 
   return redirect(target, {
     headers: {
