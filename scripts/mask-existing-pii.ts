@@ -19,14 +19,17 @@ async function main() {
   let qUpdated = 0;
   let qCursor: string | undefined;
 
-  while (true) {
+  for (let hasMore = true; hasMore; ) {
     const rows = await prisma.questionLog.findMany({
       take: BATCH_SIZE,
       orderBy: { id: "asc" },
       ...(qCursor ? { skip: 1, cursor: { id: qCursor } } : {}),
       select: { id: true, questionText: true, answerText: true },
     });
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      hasMore = false;
+      break;
+    }
     qCursor = rows[rows.length - 1].id;
     qScanned += rows.length;
 
@@ -49,14 +52,17 @@ async function main() {
   let cUpdated = 0;
   let cCursor: string | undefined;
 
-  while (true) {
+  for (let hasMore = true; hasMore; ) {
     const rows = await prisma.faqCache.findMany({
       take: BATCH_SIZE,
       orderBy: { id: "asc" },
       ...(cCursor ? { skip: 1, cursor: { id: cCursor } } : {}),
       select: { id: true, originalQuestion: true, answerText: true },
     });
-    if (rows.length === 0) break;
+    if (rows.length === 0) {
+      hasMore = false;
+      break;
+    }
     cCursor = rows[rows.length - 1].id;
     cScanned += rows.length;
 
