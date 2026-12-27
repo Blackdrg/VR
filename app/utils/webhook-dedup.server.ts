@@ -1,17 +1,42 @@
 import prisma from "../db.server";
 
 /**
- * Deduplicates incoming Shopify webhooks using the `X-Shopify-Webhook-Id` header.
- * Returns true if this webhook ID was already processed, false otherwise.
+ * Checks whether an incoming Shopify webhook (`X-Shopify-Webhook-Id`) was already processed.
+ * Does NOT mark the webhook as processed; call `markWebhookProcessed` after success.
  */
 export async function isDuplicateWebhook(
   request: Request,
-  topic: string,
-  shopDomain: string,
+  _topic: string,
+  _shopDomain: string,
 ): Promise<boolean> {
   const webhookId = request.headers.get("x-shopify-webhook-id")?.trim();
   if (!webhookId) {
     return false;
+  }
+
+  try {
+    const existing = await prisma.processedWebhook.findUnique({
+      where: { id: webhookId },
+      select: { id: true },
+    });
+    return Boolean(existing);
+  } catch {
+    // Fail open on unexpected DB errors so legitimate webhooks aren't dropped
+    return false;
+  }
+}
+
+/**
+ * Marks a webhook ID as processed after the handler succeeds.
+ */
+export async function markWebhookProcessed(
+  request: Request,
+  topic: string,
+  shopDomain: string,
+): Promise<void> {
+  const webhookId = request.headers.get("x-shopify-webhook-id")?.trim();
+  if (!webhookId) {
+    return;
   }
 
   try {
@@ -22,16 +47,13 @@ export async function isDuplicateWebhook(
         shopDomain,
       },
     });
-    return false;
   } catch (err: unknown) {
     const code =
       typeof err === "object" && err !== null && "code" in err
         ? (err as { code?: string }).code
         : undefined;
-    if (code === "P2002") {
-      return true;
+    if (code !== "P2002") {
+      // Ignore duplicate key races; swallow unexpected errors after handler success
     }
-    // Fail open on unexpected DB errors so legitimate webhooks aren't dropped
-    return false;
   }
 }
