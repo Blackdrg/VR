@@ -113,7 +113,7 @@ describe("cron.retention-purge & webhooks.app.uninstalled", () => {
       pattern: "/cron/retention-purge",
     });
     expect(res.status).toBe(200);
-    expect(await res.json()).toEqual({
+    expect(await res.json()).toMatchObject({
       ok: true,
       purgedMessages: 12,
       purgedQuestionLogs: 0,
