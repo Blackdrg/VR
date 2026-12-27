@@ -6,7 +6,7 @@ import type {
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { SaveBar } from "../components/SaveBar";
-import { AppButton, AppSelect, AppTextArea, AppTextField, PageHeader } from "../components/ui";
+import { AppButton, AppCheckbox, AppChoiceList, AppSelect, AppTextArea, AppTextField, PageHeader } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -367,47 +367,17 @@ export default function AiStudioPage() {
             <input type="hidden" name="tone" value={tone} />
 
             <div>
-              <div style={{ fontSize: "12.5px", fontWeight: 600, marginBottom: "8px", color: "var(--p-color-text)" }}>
-                Assistant Tone
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {TONE_OPTIONS.map((opt) => {
-                  const active = tone === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setTone(opt.id)}
-                      style={{
-                        textAlign: "left",
-                        padding: "10px 12px",
-                        borderRadius: "10px",
-                        border: active ? "1.5px solid var(--p-color-bg-fill-brand)" : "1px solid var(--g-border)",
-                        background: active ? "var(--p-color-bg-surface-info)" : "var(--p-color-bg-surface)",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: active ? "var(--p-color-text)" : "var(--p-color-text)" }}>
-                          {opt.title}
-                        </div>
-                        <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
-                          {opt.desc}
-                        </div>
-                      </div>
-                      {active && (
-                        <span style={{ width: "20px", height: "20px", borderRadius: "999px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <Check size={12} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <AppChoiceList
+                shell="SHOPIFY"
+                label="Assistant Tone"
+                value={tone}
+                onChange={(val) => setTone(val)}
+                options={TONE_OPTIONS.map((opt) => ({
+                  label: opt.title,
+                  value: opt.id,
+                  description: opt.desc,
+                }))}
+              />
             </div>
 
             <div>
@@ -632,20 +602,13 @@ export default function AiStudioPage() {
               </AppButton>
             </div>
 
-            <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "var(--p-color-text-secondary)", justifyContent: "flex-start" }}>
-              <span className="gimik-switch">
-                <input
-                  type="checkbox"
-                  name="bypassCache"
-                  checked={bypassCache}
-                  onChange={(e) => setBypassCache(e.target.checked)}
-                />
-                <span className="gimik-switch-track">
-                  <span className="gimik-switch-thumb" />
-                </span>
-              </span>
-              Bypass L1/L2 cache to force fresh Gemini generation
-            </label>
+            <AppCheckbox
+              shell="SHOPIFY"
+              label="Bypass L1/L2 cache to force fresh Gemini generation"
+              name="bypassCache"
+              checked={bypassCache}
+              onChange={(checked) => setBypassCache(checked)}
+            />
           </simFetcher.Form>
         </section>
       </div>
