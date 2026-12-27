@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { maskPii } from "../utils/pii-mask.server";
 import {
   generateEmbedding,
   saveFaqCacheEmbedding,
@@ -264,8 +265,8 @@ export async function saveCachedAnswer(params: {
       },
     },
     update: {
-      answerText: params.answerText,
-      originalQuestion: safeOriginalQuestion,
+      answerText: maskPii(params.answerText),
+      originalQuestion: maskPii(safeOriginalQuestion),
       scope,
       invalidatedAt: null,
       expiresAt,
@@ -274,8 +275,8 @@ export async function saveCachedAnswer(params: {
       shopId: params.shopId,
       shopifyProductId: params.shopifyProductId,
       questionHash: params.questionHash,
-      originalQuestion: safeOriginalQuestion,
-      answerText: params.answerText,
+      originalQuestion: maskPii(safeOriginalQuestion),
+      answerText: maskPii(params.answerText),
       scope,
       expiresAt,
     },

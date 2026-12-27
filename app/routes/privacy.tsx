@@ -82,9 +82,10 @@ export default function PrivacyPolicy() {
       <h2>3. Automated PII Redaction &amp; AI Processing</h2>
       <ul>
         <li>
-          <strong>PII Redaction:</strong> Before shopper questions or
-          conversation logs are persisted, our automated <code>redactPii()</code>{" "}
-          pipeline strips email addresses, phone numbers, and order identifiers.
+          <strong>PII Redaction:</strong> Before shopper questions, cached FAQ
+          entries, or conversation logs are persisted, our automated{" "}
+          <code>redactPii()</code> and <code>maskPii()</code> pipelines strip
+          email addresses, phone numbers, and order identifiers.
         </li>
         <li>
           <strong>AI Sub-Processor:</strong> Grounded product answers and
@@ -102,9 +103,11 @@ export default function PrivacyPolicy() {
       <h2>4. Data Retention &amp; Automated Deletion</h2>
       <ul>
         <li>
-          <strong>Shopper Conversation &amp; Attribution Logs:</strong> Retained
-          for <strong>90 days</strong> by default and permanently deleted
-          thereafter via our automated nightly retention job.
+          <strong>Shopper Question, Conversation &amp; Attribution Logs:</strong>{" "}
+          Retained for <strong>90 days</strong> by default (or the
+          merchant&apos;s configured retention window) and permanently deleted
+          thereafter via our automated nightly retention job, while preserving
+          aggregate monthly usage counts.
         </li>
         <li>
           <strong>Cached Product FAQs:</strong> Anonymized Q&amp;A pairs expire

@@ -28,6 +28,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { maskPii } from "../utils/pii-mask.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 import {
   authenticateSdkTenant,
@@ -138,8 +139,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         shopId: shop.id,
         shopifyProductId: productId,
         productTitle: product?.title ?? null,
-        questionText: redactPii(rawQuestion),
-        answerText: cacheLookup.answerText,
+        questionText: maskPii(redactPii(rawQuestion)),
+        answerText: maskPii(cacheLookup.answerText),
         wasCacheHit: true,
         wasFallback: false,
         latencyMs: Date.now() - startedAt,

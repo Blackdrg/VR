@@ -24,6 +24,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   let purgedMessages = 0;
+  let purgedQuestionLogs = 0;
   let purgedAtc = 0;
   let purgedCache = 0;
 
@@ -38,6 +39,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     purgedMessages += msgRes.count;
 
     if (tenant.shop) {
+      const qRes = await prisma.questionLog.deleteMany({
+        where: { shopId: tenant.shop.id, createdAt: { lt: cutoff } },
+      });
+      purgedQuestionLogs += qRes.count;
+
       const atcRes = await prisma.atcEvent.deleteMany({
         where: { shopId: tenant.shop.id, createdAt: { lt: cutoff } },
       });
@@ -67,7 +73,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   ]);
 
   return new Response(
-    JSON.stringify({ ok: true, purgedMessages, purgedAtc, purgedCache }),
+    JSON.stringify({ ok: true, purgedMessages, purgedQuestionLogs, purgedAtc, purgedCache }),
     {
       status: 200,
       headers: { "Content-Type": "application/json" },

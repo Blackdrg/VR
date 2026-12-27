@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
+import { maskPii } from "../utils/pii-mask.server";
 import { isGrowthOrAbove } from "../services/billing.server";
 import { hashQuestion, normalizeQuestion, saveCachedAnswer } from "../services/cache.server";
 import { decryptCredentials } from "../utils/crypto.server";
@@ -111,8 +112,8 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     data: {
       shopId: tenant.shop.id,
       shopifyProductId: productId,
-      questionText: safeQuestion,
-      answerText: safeResolution,
+      questionText: maskPii(safeQuestion),
+      answerText: maskPii(safeResolution),
       wasCacheHit: false,
       wasFallback: true,
       latencyMs: 0,
