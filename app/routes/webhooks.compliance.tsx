@@ -1,5 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
-import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
+import { withWebhookClaim } from "../utils/webhook-dedup.server";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -51,9 +51,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   console.log(`Received compliance webhook ${topic} for ${shop}`);
-  if (await isDuplicateWebhook(request, topic, shop)) {
-    return new Response(null, { status: 200 });
-  }
+  return withWebhookClaim(request, topic, shop, async () => {
 
   if (topic === "SHOP_REDACT") {
     const shopRecord = await db.shop.findUnique({
@@ -146,4 +144,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   return new Response(null, { status: 200 });
+  });
 };

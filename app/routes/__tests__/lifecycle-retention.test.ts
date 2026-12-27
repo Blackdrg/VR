@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
   magicLinkDeleteMany: vi.fn(),
   dlqDeleteMany: vi.fn(),
   authenticateWebhook: vi.fn(),
-  isDuplicateWebhook: vi.fn(),
+  withWebhookClaim: vi.fn((_req: Request, _topic: string, _shop: string, fn: () => Promise<Response>) => fn()),
   recordAuditLog: vi.fn(),
   cancelExternalSubscriptionIfAny: vi.fn(),
   shopFindUnique: vi.fn(),
@@ -24,7 +24,7 @@ vi.mock("../../shopify.server", () => ({
   authenticate: { webhook: mocks.authenticateWebhook },
 }));
 vi.mock("../../utils/webhook-dedup.server", () => ({
-  isDuplicateWebhook: mocks.isDuplicateWebhook,
+  withWebhookClaim: mocks.withWebhookClaim,
 }));
 vi.mock("../../utils/audit.server", () => ({
   recordAuditLog: mocks.recordAuditLog,
@@ -127,7 +127,7 @@ describe("cron.retention-purge & webhooks.app.uninstalled", () => {
       shop: "demo.myshopify.com",
       topic: "APP_UNINSTALLED",
     });
-    mocks.isDuplicateWebhook.mockResolvedValue(false);
+    mocks.withWebhookClaim.mockImplementation((_req: Request, _topic: string, _shop: string, fn: () => Promise<Response>) => fn());
     mocks.shopFindUnique.mockResolvedValue({ id: "s1", tenantId: "t1" });
     mocks.cancelExternalSubscriptionIfAny.mockResolvedValue({ canceled: true });
 

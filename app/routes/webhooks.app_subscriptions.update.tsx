@@ -6,13 +6,11 @@ import {
   resolvePlanFromName,
   updateShopPlanTier,
 } from "../services/billing.server";
-import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
+import { withWebhookClaim } from "../utils/webhook-dedup.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic, payload, admin } = await authenticate.webhook(request);
-  if (await isDuplicateWebhook(request, topic, shop)) {
-    return new Response(null, { status: 200 });
-  }
+  return withWebhookClaim(request, topic, shop, async () => {
 
   console.log(`Received ${topic} webhook for ${shop}`);
 
@@ -88,4 +86,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   return new Response(null, { status: 200 });
+  });
 };

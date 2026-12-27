@@ -1,30 +1,33 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import prisma from "../../db.server";
-import { isDuplicateWebhook, markWebhookProcessed } from "../webhook-dedup.server";
+import { withWebhookClaim } from "../webhook-dedup.server";
 
-describe("H6: webhook is only marked processed after success", () => {
-  const webhookId = `wh-h6-${Date.now()}`;
+describe("H6: withWebhookClaim runs handler once across 5 parallel requests", () => {
+  const webhookId = `wh-h6-route-${Date.now()}`;
 
   afterAll(async () => {
     await prisma.processedWebhook.deleteMany({ where: { id: webhookId } });
   });
 
-  it("allows retry when handler fails before markWebhookProcessed, then deduplicates after markWebhookProcessed", async () => {
-    const req = new Request("https://localhost:8443/webhooks/app/uninstalled", {
-      method: "POST",
-      headers: { "x-shopify-webhook-id": webhookId },
+  it("runs handler exactly once for 5 parallel requests and returns 503 for in-flight duplicates", async () => {
+    const handler = vi.fn(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+      return new Response("ok", { status: 200 });
     });
 
-    // First attempt checks duplicate -> false
-    expect(await isDuplicateWebhook(req, "APP_UNINSTALLED", "test.myshopify.com")).toBe(false);
+    const responses = await Promise.all(
+      Array.from({ length: 5 }, () => {
+        const req = new Request("https://localhost:8443/webhooks/products/delete", {
+          method: "POST",
+          headers: { "x-shopify-webhook-id": webhookId },
+        });
+        return withWebhookClaim(req, "PRODUCTS_DELETE", "test.myshopify.com", handler);
+      }),
+    );
 
-    // Simulate handler failure (markWebhookProcessed not called) -> retry must NOT be skipped
-    expect(await isDuplicateWebhook(req, "APP_UNINSTALLED", "test.myshopify.com")).toBe(false);
-
-    // Handler succeeds -> mark processed
-    await markWebhookProcessed(req, "APP_UNINSTALLED", "test.myshopify.com");
-
-    // Subsequent duplicate delivery -> true
-    expect(await isDuplicateWebhook(req, "APP_UNINSTALLED", "test.myshopify.com")).toBe(true);
-  });
+    expect(handler).toHaveBeenCalledTimes(1);
+    const statuses = responses.map((r) => r.status).sort();
+    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
+    expect(statuses.filter((s) => s === 503)).toHaveLength(4);
+  }, 15_000);
 });

@@ -20,7 +20,7 @@ vi.mock("../../shopify.server", () => ({
 }));
 
 vi.mock("../../utils/webhook-dedup.server", () => ({
-  isDuplicateWebhook: vi.fn().mockResolvedValue(false),
+  withWebhookClaim: vi.fn((_req: Request, _topic: string, _shop: string, fn: () => Promise<Response>) => fn()),
 }));
 
 vi.mock("../../services/auth.server", () => ({
