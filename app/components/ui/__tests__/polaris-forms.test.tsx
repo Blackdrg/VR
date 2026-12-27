@@ -175,4 +175,52 @@ describe("Polaris/Shopify-mode form primitives", () => {
     expect(submitted.get("answer")).toBe("Machine wash cold only.");
     expect(submitted.get("appendRule")).toBe("on");
   });
+
+  it("invokes onChange for Knowledge ingestSizeChart and ingestLoox forms", () => {
+    let sizeChartTitle = "Storewide Size Guide";
+    let sizeChartContent = "";
+    let looxReviewsText = "";
+
+    const titleEl = AppTextField({
+      shell: "SHOPIFY",
+      label: "Chart Title",
+      name: "sizeChartTitle",
+      value: sizeChartTitle,
+      onChange: (val) => {
+        sizeChartTitle = val;
+      },
+    });
+    (titleEl.props as { onInput: (e: unknown) => void }).onInput({
+      target: { value: "Jacket Size Guide" },
+    });
+    expect(sizeChartTitle).toBe("Jacket Size Guide");
+
+    const chartEl = AppTextArea({
+      shell: "SHOPIFY",
+      label: "Measurements",
+      name: "sizeChartContent",
+      value: sizeChartContent,
+      onChange: (val) => {
+        sizeChartContent = val;
+      },
+    });
+    (chartEl.props as { onInput: (e: unknown) => void }).onInput({
+      target: { value: "M: Chest 40in" },
+    });
+    expect(sizeChartContent).toBe("M: Chest 40in");
+
+    const looxEl = AppTextArea({
+      shell: "SHOPIFY",
+      label: "Loox Reviews Text / CSV",
+      name: "looxReviewsText",
+      value: looxReviewsText,
+      onChange: (val) => {
+        looxReviewsText = val;
+      },
+    });
+    (looxEl.props as { onInput: (e: unknown) => void }).onInput({
+      target: { value: "Fits true to size!" },
+    });
+    expect(looxReviewsText).toBe("Fits true to size!");
+  });
 });
