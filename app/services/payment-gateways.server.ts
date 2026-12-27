@@ -44,6 +44,7 @@ export async function createStripeCheckoutSession(params: {
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string | null;
+  existingSubscriptionId?: string | null;
 }): Promise<{ checkoutUrl: string; sessionId: string }> {
   const secretKey = process.env.STRIPE_SECRET_KEY || "";
   const priceId = getStripePriceId(params.planTier);
@@ -51,6 +52,31 @@ export async function createStripeCheckoutSession(params: {
     throw new Error(
       `Stripe is not configured for ${params.planTier} (set STRIPE_SECRET_KEY and STRIPE_PRICE_${params.planTier}).`,
     );
+  }
+
+  if (params.existingSubscriptionId) {
+    const updateForm = new URLSearchParams();
+    updateForm.set("metadata[tenantId]", params.tenantId);
+    updateForm.set("metadata[planTier]", params.planTier);
+    updateForm.set("proration_behavior", "create_prorations");
+    const updateRes = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: updateForm.toString(),
+      },
+    );
+    const updated = (await updateRes.json()) as { id?: string; error?: { message?: string } };
+    if (!updateRes.ok || !updated.id) {
+      throw new Error(
+        updated.error?.message || `Stripe subscription update failed (${updateRes.status})`,
+      );
+    }
+    return { checkoutUrl: params.successUrl, sessionId: updated.id };
   }
 
   const form = new URLSearchParams();
@@ -180,6 +206,7 @@ export async function createRazorpaySubscription(params: {
   tenantId: string;
   planTier: BillingPlanTier;
   totalCount?: number;
+  existingSubscriptionId?: string | null;
 }): Promise<{ checkoutUrl: string; subscriptionId: string }> {
   const keyId = process.env.RAZORPAY_KEY_ID || "";
   const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
@@ -191,6 +218,32 @@ export async function createRazorpaySubscription(params: {
   }
 
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  if (params.existingSubscriptionId) {
+    const patchRes = await fetch(
+      `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          plan_id: planId,
+          schedule_change_at: "now",
+        }),
+      },
+    );
+    const updated = (await patchRes.json()) as {
+      id?: string;
+      error?: { description?: string };
+    };
+    if (!patchRes.ok || !updated.id) {
+      throw new Error(
+        updated.error?.description || `Razorpay subscription update failed (${patchRes.status})`,
+      );
+    }
+    return { checkoutUrl: "", subscriptionId: updated.id };
+  }
   const res = await fetch("https://api.razorpay.com/v1/subscriptions", {
     method: "POST",
     headers: {
