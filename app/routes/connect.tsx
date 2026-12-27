@@ -420,6 +420,7 @@ export default function ConnectStorePage() {
 
       <Form
         method="post"
+        reloadDocument
         style={{ display: "flex", flexDirection: "column", gap: "12px" }}
       >
         <label>

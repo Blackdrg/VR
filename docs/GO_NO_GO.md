@@ -6,10 +6,10 @@
 | ID | Status | Evidence |
 |----|--------|----------|
 | Phase 1: Local Staging Stack | DONE | `docker-compose.staging.yml`, `.env.staging.example`, `staging/`, Mailpit SMTP, Caddy HTTPS (`200` on `/health`), 7/7 cron `200` |
-| B1: Standalone Signup Persistence | DONE | `connect.tsx`, `auth.magic.tsx`, `connect-b1.test.ts` (1/1) |
+| B1: Standalone Signup Persistence | DONE | `connect.tsx`, `auth.magic.tsx`, `PendingSignup` table, `connect-b1.test.ts` (1/1), `staging-https.spec.ts` (3/3 over HTTPS) |
 | B2: Magic Link Origin Trust | DONE | `auth-context.server.ts`, `trusted-origin.test.ts` (2/2) |
 | B3: Block `needsReview` Replies | DONE | `cache.server.ts`, `api.v1.widget.config.tsx`, `proxy.config.tsx`, `needs-review.test.ts` (1/1) |
-| B4: Gemini Model Update | DONE | Moved defaults to `gemini-2.0-flash-lite` / `gemini-2.0-flash` |
+| B4: Gemini Model Update | DONE (MOCK ONLY) | Moved defaults to `gemini-3.5-flash-lite` / `gemini-3.8-flash` + `assertSupportedGeminiModel`; `ai-models-b4.test.ts` (3/3) |
 | B5: Deployment Readiness & CI | DONE | `validateProductionEnv()`, `validateStagingOverrides()`, `.github/workflows/ci.yml` |
 | H1: Stripe Status Mapping | DONE | `webhooks.stripe.tsx`, `webhooks.stripe.test.ts` (2/2) |
 | H2: Plan Change Updates Existing Sub | DONE | `payment-gateways.server.ts`, `payment-gateways-h2.test.ts` (2/2) |
