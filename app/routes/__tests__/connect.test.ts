@@ -13,6 +13,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../db.server", () => ({
   default: {
     tenant: { create: mocks.tenantCreate },
+    user: { upsert: vi.fn().mockResolvedValue({ id: "u-1" }) },
+    tenantMember: { upsert: vi.fn().mockResolvedValue({}) },
+    authSession: { create: vi.fn().mockResolvedValue({}) },
     pendingSignup: {
       create: vi.fn().mockResolvedValue({ id: "ps-1" }),
       findUnique: vi.fn().mockResolvedValue(null),
@@ -156,13 +159,14 @@ describe("connect route action", () => {
     });
 
     expect(mocks.tenantCreate).toHaveBeenCalledTimes(1);
-    expect(res).toMatchObject({
+    const rawRes = res as unknown as { data?: { embedSnippet: string }; embedSnippet?: string };
+    expect(rawRes?.data ?? res).toMatchObject({
       verified: true,
       created: true,
       publishableKey: "pk_live_test123",
     });
 
-    const snippet = (res as { embedSnippet: string }).embedSnippet;
+    const snippet = rawRes?.data?.embedSnippet ?? rawRes.embedSnippet ?? "";
     const match = snippet.match(/src="([^"]+)"/);
     expect(match).not.toBeNull();
     const scriptUrl = match![1];
