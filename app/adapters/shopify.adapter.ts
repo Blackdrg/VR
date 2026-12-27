@@ -147,7 +147,7 @@ export class ShopifyAdapter implements CommerceAdapter {
     if (storefrontToken && items.length > 0) {
       try {
         const res = await safeFetchPublicUrl(
-          `${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`,
+          new URL(`${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`),
           {
             httpsOnly: true,
           method: "POST",

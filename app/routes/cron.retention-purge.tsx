@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { verifyInternalOrCronAuth } from "../utils/internal-auth.server";
+import { processDeferredSubscriptionChecks } from "../services/deferred-billing.server";
 
 /**
  * Nightly GDPR & DPDP Act retention purge (POST /cron/retention-purge).
@@ -72,8 +73,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     }),
   ]);
 
+  const deferredBilling = await processDeferredSubscriptionChecks();
+
   return new Response(
-    JSON.stringify({ ok: true, purgedMessages, purgedQuestionLogs, purgedAtc, purgedCache }),
+    JSON.stringify({ ok: true, purgedMessages, purgedQuestionLogs, purgedAtc, purgedCache, deferredBilling }),
     {
       status: 200,
       headers: { "Content-Type": "application/json" },

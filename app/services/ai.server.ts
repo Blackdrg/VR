@@ -31,8 +31,19 @@ export interface GroundedAnswerResult {
   model: string;
 }
 
-export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-2.0-flash-lite";
-export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-2.0-flash";
+export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.8-flash";
+
+const RETIRED_GEMINI_MODEL_RE = /^gemini-(1\.0|1\.5|2\.0|2\.5)-/i;
+
+export function assertSupportedGeminiModel(model: string): string {
+  if (RETIRED_GEMINI_MODEL_RE.test(model.trim())) {
+    throw new Error(
+      `Gemini model "${model}" is retired/restricted for new projects. Use gemini-3.5-flash-lite or gemini-3.8-flash.`,
+    );
+  }
+  return model;
+}
 
 export function getGeminiPrimaryModel(): string {
   return (
