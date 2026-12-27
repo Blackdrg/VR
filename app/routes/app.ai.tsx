@@ -6,7 +6,7 @@ import type {
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { SaveBar } from "../components/SaveBar";
-import { AppButton, AppTextArea, PageHeader } from "../components/ui";
+import { AppButton, AppSelect, AppTextArea, AppTextField, PageHeader } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -483,43 +483,27 @@ export default function AiStudioPage() {
             <input type="hidden" name="customInstructions" value={instructions} />
 
             <div className="gimik-2col-fields">
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Product
-                <select
-                  className="gimik-select"
-                  name="productId"
-                  value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
-                  style={{ marginTop: "4px" }}
-                >
-                  {data.products.length === 0 ? (
-                    <option value="">Storewide Policies</option>
-                  ) : (
-                    data.products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </label>
+              <AppSelect
+                shell="SHOPIFY"
+                label="Product"
+                name="productId"
+                value={selectedProductId}
+                onChange={(val) => setSelectedProductId(val)}
+                options={
+                  data.products.length === 0
+                    ? [{ label: "Storewide Policies", value: "" }]
+                    : data.products.map((p) => ({ label: p.title, value: p.id }))
+                }
+              />
 
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Shopper Locale
-                <select
-                  className="gimik-select"
-                  name="locale"
-                  value={locale}
-                  onChange={(e) => setLocale(e.target.value)}
-                  style={{ marginTop: "4px" }}
-                >
-                  {LOCALES.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <AppSelect
+                shell="SHOPIFY"
+                label="Shopper Locale"
+                name="locale"
+                value={locale}
+                onChange={(val) => setLocale(val)}
+                options={LOCALES.map((loc) => ({ label: loc.label, value: loc.code }))}
+              />
             </div>
 
             {/* Conversation Stage */}
@@ -575,8 +559,9 @@ export default function AiStudioPage() {
                           {data.hasShippingPolicy && <span className="gimik-pill-badge is-neutral">Shipping Policy</span>}
                           {data.hasRefundPolicy && <span className="gimik-pill-badge is-neutral">Return Policy</span>}
                         </div>
-                        <button
-                          type="button"
+                        <AppButton
+                          shell="SHOPIFY"
+                          variant="secondary"
                           disabled={isPinning || Boolean(pinData?.pinned)}
                           onClick={() =>
                             pinFetcher.submit(
@@ -589,18 +574,10 @@ export default function AiStudioPage() {
                               { method: "POST" },
                             )
                           }
-                          className="gimik-btn-secondary"
-                          style={{
-                            padding: "5px 10px",
-                            fontSize: "12px",
-                            borderColor: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                            background: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                            color: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                          }}
                         >
                           {pinData?.pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
                           {pinData?.pinned ? "Pinned ✓" : "Pin Answer Live"}
-                        </button>
+                        </AppButton>
                       </div>
                     </div>
                   </div>
@@ -624,40 +601,38 @@ export default function AiStudioPage() {
                       "What is the return policy?",
                       "How long does shipping take?",
                     ].map((sample) => (
-                      <button
+                      <AppButton
                         key={sample}
-                        type="button"
+                        shell="SHOPIFY"
+                        variant="secondary"
                         onClick={() => setQuestion(sample)}
-                        className="gimik-btn-secondary"
-                        style={{ padding: "5px 11px", borderRadius: "999px", fontSize: "12px" }}
                       >
                         {sample}
-                      </button>
+                      </AppButton>
                     ))}
                   </div>
                 </div>
               )}
             </div>
 
-            <div style={{ display: "flex", gap: "8px" }}>
-              <input
-                type="text"
-                className="gimik-input"
-                name="question"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask a shopper question to simulate live output..."
-                maxLength={500}
-                style={{ flex: 1, minWidth: 0 }}
-              />
-              <button
+            <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <AppTextField
+                  shell="SHOPIFY"
+                  name="question"
+                  value={question}
+                  onChange={(val) => setQuestion(val.slice(0, 500))}
+                  placeholder="Ask a shopper question to simulate live output..."
+                />
+              </div>
+              <AppButton
+                shell="SHOPIFY"
                 type="submit"
+                variant="primary"
                 disabled={isSimulating || !question.trim()}
-                className="gimik-btn-primary"
               >
-                {isSimulating ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
                 {isSimulating ? "Running..." : "Run Test"}
-              </button>
+              </AppButton>
             </div>
 
             <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "var(--p-color-text-secondary)", justifyContent: "flex-start" }}>
