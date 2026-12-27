@@ -330,6 +330,15 @@ model AuditLog {
   @@index([tenantId, createdAt])
 }
 
+model PendingSignup {
+  id          String   @id
+  signupToken String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
 model ProcessedWebhook {
   id         String   @id
   topic      String

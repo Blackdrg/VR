@@ -101,12 +101,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   };
   const signupToken = encryptCredentials({ payload: JSON.stringify(pendingPayload) });
   const pendingId = crypto.randomBytes(16).toString("hex");
-  await prisma.auditLog.create({
+  await prisma.pendingSignup.create({
     data: {
-      actor: "pending_signup",
-      action: "PENDING_SIGNUP",
-      resource: pendingId,
-      metadataJson: signupToken,
+      id: pendingId,
+      signupToken,
+      expiresAt: new Date(pendingPayload.expiresAt),
     },
   });
   const magic = await createMagicLink({
@@ -131,13 +130,12 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const url = new URL(request.url);
   const pendingId = url.searchParams.get("pending") || "";
   if (pendingId && !url.searchParams.get("verify")) {
-    const record = await prisma.auditLog.findFirst({
-      where: { action: "PENDING_SIGNUP", resource: pendingId },
-      orderBy: { createdAt: "desc" },
+    const record = await prisma.pendingSignup.findUnique({
+      where: { id: pendingId },
     });
-    if (record?.metadataJson) {
+    if (record && record.expiresAt > new Date()) {
       try {
-        const decrypted = decryptCredentials(record.metadataJson);
+        const decrypted = decryptCredentials(record.signupToken);
         const payload = JSON.parse(String(decrypted?.payload || "{}")) as PendingSignupPayload;
         if (payload.expiresAt && Date.now() <= payload.expiresAt) {
           return {
@@ -146,7 +144,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
             ownerEmail: payload.ownerEmail,
             parsedHost: payload.parsedHost,
             domainVerifyToken: payload.domainVerifyToken,
-            signupToken: record.metadataJson,
+            signupToken: record.signupToken,
           };
         }
       } catch {
