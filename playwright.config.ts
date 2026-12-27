@@ -9,6 +9,7 @@ export default defineConfig({
   use: {
     baseURL: process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${port}`,
     headless: true,
+    ignoreHTTPSErrors: true,
   },
   webServer: {
     command: "npm run start",
