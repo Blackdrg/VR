@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { WidgetStatusCard } from "../components/WidgetStatusCard";
 import { SetupGuide } from "../components/SetupGuide";
+import { AppButton, AppSelect, AppTextField, type AppShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -343,15 +344,14 @@ export default function OverviewPage() {
         />
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {data.platform === "SHOPIFY" && (
-            <button
-              type="button"
+            <AppButton
+              shell="SHOPIFY"
+              variant="secondary"
               disabled={isSyncing}
               onClick={() => syncFetcher.submit({}, { method: "POST" })}
-              className="gimik-btn-dark"
             >
-              <RefreshCw size={14} className={isSyncing ? "gimik-spin" : undefined} />
               {isSyncing ? "Syncing..." : "Sync Catalog & Policies"}
-            </button>
+            </AppButton>
           )}
           <Link to="/app/ai" className="gimik-btn-primary">
             <Sparkles size={14} />
@@ -514,53 +514,46 @@ export default function OverviewPage() {
             Open Full AI Studio <ArrowUpRight size={14} />
           </Link>
         </div>
-        <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <select
-            className="gimik-select"
-            value={quickProductId}
-            onChange={(e) => setQuickProductId(e.target.value)}
-            aria-label="Select product for quick ask"
-            style={{ width: "auto", minWidth: "200px" }}
-          >
-            {data.products.length === 0 ? (
-              <option value="">Storewide Context</option>
-            ) : (
-              data.products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))
-            )}
-          </select>
-          <input
-            type="text"
-            className="gimik-input"
-            value={quickQuestion}
-            onChange={(e) => setQuickQuestion(e.target.value)}
-            placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
-            maxLength={500}
-            style={{ flex: 1, minWidth: "220px" }}
-          />
-          <button
+        <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div style={{ minWidth: "200px" }}>
+            <AppSelect
+              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              value={quickProductId}
+              onChange={(val) => setQuickProductId(val)}
+              options={
+                data.products.length === 0
+                  ? [{ label: "Storewide Context", value: "" }]
+                  : data.products.map((p) => ({ label: p.title, value: p.id }))
+              }
+            />
+          </div>
+          <div style={{ flex: 1, minWidth: "220px" }}>
+            <AppTextField
+              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              value={quickQuestion}
+              onChange={(val) => setQuickQuestion(val)}
+              placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
+            />
+          </div>
+          <AppButton
+            shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
             type="submit"
+            variant="primary"
             disabled={quickLoading || !quickQuestion.trim()}
-            className="gimik-btn-primary"
           >
-            {quickLoading ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
             {quickLoading ? "Testing..." : "Ask AI"}
-          </button>
+          </AppButton>
         </form>
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {["Is this jacket waterproof?", "What is the return policy?", "Does it run true to size?"].map((sample) => (
-            <button
+            <AppButton
               key={sample}
-              type="button"
+              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              variant="secondary"
               onClick={() => setQuickQuestion(sample)}
-              className="gimik-btn-secondary"
-              style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "11.5px" }}
             >
               {sample}
-            </button>
+            </AppButton>
           ))}
         </div>
         {quickResult && (
