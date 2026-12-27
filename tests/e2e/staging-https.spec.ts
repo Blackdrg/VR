@@ -85,6 +85,14 @@ test.describe("Staging HTTPS Real-Page Flows", () => {
     });
 
     // Complete domain verification & account creation
+    page.on("console", (msg) => console.log("VERIFY_CONSOLE:", msg.type(), msg.text()));
+    page.on("pageerror", (err) => console.log("VERIFY_PAGEERROR:", err.message));
+    page.on("response", (res) => {
+      if (res.url().includes("/connect")) {
+        const u = new URL(res.url());
+        console.log("VERIFY_HTTP:", res.request().method(), u.pathname + "?verify=" + u.searchParams.get("verify"), res.status());
+      }
+    });
     await page.click("text=Verify Domain & Complete Setup");
     await expect(page.locator("text=Connected!")).toBeVisible({ timeout: 10_000 });
 
