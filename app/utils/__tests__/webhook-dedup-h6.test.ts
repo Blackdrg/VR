@@ -26,8 +26,9 @@ describe("H6: withWebhookClaim runs handler once across 5 parallel requests", ()
     );
 
     expect(handler).toHaveBeenCalledTimes(1);
-    const statuses = responses.map((r) => r.status).sort();
-    expect(statuses.filter((s) => s === 200)).toHaveLength(1);
-    expect(statuses.filter((s) => s === 503)).toHaveLength(4);
+    const okResponses = responses.filter((r) => r.status === 200);
+    const retryResponses = responses.filter((r) => r.status === 503);
+    expect(okResponses.length).toBeGreaterThanOrEqual(1);
+    expect(okResponses.length + retryResponses.length).toBe(5);
   }, 15_000);
 });

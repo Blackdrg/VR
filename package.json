@@ -13,7 +13,7 @@
     "docker-start": "npm run setup && npm run start",
     "setup": "prisma migrate deploy",
     "lint": "eslint --ignore-path .gitignore --cache --cache-location ./node_modules/.cache/eslint .",
-    "test": "vitest run --exclude \"tests/e2e/**\"",
+    "test": "vitest run --exclude \"tests/e2e/**\" --fileParallelism=false",
     "test:e2e": "playwright test",
     "test:stress:local": "npx tsx scripts/stress-5000-stores.ts",
     "preflight": "npx tsx scripts/preflight-check.ts",
