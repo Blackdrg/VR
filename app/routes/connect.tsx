@@ -147,6 +147,14 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return { verified: false as const, error: "Email verification link is invalid or expired." };
   }
 
+  const claimed = await prisma.magicLinkToken.updateMany({
+    where: { id: magicRecord.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  if (claimed.count === 0) {
+    return { verified: false as const, error: "Magic link has already been used." };
+  }
+
   const domainOk = await verifyDomainControl(payload.parsedHost, payload.domainVerifyToken);
   if (!domainOk) {
     return {
@@ -190,7 +198,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
 
   await prisma.magicLinkToken.update({
     where: { id: magicRecord.id },
-    data: { usedAt: new Date(), tenantId: tenant.id },
+    data: { tenantId: tenant.id },
   });
 
   await recordAuditLog({

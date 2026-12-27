@@ -17,6 +17,7 @@ vi.mock("../../db.server", () => ({
       create: vi.fn().mockResolvedValue({}),
       findUnique: mocks.magicFindUnique,
       update: mocks.magicUpdate,
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   },
 }));
