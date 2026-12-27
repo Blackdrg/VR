@@ -45,6 +45,7 @@ describe("isDuplicateWebhook & markWebhookProcessed", () => {
         id: "wh_1",
         topic: "products/update",
         shopDomain: "shop.myshopify.com",
+        status: "done",
       },
     });
   });
