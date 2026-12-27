@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
+import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import {
   ensureShopRecord,
@@ -30,10 +31,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     return new Response(null, { status: 200 });
   }
 
+  if (!admin) {
+    await prisma.auditLog.create({
+      data: {
+        shopId: shopRecord.id,
+        tenantId: shopRecord.tenantId ?? null,
+        actor: "shopify-webhook",
+        action: "SUBSCRIPTION_CHECK_DEFERRED",
+        resource: shop,
+        metadataJson: JSON.stringify({ status, reason: "no_admin_client" }),
+      },
+    });
+    return new Response(null, { status: 200 });
+  }
+
   // For DECLINED, PENDING, CANCELLED, EXPIRED, etc., confirm current active
   // subscriptions with Shopify before downgrading/pausing.
-  if (admin) {
-    try {
+  try {
       const resp = await admin.graphql(`
         query {
           currentAppInstallation {
@@ -68,7 +82,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       console.error("Failed to verify active subscriptions with Shopify", err);
       return new Response(null, { status: 200 });
     }
-  }
 
   if (shopRecord.planTier !== "PAUSED") {
     await updateShopPlanTier(shopRecord.id, "PAUSED");

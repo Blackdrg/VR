@@ -147,14 +147,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
     return { verified: false as const, error: "Email verification link is invalid or expired." };
   }
 
-  const claimed = await prisma.magicLinkToken.updateMany({
-    where: { id: magicRecord.id, usedAt: null },
-    data: { usedAt: new Date() },
-  });
-  if (claimed.count === 0) {
-    return { verified: false as const, error: "Magic link has already been used." };
-  }
-
   const domainOk = await verifyDomainControl(payload.parsedHost, payload.domainVerifyToken);
   if (!domainOk) {
     return {
@@ -163,38 +155,55 @@ export async function loader({ request }: LoaderFunctionArgs) {
     };
   }
 
+  const claimed = await prisma.magicLinkToken.updateMany({
+    where: { id: magicRecord.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  if (claimed.count === 0) {
+    return { verified: false as const, error: "Magic link has already been used." };
+  }
+
   const publishableKey = generatePublishableKey();
   const webhookSecret = crypto.randomBytes(24).toString("hex");
   const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
-  const tenant = await prisma.tenant.create({
-    data: {
-      name: payload.storeName,
-      supportEmail: payload.ownerEmail,
-      publishableKey,
-      allowedOrigins: payload.allowedOrigins,
-      planTier: "PRO",
-      monthlyQuestionCap: PRO_MONTHLY_CAP,
-      subscriptionStatus: "TRIALING",
-      graceEndsAt: trialEndsAt,
-      shop: {
-        create: {
-          shopDomain: payload.parsedHost,
-          planTier: "PRO",
-          monthlyQuestionCap: PRO_MONTHLY_CAP,
+  let tenant;
+  try {
+    tenant = await prisma.tenant.create({
+      data: {
+        name: payload.storeName,
+        supportEmail: payload.ownerEmail,
+        publishableKey,
+        allowedOrigins: payload.allowedOrigins,
+        planTier: "PRO",
+        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        subscriptionStatus: "TRIALING",
+        graceEndsAt: trialEndsAt,
+        shop: {
+          create: {
+            shopDomain: payload.parsedHost,
+            planTier: "PRO",
+            monthlyQuestionCap: PRO_MONTHLY_CAP,
+          },
+        },
+        storeConnections: {
+          create: {
+            platform: payload.platform,
+            externalStoreId: payload.parsedHost,
+            storeUrl: payload.storeUrl,
+            credentialsEnc: payload.credentialsEnc,
+            webhookSecret,
+          },
         },
       },
-      storeConnections: {
-        create: {
-          platform: payload.platform,
-          externalStoreId: payload.parsedHost,
-          storeUrl: payload.storeUrl,
-          credentialsEnc: payload.credentialsEnc,
-          webhookSecret,
-        },
-      },
-    },
-  });
+    });
+  } catch (err) {
+    await prisma.magicLinkToken.update({
+      where: { id: magicRecord.id },
+      data: { usedAt: null },
+    });
+    throw err;
+  }
 
   await prisma.magicLinkToken.update({
     where: { id: magicRecord.id },
