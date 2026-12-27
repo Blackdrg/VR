@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { sendEmail } from "./email.server";
 import { isStressMockExternal } from "../utils/stress-mock.server";
 
 export interface ShopDigest {
@@ -61,24 +62,20 @@ export async function sendWeeklyDigestForShop(shopId: string): Promise<{
   };
 
   let sent = false;
-  if (resendKey && shop.supportEmail) {
+  const emailConfigured =
+    (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
+    Boolean(resendKey);
+  if (emailConfigured && shop.supportEmail) {
     if (isStressMockExternal()) {
       sent = true;
     } else {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [shop.supportEmail],
-          subject: `Weekly AI FAQ Digest — ${answeredCount} shopper questions answered`,
-          text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → Gimik AI Product FAQ → Q&A Manager.`,
-        }),
+      const res = await sendEmail({
+        from: fromEmail,
+        to: [shop.supportEmail],
+        subject: `Weekly AI FAQ Digest — ${answeredCount} shopper questions answered`,
+        text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → Gimik AI Product FAQ → Q&A Manager.`,
       });
-      if (res.ok) sent = true;
+      if (res.sent) sent = true;
     }
   }
 
@@ -141,25 +138,21 @@ export async function runWeeklyDigests(): Promise<{
       summaryText,
     });
 
-    if (resendKey && shop.supportEmail) {
+    const emailConfigured =
+      (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
+      Boolean(resendKey);
+    if (emailConfigured && shop.supportEmail) {
       if (isStressMockExternal()) {
         sent += 1;
         continue;
       }
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [shop.supportEmail],
-          subject: `Weekly AI FAQ Digest — ${answeredCount} shopper questions answered`,
-          text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → Gimik AI Product FAQ → Q&A Manager.`,
-        }),
+      const res = await sendEmail({
+        from: fromEmail,
+        to: [shop.supportEmail],
+        subject: `Weekly AI FAQ Digest — ${answeredCount} shopper questions answered`,
+        text: `${summaryText}\n\nPin answers anytime in your Shopify Admin → Gimik AI Product FAQ → Q&A Manager.`,
       });
-      if (res.ok) {
+      if (res.sent) {
         sent += 1;
       }
     }

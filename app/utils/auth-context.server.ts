@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
+import { sendEmail } from "../services/email.server";
 
 export const SESSION_COOKIE_NAME = "gimik_session";
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
@@ -78,24 +79,19 @@ export async function createMagicLink(params: {
   });
 
   const magicUrl = `${params.origin}/auth/magic?token=${encodeURIComponent(rawToken)}`;
-  const resendKey = process.env.RESEND_API_KEY;
-  if (resendKey) {
+  const emailConfigured =
+    (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
+    Boolean(process.env.RESEND_API_KEY?.trim());
+  if (emailConfigured) {
     const fromEmail =
       process.env.DIGEST_FROM_EMAIL || "auth@faq-objection-buster.app";
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [email],
-        subject: "Your Gimik AI sign-in link (valid for 15 minutes)",
-        text: `Click to sign in to your Gimik AI workspace:\n\n${magicUrl}\n\nThis link expires in 15 minutes and can only be used once.`,
-      }),
+    const result = await sendEmail({
+      from: fromEmail,
+      to: [email],
+      subject: "Your Gimik AI sign-in link (valid for 15 minutes)",
+      text: `Click to sign in to your Gimik AI workspace:\n\n${magicUrl}\n\nThis link expires in 15 minutes and can only be used once.`,
     });
-    return { sent: res.ok };
+    return { sent: result.sent };
   }
 
   return {

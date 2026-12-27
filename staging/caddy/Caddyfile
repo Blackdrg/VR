@@ -1,0 +1,8 @@
+{
+  local_certs
+}
+
+https://localhost:443, https://127.0.0.1:443 {
+  tls internal
+  reverse_proxy app:8080
+}

@@ -1,4 +1,5 @@
 import { logWarn } from "./logger.server";
+import { validateStagingOverrides } from "./staging-overrides.server";
 
 const REQUIRED_PROD_ENV_VARS = [
   "DATABASE_URL",
@@ -62,6 +63,8 @@ export function validateProductionEnv(force = false): {
       logWarn("prod_env_recommended_missing", { missing: warnings });
     }
   }
+
+  validateStagingOverrides();
 
   validatedOnce = true;
   return { missing, warnings };
