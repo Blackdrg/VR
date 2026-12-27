@@ -134,4 +134,45 @@ describe("Polaris/Shopify-mode form primitives", () => {
     expect(submitted.get("tone")).toBe("friendly");
     expect(submitted.get("bypassCache")).toBe("on");
   });
+
+  it("invokes onChange for Inbox pinFaq AppTextArea (answer) and AppCheckbox (appendRule)", () => {
+    let answer = "";
+    let appendRule = false;
+
+    const textAreaEl = AppTextArea({
+      shell: "SHOPIFY",
+      label: "Pin / Override Answer",
+      name: "answer",
+      value: answer,
+      onChange: (val) => {
+        answer = val;
+      },
+    });
+    (textAreaEl.props as { onInput: (e: unknown) => void }).onInput({
+      target: { value: "Machine wash cold only." },
+    });
+    expect(answer).toBe("Machine wash cold only.");
+
+    const appendEl = AppCheckbox({
+      shell: "SHOPIFY",
+      label: "Append this rule to Custom Store Instructions",
+      name: "appendRule",
+      checked: appendRule,
+      onChange: (checked) => {
+        appendRule = checked;
+      },
+    });
+    (appendEl.props as { onChange: (e: unknown) => void }).onChange({
+      target: { checked: true },
+    });
+    expect(appendRule).toBe(true);
+
+    const submitted = new FormData();
+    submitted.set("intent", "pinFaq");
+    submitted.set("answer", answer);
+    if (appendRule) submitted.set("appendRule", "on");
+
+    expect(submitted.get("answer")).toBe("Machine wash cold only.");
+    expect(submitted.get("appendRule")).toBe("on");
+  });
 });
