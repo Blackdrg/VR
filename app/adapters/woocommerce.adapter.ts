@@ -40,8 +40,10 @@ export class WooCommerceAdapter implements CommerceAdapter {
 
     while (hasMore) {
       const res = await safeFetchPublicUrl(
-        `${baseUrl}/wp-json/wc/v3/products?per_page=50&page=${page}`,
-        { httpsOnly: true, headers: { Authorization: `Basic ${auth}` } },
+        new URL(`${baseUrl}/wp-json/wc/v3/products?per_page=50&page=${page}`),
+        { Authorization: `Basic ${auth}` },
+        10_000,
+        { httpsOnly: true },
       );
       if (!res.ok) {
         return { syncedCount, allPagesSucceeded: false, supportEmail: null };

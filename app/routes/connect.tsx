@@ -138,7 +138,7 @@ export async function loader({ request }: LoaderFunctionArgs) {
     if (record?.metadataJson) {
       try {
         const decrypted = decryptCredentials(record.metadataJson);
-        const payload = JSON.parse(decrypted.payload || "{}") as PendingSignupPayload;
+        const payload = JSON.parse(String(decrypted?.payload || "{}")) as PendingSignupPayload;
         if (payload.expiresAt && Date.now() <= payload.expiresAt) {
           return {
             pendingVerification: true,

@@ -29,7 +29,7 @@ describe("B1: Standalone signup persistence across magic link", () => {
       body: formData,
     });
 
-    const res = (await connectAction({ request: req, params: {}, context: {} })) as {
+    const res = (await connectAction({ request: req, params: {}, context: {} } as never)) as {
       pendingVerification?: boolean;
       pendingId?: string;
       devMagicUrl?: string;
@@ -50,7 +50,7 @@ describe("B1: Standalone signup persistence across magic link", () => {
     const magicReq = new Request(
       `https://localhost:8443/auth/magic?token=dummy&pending=${encodeURIComponent(res.pendingId!)}`,
     );
-    const magicRes = await magicLoader({ request: magicReq, params: {}, context: {} });
+    const magicRes = await magicLoader({ request: magicReq, params: {}, context: {} } as never);
     if (magicRes instanceof Response && magicRes.status === 302) {
       expect(magicRes.headers.get("Location")).toContain(`pending=${res.pendingId}`);
     }
@@ -63,7 +63,7 @@ describe("B1: Standalone signup persistence across magic link", () => {
       request: loadReq,
       params: {},
       context: {},
-    })) as { pendingVerification?: boolean; ownerEmail?: string };
+    } as never)) as { pendingVerification?: boolean; ownerEmail?: string };
 
     expect(loadRes.pendingVerification).toBe(true);
     expect(loadRes.ownerEmail).toBe(testEmail);

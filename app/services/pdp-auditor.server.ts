@@ -383,7 +383,7 @@ export async function safeFetchPublicUrl(
   initialUrl: URL,
   headers: Record<string, string> = {},
   timeoutMs = 10_000,
-  options: { httpsOnly?: boolean } = {},
+  options: { httpsOnly?: boolean; method?: string; body?: string } = {},
 ): Promise<Response> {
   if (options.httpsOnly && initialUrl.protocol !== "https:") {
     throw new Error("Only https:// URLs are allowed.");
@@ -394,9 +394,10 @@ export async function safeFetchPublicUrl(
       throw new Error("Only https:// URLs are allowed.");
     }
     const res = await fetchWithPinnedDns(currentUrl.toString(), {
-      method: "GET",
+      method: options.method || "GET",
       redirect: "manual",
       headers,
+      ...(options.body !== undefined ? { body: options.body } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
 
