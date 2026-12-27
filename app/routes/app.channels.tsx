@@ -593,7 +593,10 @@ export default function ChannelsPage() {
                   type="text"
                   name="headingText"
                   value={heading}
-                  onChange={(e) => setHeading(e.target.value)}
+                  onChange={(e) => {
+                    setHeading(e.target.value);
+                    setChannelsDirty(true);
+                  }}
                   style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
                 />
               </label>

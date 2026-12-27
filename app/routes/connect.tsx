@@ -1,5 +1,4 @@
 import crypto from "node:crypto";
-import dns from "node:dns/promises";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, useActionData, useLoaderData } from "react-router";
 import prisma from "../db.server";
@@ -10,6 +9,7 @@ import { decryptCredentials, encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { createMagicLink, getTrustedOrigin } from "../utils/auth-context.server";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
+import { verifyDomainControl } from "../services/pdp-auditor.server";
 
 const PENDING_SIGNUP_TTL_MS = 15 * 60 * 1000;
 
@@ -25,32 +25,7 @@ interface PendingSignupPayload {
   expiresAt: number;
 }
 
-export async function verifyDomainControl(
-  host: string,
-  expectedToken: string,
-): Promise<boolean> {
-  const expectedValue = `gimik-verify=${expectedToken}`;
-  try {
-    const records = await dns.resolveTxt(`_gimik-verify.${host}`);
-    if (records.some((chunks) => chunks.join("").includes(expectedValue))) {
-      return true;
-    }
-  } catch {
-    // Fall through to .well-known check
-  }
-  try {
-    const res = await fetch(`https://${host}/.well-known/gimik-verify.txt`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    if (res.ok) {
-      const text = await res.text();
-      if (text.includes(expectedValue)) return true;
-    }
-  } catch {
-    // Verification failed
-  }
-  return false;
-}
+
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const rate = await checkRateLimitAsync(`connect:${getClientIp(request)}`, 5, 60_000);
@@ -180,42 +155,59 @@ export async function loader({ request }: LoaderFunctionArgs) {
     };
   }
 
+  const claimed = await prisma.magicLinkToken.updateMany({
+    where: { id: magicRecord.id, usedAt: null },
+    data: { usedAt: new Date() },
+  });
+  if (claimed.count === 0) {
+    return { verified: false as const, error: "Magic link has already been used." };
+  }
+
   const publishableKey = generatePublishableKey();
   const webhookSecret = crypto.randomBytes(24).toString("hex");
   const trialEndsAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
-  const tenant = await prisma.tenant.create({
-    data: {
-      name: payload.storeName,
-      supportEmail: payload.ownerEmail,
-      publishableKey,
-      allowedOrigins: payload.allowedOrigins,
-      planTier: "PRO",
-      monthlyQuestionCap: PRO_MONTHLY_CAP,
-      subscriptionStatus: "TRIALING",
-      graceEndsAt: trialEndsAt,
-      shop: {
-        create: {
-          shopDomain: payload.parsedHost,
-          planTier: "PRO",
-          monthlyQuestionCap: PRO_MONTHLY_CAP,
+  let tenant;
+  try {
+    tenant = await prisma.tenant.create({
+      data: {
+        name: payload.storeName,
+        supportEmail: payload.ownerEmail,
+        publishableKey,
+        allowedOrigins: payload.allowedOrigins,
+        planTier: "PRO",
+        monthlyQuestionCap: PRO_MONTHLY_CAP,
+        subscriptionStatus: "TRIALING",
+        graceEndsAt: trialEndsAt,
+        shop: {
+          create: {
+            shopDomain: payload.parsedHost,
+            planTier: "PRO",
+            monthlyQuestionCap: PRO_MONTHLY_CAP,
+          },
+        },
+        storeConnections: {
+          create: {
+            platform: payload.platform,
+            externalStoreId: payload.parsedHost,
+            storeUrl: payload.storeUrl,
+            credentialsEnc: payload.credentialsEnc,
+            webhookSecret,
+          },
         },
       },
-      storeConnections: {
-        create: {
-          platform: payload.platform,
-          externalStoreId: payload.parsedHost,
-          storeUrl: payload.storeUrl,
-          credentialsEnc: payload.credentialsEnc,
-          webhookSecret,
-        },
-      },
-    },
-  });
+    });
+  } catch (err) {
+    await prisma.magicLinkToken.update({
+      where: { id: magicRecord.id },
+      data: { usedAt: null },
+    });
+    throw err;
+  }
 
   await prisma.magicLinkToken.update({
     where: { id: magicRecord.id },
-    data: { usedAt: new Date(), tenantId: tenant.id },
+    data: { tenantId: tenant.id },
   });
 
   await recordAuditLog({

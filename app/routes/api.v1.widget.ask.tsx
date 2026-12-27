@@ -23,6 +23,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { createQuestionLog } from "../utils/question-log.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 import {
   authenticateSdkTenant,
@@ -187,17 +188,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (cacheLookup.hit) {
     const [log, alternatives] = await Promise.all([
-      prisma.questionLog.create({
-        data: {
-          shopId: shop.id,
-          shopifyProductId: productId,
-          productTitle: product?.title ?? null,
-          questionText: redactPii(rawQuestion),
-          answerText: cacheLookup.answerText,
-          wasCacheHit: true,
-          wasFallback: false,
-          latencyMs: Date.now() - startedAt,
-        },
+      createQuestionLog({
+        shopId: shop.id,
+        shopifyProductId: productId,
+        productTitle: product?.title ?? null,
+        questionText: redactPii(rawQuestion),
+        answerText: cacheLookup.answerText,
+        wasCacheHit: true,
+        wasFallback: false,
+        latencyMs: Date.now() - startedAt,
       }),
       findAlternativeRescueProducts({
         shopId: shop.id,
@@ -351,20 +350,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const [log, alternatives] = await Promise.all([
-    prisma.questionLog.create({
-      data: {
-        shopId: shop.id,
-        shopifyProductId: productId,
-        productTitle: product?.title ?? null,
-        questionText: safeQuestion,
-        answerText: aiResult.answer,
-        wasCacheHit: false,
-        wasFallback: aiResult.wasFallback,
-        inputTokens: aiResult.inputTokens ?? null,
-        outputTokens: aiResult.outputTokens ?? null,
-        model: aiResult.model ?? null,
-        latencyMs: Date.now() - startedAt,
-      },
+    createQuestionLog({
+      shopId: shop.id,
+      shopifyProductId: productId,
+      productTitle: product?.title ?? null,
+      questionText: safeQuestion,
+      answerText: aiResult.answer,
+      wasCacheHit: false,
+      wasFallback: aiResult.wasFallback,
+      inputTokens: aiResult.inputTokens ?? null,
+      outputTokens: aiResult.outputTokens ?? null,
+      model: aiResult.model ?? null,
+      latencyMs: Date.now() - startedAt,
     }),
     findAlternativeRescueProducts({
       shopId: shop.id,

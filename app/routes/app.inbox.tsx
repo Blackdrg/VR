@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { GrowthUpsellPreview } from "../components/GrowthUpsellPreview";
 import prisma from "../db.server";
+import { updateQuestionLogAnswer } from "../utils/question-log.server";
 import { getManagedPricingUrl } from "../services/billing.server";
 import {
   hashQuestion,
@@ -144,10 +145,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       data: { isPinned: true, isMerchantEdited: true },
     });
     if (logId) {
-      await prisma.questionLog.updateMany({
-        where: { id: logId, shopId: shop.id },
-        data: { wasFallback: false, answerText: answer },
-      });
+      await updateQuestionLogAnswer(logId, shop.id, answer);
     }
     if (appendRule) {
       const existing = shop.widgetConfig?.customInstructions ?? "";

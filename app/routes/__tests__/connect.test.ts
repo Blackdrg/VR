@@ -17,6 +17,7 @@ vi.mock("../../db.server", () => ({
       create: vi.fn().mockResolvedValue({}),
       findUnique: mocks.magicFindUnique,
       update: mocks.magicUpdate,
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   },
 }));
@@ -35,8 +36,16 @@ vi.mock("node:dns/promises", () => ({
     resolveTxt: vi.fn().mockResolvedValue([["gimik-verify=tok_123"]]),
   },
 }));
+vi.mock("node:dns", () => ({
+  default: {
+    promises: {
+      resolveTxt: vi.fn().mockResolvedValue([["gimik-verify=tok_123"]]),
+    },
+  },
+}));
 
 import { action, loader } from "../connect";
+import { verifyDomainControl } from "../../services/pdp-auditor.server";
 
 function makeFormRequest(fields: Record<string, string>) {
   const formData = new FormData();
@@ -164,5 +173,69 @@ describe("connect route action", () => {
       pattern: "/sdk/v1/gimik-sdk.js",
     });
     expect(sdkRes.status).toBe(200);
+  });
+
+  it("verifyDomainControl refuses localhost and metadata IPs (SSRF)", async () => {
+    expect(await verifyDomainControl("127.0.0.1", "tok_123")).toBe(false);
+    expect(await verifyDomainControl("169.254.169.254", "tok_123")).toBe(false);
+    expect(await verifyDomainControl("localhost", "tok_123")).toBe(false);
+  });
+
+  it("allows retry after failed domain check or failed tenant creation, while blocking concurrent reuse", async () => {
+    const { loader } = await import("../connect");
+    const makeVerifyReq = () =>
+      new Request("https://app.gimik.ai/connect?token=raw_tok&signup=enc_payload");
+
+    mocks.magicFindUnique.mockResolvedValue({
+      id: "ml_retry",
+      usedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    // 1. Failed domain check does not mark token used
+    const pdpAuditor = await import("../../services/pdp-auditor.server");
+    const verifySpy = vi.spyOn(pdpAuditor, "verifyDomainControl").mockResolvedValueOnce(false);
+    const domainFailRes = await loader({
+      request: makeVerifyReq(),
+      params: {},
+      context: {},
+      url: new URL("https://app.gimik.ai/connect"),
+      pattern: "/connect",
+    });
+    expect(domainFailRes).toMatchObject({ verified: false });
+    expect(mocks.tenantCreate).not.toHaveBeenCalled();
+
+    // 2. Failed tenant creation resets usedAt to null so owner can retry
+    verifySpy.mockResolvedValueOnce(true);
+    mocks.tenantCreate.mockRejectedValueOnce(new Error("Transient DB error"));
+    await expect(
+      loader({
+        request: makeVerifyReq(),
+        params: {},
+        context: {},
+        url: new URL("https://app.gimik.ai/connect"),
+        pattern: "/connect",
+      }),
+    ).rejects.toThrow("Transient DB error");
+    expect(mocks.magicUpdate).toHaveBeenCalledWith({
+      where: { id: "ml_retry" },
+      data: { usedAt: null },
+    });
+
+    // 3. Concurrent request where updateMany claims 0 rows is rejected
+    const { default: db } = await import("../../db.server");
+    (db.magicLinkToken.updateMany as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ count: 0 });
+    verifySpy.mockResolvedValueOnce(true);
+    const concurrentRes = await loader({
+      request: makeVerifyReq(),
+      params: {},
+      context: {},
+      url: new URL("https://app.gimik.ai/connect"),
+      pattern: "/connect",
+    });
+    expect(concurrentRes).toEqual({
+      verified: false,
+      error: "Magic link has already been used.",
+    });
   });
 });

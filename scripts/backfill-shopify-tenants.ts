@@ -12,11 +12,17 @@ async function main() {
     where: { tenantId: null },
   });
 
+  const execute = process.argv.includes("--execute");
   let created = 0;
   let metafieldsSynced = 0;
 
   for (const shop of shops) {
     if (isStandaloneSyntheticDomain(shop.shopDomain)) {
+      continue;
+    }
+
+    if (!execute) {
+      created++;
       continue;
     }
 
@@ -51,6 +57,7 @@ async function main() {
 
   console.log(
     JSON.stringify({
+      mode: execute ? "execute" : "dry-run",
       scanned: shops.length,
       tenantsCreated: created,
       metafieldsSynced,

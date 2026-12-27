@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, launch-fixes]
 
 jobs:
   verify:
@@ -32,6 +32,7 @@ jobs:
       CRON_SECRET: ci-cron-secret
       SHOPIFY_API_KEY: ci-shopify-key
       SHOPIFY_API_SECRET: ci-shopify-secret
+      SHOPIFY_APP_URL: http://localhost:4173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,6 +45,101 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - name: Dry-run mask-existing-pii.ts on seeded QuestionLog and FaqCache
+        run: |
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function seed() {
+              const shop = await prisma.shop.upsert({
+                where: { shopDomain: "pii-dryrun-ci.myshopify.com" },
+                update: {},
+                create: { shopDomain: "pii-dryrun-ci.myshopify.com", planTier: "PRO", monthlyQuestionCap: 3000 },
+              });
+              await prisma.questionLog.create({
+                data: {
+                  shopId: shop.id,
+                  shopifyProductId: "ci-prod-1",
+                  questionText: "Email ci-leak@example.com or call +91 98765 43210",
+                  answerText: "Reply to ci-leak@example.com",
+                  latencyMs: 10,
+                },
+              });
+              await prisma.faqCache.upsert({
+                where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "ci-prod-1", questionHash: "ci-pii-hash" } },
+                update: { originalQuestion: "Email ci-leak@example.com", answerText: "Call +91 98765 43210" },
+                create: { shopId: shop.id, shopifyProductId: "ci-prod-1", questionHash: "ci-pii-hash", originalQuestion: "Email ci-leak@example.com", answerText: "Call +91 98765 43210" },
+              });
+            }
+            seed().finally(() => prisma.$disconnect());
+          '
+          DRY_RUN_OUT=$(npx tsx scripts/mask-existing-pii.ts)
+          echo "$DRY_RUN_OUT"
+          node -e '
+            const fs = require("fs");
+            const out = process.argv[1];
+            const jsonStart = out.indexOf("{");
+            const parsed = JSON.parse(out.slice(jsonStart));
+            if (parsed.mode !== "dry-run") throw new Error("Expected dry-run mode");
+            if (parsed.questionLog.wouldUpdateOrUpdated < 1) throw new Error("Expected QuestionLog match");
+            if (parsed.faqCache.wouldUpdateOrUpdated < 1) throw new Error("Expected FaqCache match");
+          ' "$DRY_RUN_OUT"
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function verifyUnchanged() {
+              const shop = await prisma.shop.findUniqueOrThrow({ where: { shopDomain: "pii-dryrun-ci.myshopify.com" } });
+              const q = await prisma.questionLog.findFirstOrThrow({ where: { shopId: shop.id } });
+              const c = await prisma.faqCache.findFirstOrThrow({ where: { shopId: shop.id } });
+              if (!q.questionText.includes("ci-leak@example.com") || !q.questionText.includes("+91 98765 43210")) {
+                throw new Error("QuestionLog was modified during dry-run!");
+              }
+              if (!c.originalQuestion.includes("ci-leak@example.com") || !c.answerText.includes("+91 98765 43210")) {
+                throw new Error("FaqCache was modified during dry-run!");
+              }
+            }
+            verifyUnchanged().finally(() => prisma.$disconnect());
+          '
+      - name: T23 Dry-run tenant backfill and PII redaction scripts on seeded DB
+        run: |
+          npx tsx scripts/seed-dev.ts
+          npx tsx -e '
+            import prisma from "./app/db.server";
+            async function run() {
+              const shop = await prisma.shop.upsert({
+                where: { shopDomain: "unlinked-t23.myshopify.com" },
+                update: { tenantId: null },
+                create: { shopDomain: "unlinked-t23.myshopify.com", planTier: "PRO", monthlyQuestionCap: 3000 },
+              });
+              await prisma.faqCache.upsert({
+                where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } },
+                update: { originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
+                create: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash", originalQuestion: "Email t23-pii@example.com or +91 98765 43210", answerText: "Contact t23-pii@example.com" },
+              });
+              const tenantCount = await prisma.tenant.count();
+              console.log(tenantCount);
+              await prisma.$disconnect();
+            }
+            run();
+          ' > /tmp/t23_before_count.txt
+          echo "tenantCountBefore=$(cat /tmp/t23_before_count.txt)"
+          backfill_out=$(npx tsx scripts/backfill-shopify-tenants.ts)
+          echo "$backfill_out"
+          redact_out=$(npx tsx scripts/redact-faq-cache-pii.ts)
+          echo "$redact_out"
+          BEFORE_COUNT=$(cat /tmp/t23_before_count.txt) npx tsx -e '
+            import prisma from "./app/db.server";
+            async function verify() {
+              const shop = await prisma.shop.findUnique({ where: { shopDomain: "unlinked-t23.myshopify.com" } });
+              if (!shop || shop.tenantId !== null) throw new Error("Shop was modified during dry-run!");
+              const faq = await prisma.faqCache.findUnique({ where: { shopId_shopifyProductId_questionHash: { shopId: shop.id, shopifyProductId: "t23-prod", questionHash: "t23-hash" } } });
+              if (!faq || !faq.originalQuestion.includes("t23-pii@example.com")) throw new Error("FaqCache was modified during dry-run!");
+              const afterCount = await prisma.tenant.count();
+              const beforeCount = Number(process.env.BEFORE_COUNT);
+              if (afterCount !== beforeCount) throw new Error(`Expected ${beforeCount} tenants (unchanged), got ${afterCount}`);
+              console.log("T23_DRY_RUN_VERIFIED_UNCHANGED");
+              await prisma.$disconnect();
+            }
+            verify();
+          '
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
         env:
@@ -52,20 +148,40 @@ jobs:
 
   docker-health:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gimik
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - name: Build Docker image
         run: docker build -t gimik-app:ci .
       - name: Verify /health (200) and /auth/dev-login (404) in production mode
         run: |
-          docker run -d --name gimik-ci -p 3000:3000 \
+          docker run -d --name gimik-ci --network host \
             -e NODE_ENV=production \
+            -e PORT=8080 \
+            -e SHOPIFY_APP_URL=http://localhost:8080 \
+            -e SHOPIFY_API_KEY=ci-shopify-key \
+            -e SHOPIFY_API_SECRET=ci-shopify-secret \
             -e SESSION_SECRET=ci-session-secret \
             -e WIDGET_JWT_SECRET=ci-widget-secret \
+            -e GEMINI_API_KEY=ci-dummy-gemini-key \
+            -e CREDENTIALS_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
             -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/gimik \
             gimik-app:ci
           sleep 5
-          curl -sf http://localhost:3000/health
-          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/auth/dev-login)
+          curl -sf http://localhost:8080/health || (docker logs gimik-ci; exit 1)
+          status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/dev-login)
           test "$status" = "404"
           docker rm -f gimik-ci

@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, launch-fixes]
 
 permissions:
   contents: read
@@ -19,6 +19,30 @@ env:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gimik
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5434/gimik
+      DIRECT_URL: postgresql://postgres:postgres@localhost:5434/gimik
+      SESSION_SECRET: ci-session-secret-not-for-prod
+      WIDGET_JWT_SECRET: ci-widget-jwt-secret-not-for-prod
+      IP_HASH_SALT: ci-ip-hash-salt
+      CRON_SECRET: ci-cron-secret
+      SHOPIFY_API_KEY: ci-shopify-key
+      SHOPIFY_API_SECRET: ci-shopify-secret
+      SHOPIFY_APP_URL: http://localhost:4173
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,8 +55,17 @@ jobs:
 
       - run: npm ci
       - run: npx prisma generate
+      - run: npx prisma migrate deploy
       - run: npm run typecheck
-      - run: npx vitest run --exclude tests/e2e/** --exclude tests/evals/**
+      - run: npm run lint
+      - run: npx vitest run --exclude "tests/e2e/**" --exclude "tests/evals/**"
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+        env:
+          NODE_ENV: test
+          DEV_AUTH_BYPASS: "1"
+      - run: docker build -t gimik-app:verify .
 
       # Gate AI evals only when prompt, agent, or guardrail files change
       - name: Check if AI files changed

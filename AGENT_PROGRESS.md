@@ -20,7 +20,7 @@
 | T05 | TODO | 0 | | Stop caching price/stock/discount/delivery (en,hi,ar,fr,de,es) + purge script |
 | T06 | DONE | 1 | `npx vitest run app/routes/__tests__/connect.test.ts` (4/4 passed) | Deferred Tenant/Shop/trial/key creation until email magic link + DNS TXT/`.well-known` domain proof |
 | T07 | DONE | 1 | `npx vitest run app/services/__tests__/ssrf-protection.test.ts` (21/21 passed) | Exported `safeFetchPublicUrl` with `httpsOnly` + redirect recheck; verified localhost, 169.254.169.254, private IPv4/IPv6 |
-| T08 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (3/3 passed) | Implemented `CUSTOMERS_DATA_REQUEST` returning tenant-scoped conversations |
+| T08 | DONE | 2 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (5/5 passed); all 3 CI checks passed (`7e3cba9`) | Implemented `CUSTOMERS_DATA_REQUEST` export, owner-only list/download, overdue banner on app open (`app/routes/app.tsx`), and e2e + failure tests |
 | T09 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.compliance.test.ts` (3/3 passed) | Added `buildCustomerIdentifierVariants` normalizing `+91`, `91`, spaced phones, and email casing |
 | T10 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.app_subscriptions.update.test.ts` (4/4 passed) | Confirmed active subscriptions with Shopify GraphQL before pausing on non-ACTIVE events |
 | T11 | DONE | 1 | `npx vitest run app/routes/__tests__/webhooks.app_subscriptions.update.test.ts` (4/4 passed) | Mapped Pro/Growth/Enterprise explicitly; unknown names log alert and return null |
@@ -38,3 +38,10 @@
 | T23 | TODO | 0 | | Dry-run tenant backfill and PII redaction scripts on seeded test data |
 | T24 | TODO | 0 | | Run AI evals if Gemini key available, else BLOCKED_OWNER |
 | T25 | DONE | 1 | Added owner pre-launch steps (`rotate-encryption-key.ts`, `shopify.app.toml`, Cloudflare rule, live install test) to `docs/LAUNCH_RUNBOOK.md` | |
+
+### T19 Follow-Up (Deferred — NOT Done)
+- Inline hex violations reduced to `0` (`node scripts/check-no-inline-hex.mjs`).
+- Remaining per screen (buttons, banners, and form fields in Shopify mode + 375px/1280px screenshots):
+  - `app/routes/app.settings.tsx` (primary button converted; 5 buttons + form fields remain)
+  - `app/routes/app.ai.tsx` (header converted; buttons, banners, form fields remain)
+  - `app/routes/app._index.tsx`, `app/routes/app.channels.tsx`, `app/routes/app.inbox.tsx`, `app/routes/app.insights.tsx`, `app/routes/app.knowledge.tsx`

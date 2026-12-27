@@ -63,3 +63,7 @@ All GCP resources are defined declaratively in `infra/`.
   gcloud run services update-traffic gimik-api --region=asia-south1 --to-revisions="PREVIOUS_REV=100"
   ```
 * **DLQ Replay:** `npx tsx scripts/replay-dlq.ts webhooks-realtime`
+
+## CI Verification & Untested Scope
+- **Verified in CI (`ci.yml` & `deploy.yml`)**: `prisma migrate deploy` on pgvector Postgres, `typecheck`, `lint`, unit + `db-integration.test.ts` tests, `build`, 15/15 Playwright e2e tests, and Docker `/health` (`200`) / `/auth/dev-login` (`404`).
+- **Still Untested**: Live Shopify app install (`shopify app deploy` + OAuth/proxy on a live store) and AI evals (requires `GEMINI_API_KEY`).

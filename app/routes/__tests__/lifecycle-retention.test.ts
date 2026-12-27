@@ -41,6 +41,7 @@ vi.mock("../../db.server", () => ({
   default: {
     tenant: { findMany: mocks.tenantFindMany },
     conversationMessage: { deleteMany: mocks.convMsgDeleteMany },
+    questionLog: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
     atcEvent: { deleteMany: mocks.atcDeleteMany },
     faqCache: { deleteMany: mocks.faqCacheDeleteMany },
     authSession: { deleteMany: mocks.authSessionDeleteMany },
@@ -115,6 +116,7 @@ describe("cron.retention-purge & webhooks.app.uninstalled", () => {
     expect(await res.json()).toEqual({
       ok: true,
       purgedMessages: 12,
+      purgedQuestionLogs: 0,
       purgedAtc: 5,
       purgedCache: 3,
     });

@@ -1,4 +1,5 @@
 import type { ActionFunctionArgs } from "react-router";
+import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
 
@@ -50,6 +51,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   console.log(`Received compliance webhook ${topic} for ${shop}`);
+  if (await isDuplicateWebhook(request, topic, shop)) {
+    return new Response(null, { status: 200 });
+  }
 
   if (topic === "SHOP_REDACT") {
     const shopRecord = await db.shop.findUnique({
@@ -79,24 +83,26 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (variants.length > 0) {
       const shopRecord = await db.shop.findUnique({
         where: { shopDomain: shop },
-        select: { tenantId: true },
+        select: { tenantId: true, supportEmail: true },
       });
       if (shopRecord?.tenantId) {
-        const conversations = await db.conversation.findMany({
-          where: {
+        const dueAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        await db.auditLog.create({
+          data: {
             tenantId: shopRecord.tenantId,
-            externalUserId: { in: variants },
+            actor: "shopify_compliance_webhook",
+            action: "CUSTOMERS_DATA_REQUEST",
+            resource: shop,
+            metadataJson: JSON.stringify({
+              dueAt,
+              status: "PENDING",
+              customerIdentifiers: variants,
+            }),
           },
-          include: { messages: true },
-        });
-        return Response.json({
-          ok: true,
-          shop,
-          conversations,
         });
       }
     }
-    return Response.json({ ok: true, shop, conversations: [] });
+    return new Response(null, { status: 200 });
   } else if (topic === "CUSTOMERS_REDACT") {
     const customer = (
       payload as { customer?: { email?: string; phone?: string } } | undefined
@@ -114,6 +120,27 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             externalUserId: { in: variants },
           },
         });
+        const existingRequests = await db.auditLog.findMany({
+          where: {
+            tenantId: shopRecord.tenantId,
+            action: "CUSTOMERS_DATA_REQUEST",
+          },
+          select: { id: true, metadataJson: true },
+        });
+        const matchingIds = existingRequests
+          .filter((r) => {
+            if (!r.metadataJson) return false;
+            return variants.some((v) => r.metadataJson!.includes(v));
+          })
+          .map((r) => r.id);
+        if (matchingIds.length > 0) {
+          await db.auditLog.deleteMany({
+            where: {
+              id: { in: matchingIds },
+              tenantId: shopRecord.tenantId,
+            },
+          });
+        }
       }
     }
   }

@@ -7,6 +7,12 @@ const mocks = vi.hoisted(() => ({
   updateShopPlanTier: vi.fn(),
 }));
 
+vi.mock("../../db.server", () => ({
+  default: {
+    auditLog: { create: vi.fn().mockResolvedValue({}) },
+  },
+}));
+
 vi.mock("../../shopify.server", () => ({
   authenticate: { webhook: mocks.webhook },
 }));
@@ -135,5 +141,26 @@ describe("T10 webhooks.app_subscriptions.update", () => {
     });
 
     expect(mocks.updateShopPlanTier).toHaveBeenCalledWith("shop_1", "PAUSED");
+  });
+
+  it("defers pause and records AuditLog when admin client is unavailable", async () => {
+    mocks.ensureShopRecord.mockResolvedValue({ id: "shop_1", tenantId: "tenant_1", planTier: "PRO" });
+    mocks.webhook.mockResolvedValue({
+      shop: "test.myshopify.com",
+      topic: "APP_SUBSCRIPTIONS_UPDATE",
+      payload: { app_subscription: { status: "CANCELLED", name: "Gimik Pro" } },
+      admin: undefined,
+    });
+
+    const res = await action({
+      request: makeReq(),
+      params: {},
+      context: {},
+      url: new URL("https://app.gimik.ai/webhooks/app_subscriptions/update"),
+      pattern: "/webhooks/app_subscriptions/update",
+    });
+
+    expect(res.status).toBe(200);
+    expect(mocks.updateShopPlanTier).not.toHaveBeenCalled();
   });
 });

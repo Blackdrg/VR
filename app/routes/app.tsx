@@ -64,6 +64,29 @@ function computeTrialDaysLeft(
   return Math.max(0, Math.ceil((graceEndsAt.getTime() - Date.now()) / (24 * 60 * 60 * 1000)));
 }
 
+async function getOverdueDataRequestCount(tenantId: string | null | undefined): Promise<number> {
+  if (!tenantId || typeof prisma.auditLog?.findMany !== "function") return 0;
+  const logs = await prisma.auditLog
+    .findMany({
+      where: { tenantId, action: "CUSTOMERS_DATA_REQUEST" },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+    })
+    .catch(() => []);
+  const now = Date.now();
+  return logs.filter((r) => {
+    if (!r.metadataJson) return false;
+    try {
+      const m = JSON.parse(r.metadataJson);
+      const status = m?.status || "PENDING";
+      const dueAt = m?.dueAt ? new Date(m.dueAt).getTime() : NaN;
+      return status === "PENDING" && Number.isFinite(dueAt) && dueAt < now;
+    } catch {
+      return false;
+    }
+  }).length;
+}
+
 export const loader = async ({ request }: LoaderFunctionArgs) => {
   const url = new URL(request.url);
   const cookie = request.headers.get("Cookie") || "";
@@ -104,6 +127,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
             tenant?.shop?.monthlyQuestionCap ?? 0,
             getCapForPlan(rawPlanTier),
           );
+    const overdueDataRequestCount =
+      auth.role === "OWNER" ? await getOverdueDataRequestCount(auth.tenantId) : 0;
     return {
       apiKey: "",
       platform: auth.platform,
@@ -115,6 +140,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       subscriptionStatus,
       trialDaysLeft,
       billingUrl: "/pricing",
+      overdueDataRequestCount,
     };
   }
 
@@ -135,6 +161,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           .findUnique({
             where: { shopDomain },
             select: {
+              tenantId: true,
               planTier: true,
               monthlyQuestionsUsed: true,
               monthlyQuestionCap: true,
@@ -160,6 +187,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     shopRecord?.tenant?.graceEndsAt,
   );
 
+  const overdueDataRequestCount = await getOverdueDataRequestCount(shopRecord?.tenantId);
+
   return {
     apiKey: process.env.SHOPIFY_API_KEY || "",
     platform: "SHOPIFY" as const,
@@ -171,6 +200,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     subscriptionStatus,
     trialDaysLeft,
     billingUrl: shopDomain ? getManagedPricingUrl(shopDomain) : "/app/settings",
+    overdueDataRequestCount,
   };
 };
 
@@ -198,6 +228,48 @@ const NAV_GROUPS = [
     ],
   },
 ];
+
+export function OverdueDataRequestBanner({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <div
+      role="alert"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: "12px",
+        flexWrap: "wrap",
+        padding: "8px 14px",
+        marginBottom: "16px",
+        borderRadius: "10px",
+        background: "var(--p-color-bg-surface-critical)",
+        border: "1px solid var(--p-color-border-critical)",
+        color: "var(--p-color-text)",
+        fontSize: "12.5px",
+      }}
+    >
+      <div style={{ display: "flex", alignItems: "center", gap: "8px", flex: 1, minWidth: "220px" }}>
+        <AlertTriangle size={15} />
+        <span>
+          <strong>Overdue Customer Data Request:</strong> {count} pending GDPR/compliance data export{" "}
+          {count === 1 ? "request is" : "requests are"} past due.
+        </span>
+      </div>
+      <Link
+        to="/app/settings"
+        style={{
+          fontWeight: 600,
+          color: "var(--p-color-text)",
+          textDecoration: "underline",
+          whiteSpace: "nowrap",
+        }}
+      >
+        Review &amp; Download
+      </Link>
+    </div>
+  );
+}
 
 export function SubscriptionStatusBanner({
   status,
@@ -296,6 +368,7 @@ export default function App() {
     subscriptionStatus,
     trialDaysLeft,
     billingUrl,
+    overdueDataRequestCount,
   } = useLoaderData<typeof loader>();
   const location = useLocation();
   const [mobileNavOpenPath, setMobileNavOpenPath] = useState<string | null>(null);
@@ -493,6 +566,7 @@ export default function App() {
             </button>
           </header>
           <main className="gimik-main-content">
+            <OverdueDataRequestBanner count={overdueDataRequestCount} />
             <SubscriptionStatusBanner
               status={subscriptionStatus}
               trialDaysLeft={trialDaysLeft}
@@ -519,6 +593,7 @@ export default function App() {
         <s-link href="/app/settings">Settings &amp; Billing</s-link>
       </s-app-nav>
       <div style={{ padding: "12px 20px 0" }}>
+        <OverdueDataRequestBanner count={overdueDataRequestCount} />
         <SubscriptionStatusBanner
           status={subscriptionStatus}
           trialDaysLeft={trialDaysLeft}
