@@ -343,6 +343,8 @@ model ProcessedWebhook {
   id         String   @id
   topic      String
   shopDomain String
+  status     String   @default("done")
+  updatedAt  DateTime @default(now()) @updatedAt
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
