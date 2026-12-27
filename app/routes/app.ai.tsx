@@ -6,7 +6,7 @@ import type {
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
 import { SaveBar } from "../components/SaveBar";
-import { PageHeader } from "../components/ui";
+import { AppButton, AppTextArea, PageHeader } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -422,44 +422,40 @@ export default function AiStudioPage() {
                   {instructions.length} / 480
                 </span>
               </div>
-              <textarea
-                id="ai-instructions"
-                className="gimik-textarea"
+              <AppTextArea
+                shell={shell}
                 name="customInstructions"
                 rows={4}
-                maxLength={480}
                 value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
+                onChange={(val) => setInstructions(val.slice(0, 480))}
                 placeholder="e.g. Always mention our 30-day trail-tested return guarantee..."
-                style={{ resize: "vertical" }}
               />
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
                 {INSTRUCTION_TEMPLATES.map((tpl) => (
-                  <button
+                  <AppButton
                     key={tpl.label}
-                    type="button"
+                    shell={shell}
+                    variant="secondary"
                     onClick={() =>
                       setInstructions((prev) =>
                         prev ? `${prev} ${tpl.text}`.slice(0, 480) : tpl.text,
                       )
                     }
-                    className="gimik-btn-secondary"
-                    style={{ padding: "4px 9px", borderRadius: "999px", fontSize: "11.5px" }}
                   >
                     + {tpl.label}
-                  </button>
+                  </AppButton>
                 ))}
               </div>
             </div>
 
-            <button
+            <AppButton
+              shell={shell}
               type="submit"
+              variant="primary"
               disabled={isSaving}
-              className="gimik-btn-primary"
             >
-              {isSaving ? <Loader2 size={14} className="gimik-spin" /> : <Save size={14} />}
               {isSaving ? "Saving & Refreshing Cache..." : "Save AI Rules"}
-            </button>
+            </AppButton>
           </saveFetcher.Form>
         </section>
 
