@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AppButton, AppSelect, type AppShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -408,20 +409,15 @@ export default function InsightsPage() {
             </div>
           </div>
           {data.products.length > 0 && (
-            <label style={{ fontSize: "12.5px", display: "inline-flex", alignItems: "center", gap: "8px", whiteSpace: "nowrap", flexShrink: 0 }}>
-              <span>Target Product for Patch:</span>
-              <select
+            <div style={{ minWidth: "220px" }}>
+              <AppSelect
+                shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+                label="Target Product for Patch"
                 value={selectedProductId}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", fontSize: "12.5px", maxWidth: "220px" }}
-              >
-                {data.products.map((p) => (
-                  <option key={p.id} value={p.shopifyProductId}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => setSelectedProductId(val)}
+                options={data.products.map((p) => ({ label: p.title, value: p.shopifyProductId }))}
+              />
+            </div>
           )}
         </div>
 
