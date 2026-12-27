@@ -15,6 +15,32 @@ function normalizePlanTier(raw?: string | null): BillingPlanTier {
   return "PRO";
 }
 
+export function mapStripeSubscriptionStatus(
+  status: string | undefined,
+  eventType: string,
+): "ACTIVE" | "TRIALING" | "PAST_DUE" | "CACHE_ONLY" | "PAUSED" | "CANCELED" {
+  if (eventType === "customer.subscription.deleted") {
+    return "CANCELED";
+  }
+  switch (status) {
+    case "active":
+      return "ACTIVE";
+    case "trialing":
+      return "TRIALING";
+    case "past_due":
+      return "PAST_DUE";
+    case "unpaid":
+      return "CACHE_ONLY";
+    case "canceled":
+    case "incomplete_expired":
+      return "CANCELED";
+    case "paused":
+    case "incomplete":
+    default:
+      return "PAUSED";
+  }
+}
+
 export const action = async ({ request }: ActionFunctionArgs) => {
   if (request.method !== "POST") {
     return new Response("Method not allowed", { status: 405 });
@@ -81,24 +107,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       : null;
 
     if (tenant) {
-      const isDeleted =
-        eventType === "customer.subscription.deleted" ||
-        obj.status === "canceled";
-      const isHalted = obj.status === "unpaid";
-      const isPastDue = obj.status === "past_due";
+      const mappedStatus = mapStripeSubscriptionStatus(obj.status, eventType);
+      const isDeleted = mappedStatus === "CANCELED";
+      const isPastDue = mappedStatus === "PAST_DUE";
 
       await updateTenantSubscription({
         tenantId: tenant.id,
         planTier: isDeleted
           ? "PAUSED"
           : normalizePlanTier(obj.metadata?.planTier || tenant.planTier),
-        subscriptionStatus: isDeleted
-          ? "CANCELED"
-          : isHalted
-            ? "CACHE_ONLY"
-            : isPastDue
-              ? "PAST_DUE"
-              : "ACTIVE",
+        subscriptionStatus: mappedStatus,
         graceEndsAt: isPastDue
           ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
           : null,
