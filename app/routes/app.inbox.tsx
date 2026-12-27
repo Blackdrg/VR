@@ -12,7 +12,6 @@ import {
   Download,
   Inbox,
   MessageCircle,
-  Pin,
   PinOff,
   Search,
   Sparkles,
