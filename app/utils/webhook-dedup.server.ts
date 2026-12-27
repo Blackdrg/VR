@@ -9,6 +9,8 @@ export async function isDuplicateWebhook(
   _topic: string,
   _shopDomain: string,
 ): Promise<boolean> {
+  void _topic;
+  void _shopDomain;
   const webhookId = request.headers.get("x-shopify-webhook-id")?.trim();
   if (!webhookId) {
     return false;

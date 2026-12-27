@@ -19,6 +19,19 @@ vi.mock("../../db.server", () => ({
 vi.mock("../../utils/crypto.server", () => ({
   decryptCredentials: mocks.decryptCredentials,
 }));
+vi.mock("../pdp-auditor.server", () => ({
+  safeFetchPublicUrl: (
+    url: URL,
+    headers: Record<string, string>,
+    _timeoutMs?: number,
+    options?: { method?: string; body?: string },
+  ) =>
+    globalThis.fetch(url.toString(), {
+      method: options?.method || "GET",
+      headers,
+      ...(options?.body !== undefined ? { body: options.body } : {}),
+    }),
+}));
 
 import { escalateConversation } from "../handoff.server";
 

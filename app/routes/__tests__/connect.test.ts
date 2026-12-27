@@ -13,6 +13,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../db.server", () => ({
   default: {
     tenant: { create: mocks.tenantCreate },
+    pendingSignup: {
+      create: vi.fn().mockResolvedValue({ id: "ps-1" }),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
     magicLinkToken: {
       create: vi.fn().mockResolvedValue({}),
       findUnique: mocks.magicFindUnique,
@@ -162,7 +166,7 @@ describe("connect route action", () => {
     const match = snippet.match(/src="([^"]+)"/);
     expect(match).not.toBeNull();
     const scriptUrl = match![1];
-    expect(scriptUrl).toBe("https://app.gimik.ai/sdk/v1/gimik-sdk.js");
+    expect(scriptUrl).toBe("http://localhost:3000/sdk/v1/gimik-sdk.js");
 
     const { loader: sdkLoader } = await import("../sdk.v1.gimik-sdk[.]js");
     const sdkRes = await sdkLoader({
