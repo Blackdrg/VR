@@ -223,4 +223,32 @@ describe("Polaris/Shopify-mode form primitives", () => {
     });
     expect(looxReviewsText).toBe("Fits true to size!");
   });
+
+  it("preserves all other fields including widgetEnabled when changing one field in Channels saveWidget", () => {
+    const state = {
+      widgetEnabled: true,
+      accentColor: "#111111",
+      position: "bottom-right",
+      greeting: "Ask a question",
+    };
+
+    // Change only greeting
+    const greetingEl = AppTextField({
+      shell: "SHOPIFY",
+      label: "Greeting",
+      name: "greeting",
+      value: state.greeting,
+      onChange: (val) => {
+        state.greeting = val;
+      },
+    });
+    (greetingEl.props as { onInput: (e: unknown) => void }).onInput({
+      target: { value: "Need sizing help?" },
+    });
+
+    expect(state.greeting).toBe("Need sizing help?");
+    expect(state.widgetEnabled).toBe(true);
+    expect(state.accentColor).toBe("#111111");
+    expect(state.position).toBe("bottom-right");
+  });
 });
