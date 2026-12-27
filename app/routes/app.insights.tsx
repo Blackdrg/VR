@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AppButton, AppSelect, type AppShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -10,9 +11,7 @@ import {
   AlertTriangle,
   BarChart3,
   CheckCircle2,
-  Copy,
   Download,
-  Pin,
   Sparkles,
   TrendingUp,
 } from "lucide-react";
@@ -408,20 +407,15 @@ export default function InsightsPage() {
             </div>
           </div>
           {data.products.length > 0 && (
-            <label style={{ fontSize: "12.5px", display: "inline-flex", alignItems: "center", gap: "8px", whiteSpace: "nowrap", flexShrink: 0 }}>
-              <span>Target Product for Patch:</span>
-              <select
+            <div style={{ minWidth: "220px" }}>
+              <AppSelect
+                shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+                label="Target Product for Patch"
                 value={selectedProductId}
-                onChange={(e) => setSelectedProductId(e.target.value)}
-                style={{ padding: "5px 8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", fontSize: "12.5px", maxWidth: "220px" }}
-              >
-                {data.products.map((p) => (
-                  <option key={p.id} value={p.shopifyProductId}>
-                    {p.title}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={(val) => setSelectedProductId(val)}
+                options={data.products.map((p) => ({ label: p.title, value: p.shopifyProductId }))}
+              />
+            </div>
           )}
         </div>
 
@@ -474,9 +468,11 @@ export default function InsightsPage() {
                   <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     {(() => {
                       const isPinned = Boolean(cluster.isPinned || optimisticPinned[cluster.theme]);
+                      const shell: AppShellMode = data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE";
                       return (
-                        <button
-                          type="button"
+                        <AppButton
+                          shell={shell}
+                          variant="secondary"
                           disabled={isPinned}
                           onClick={() => {
                             setOptimisticPinned((prev) => ({ ...prev, [cluster.theme]: true }));
@@ -491,51 +487,26 @@ export default function InsightsPage() {
                               { method: "POST" },
                             );
                           }}
-                          style={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "5px",
-                            padding: "6px 10px",
-                            borderRadius: "6px",
-                            border: isPinned ? "1px solid var(--p-color-text)" : "1px solid var(--p-color-border-strong)",
-                            background: isPinned ? "var(--p-color-bg-surface-success)" : "var(--p-color-bg-surface)",
-                            color: isPinned ? "var(--p-color-text-success)" : "var(--p-color-text)",
-                            fontSize: "12px",
-                            fontWeight: 600,
-                            cursor: isPinned ? "default" : "pointer",
-                          }}
                         >
-                          <Pin size={13} />
                           {isPinned ? "Pinned ✓" : "Pin as FAQ"}
-                        </button>
+                        </AppButton>
                       );
                     })()}
-                    <button
-                      type="button"
+                    <AppButton
+                      shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+                      variant="secondary"
                       onClick={() => {
                         navigator.clipboard?.writeText(cluster.pdpPatchSuggestion);
                         setCopiedTheme(cluster.theme);
                         setTimeout(() => setCopiedTheme(null), 1500);
                       }}
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "5px",
-                        padding: "6px 10px",
-                        borderRadius: "6px",
-                        border: "1px solid var(--p-color-border-strong)",
-                        background: "var(--p-color-bg-surface)",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        cursor: "pointer",
-                      }}
                     >
-                      <Copy size={13} />
                       {copiedTheme === cluster.theme ? "Copied" : "Copy PDP Patch"}
-                    </button>
+                    </AppButton>
                     {data.platform === "SHOPIFY" && selectedProductId && (
-                      <button
-                        type="button"
+                      <AppButton
+                        shell="SHOPIFY"
+                        variant="primary"
                         onClick={() =>
                           fetcher.submit(
                             {
@@ -546,23 +517,9 @@ export default function InsightsPage() {
                             { method: "POST" },
                           )
                         }
-                        style={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: "5px",
-                          padding: "6px 10px",
-                          borderRadius: "6px",
-                          border: "none",
-                          background: "var(--p-color-text)",
-                          color: "var(--p-color-bg-surface)",
-                          fontSize: "12px",
-                          fontWeight: 600,
-                          cursor: "pointer",
-                        }}
                       >
-                        <Sparkles size={13} />
                         1-Click Apply Patch
-                      </button>
+                      </AppButton>
                     )}
                   </div>
                 </div>
