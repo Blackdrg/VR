@@ -13,10 +13,7 @@ import {
   Bot,
   Check,
   CheckCircle2,
-  Loader2,
   Pin,
-  Play,
-  Save,
   Sparkles,
   Zap,
 } from "lucide-react";
