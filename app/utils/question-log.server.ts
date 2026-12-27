@@ -15,3 +15,10 @@ export function createQuestionLog(data: Prisma.QuestionLogUncheckedCreateInput) 
     },
   });
 }
+
+export function updateQuestionLogAnswer(id: string, shopId: string, answerText: string) {
+  return prisma.questionLog.updateMany({
+    where: { id, shopId },
+    data: { wasFallback: false, answerText: maskPii(answerText) },
+  });
+}

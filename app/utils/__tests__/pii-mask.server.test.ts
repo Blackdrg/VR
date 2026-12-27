@@ -38,20 +38,35 @@ describe("maskPii", () => {
     expect(maskPii(input)).toBe(input);
   });
 
-  it("enforces shared write points for QuestionLog and FaqCache", () => {
+  it("enforces shared write points for QuestionLog and FaqCache across app/ and scripts/", () => {
     const appDir = path.resolve(process.cwd(), "app");
-    const files = collectSourceFiles(appDir);
-    const allowedQuestionLog = path.resolve(appDir, "utils", "question-log.server.ts");
-    const allowedFaqCache = path.resolve(appDir, "services", "cache.server.ts");
+    const scriptsDir = path.resolve(process.cwd(), "scripts");
+    const files = [...collectSourceFiles(appDir), ...collectSourceFiles(scriptsDir)];
+    const allowedQuestionLog = new Set([
+      path.resolve(appDir, "utils", "question-log.server.ts"),
+      path.resolve(scriptsDir, "mask-existing-pii.ts"),
+    ]);
+    const allowedFaqCache = new Set([
+      path.resolve(appDir, "services", "cache.server.ts"),
+      path.resolve(scriptsDir, "mask-existing-pii.ts"),
+      path.resolve(scriptsDir, "redact-faq-cache-pii.ts"),
+    ]);
 
     const violations: string[] = [];
+    const writeRe =
+      /prisma\.(questionLog|faqCache)\.(create|createMany|update|updateMany|upsert)\b/g;
     for (const file of files) {
       const content = fs.readFileSync(file, "utf8");
-      if (file !== allowedQuestionLog && /prisma\.questionLog\.create\b/.test(content)) {
-        violations.push(`${path.relative(process.cwd(), file)}: direct prisma.questionLog.create`);
-      }
-      if (file !== allowedFaqCache && /prisma\.faqCache\.upsert\b/.test(content)) {
-        violations.push(`${path.relative(process.cwd(), file)}: direct prisma.faqCache.upsert`);
+      for (const match of content.matchAll(writeRe)) {
+        const model = match[1];
+        const allowed = model === "questionLog" ? allowedQuestionLog : allowedFaqCache;
+        if (allowed.has(file)) continue;
+        const snippet = content.slice(match.index ?? 0, (match.index ?? 0) + 300);
+        if (/(questionText|answerText|originalQuestion)\s*:/.test(snippet)) {
+          violations.push(
+            `${path.relative(process.cwd(), file)}: direct prisma.${model}.${match[2]} with text fields`,
+          );
+        }
       }
     }
     expect(violations).toEqual([]);
