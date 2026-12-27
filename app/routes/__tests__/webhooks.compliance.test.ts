@@ -149,7 +149,8 @@ describe("T08 & T09 compliance webhooks", () => {
       createdAt: Date;
     }> = [];
 
-    mocks.auditCreate.mockImplementation(async ({ data }: any) => {
+    mocks.auditCreate.mockImplementation(
+      async ({ data }: { data: { tenantId: string; action: string; resource: string; metadataJson: string } }) => {
       const record = {
         id: `req_${auditStore.length + 1}`,
         tenantId: data.tenantId,
@@ -161,15 +162,18 @@ describe("T08 & T09 compliance webhooks", () => {
       auditStore.push(record);
       return record;
     });
-    mocks.auditFindMany.mockImplementation(async ({ where }: any) =>
-      auditStore.filter((r) => r.tenantId === where.tenantId && r.action === where.action),
+    mocks.auditFindMany.mockImplementation(
+      async ({ where }: { where: { tenantId: string; action: string } }) =>
+        auditStore.filter((r) => r.tenantId === where.tenantId && r.action === where.action),
     );
-    mocks.auditFindFirst.mockImplementation(async ({ where }: any) =>
-      auditStore.find(
-        (r) => r.id === where.id && r.tenantId === where.tenantId && r.action === where.action,
-      ) ?? null,
+    mocks.auditFindFirst.mockImplementation(
+      async ({ where }: { where: { id: string; tenantId: string; action: string } }) =>
+        auditStore.find(
+          (r) => r.id === where.id && r.tenantId === where.tenantId && r.action === where.action,
+        ) ?? null,
     );
-    mocks.auditUpdate.mockImplementation(async ({ where, data }: any) => {
+    mocks.auditUpdate.mockImplementation(
+      async ({ where, data }: { where: { id: string }; data: { metadataJson: string } }) => {
       const idx = auditStore.findIndex((r) => r.id === where.id);
       if (idx >= 0) {
         auditStore[idx] = { ...auditStore[idx], metadataJson: data.metadataJson };
