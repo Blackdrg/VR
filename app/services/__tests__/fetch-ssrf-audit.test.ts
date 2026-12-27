@@ -45,7 +45,6 @@ describe("Server-side fetch SSRF audit", () => {
             arg.includes("redisUrl") ||
             arg.includes("slackUrl") ||
             arg.includes("SLACK_ALERTS_WEBHOOK_URL") ||
-            arg.includes("baseUrl") ||
             arg.includes("taskUrl") ||
             arg.includes("endpoint") ||
             arg.includes("BASE_URL") ||

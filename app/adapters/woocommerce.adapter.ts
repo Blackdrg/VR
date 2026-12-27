@@ -1,3 +1,4 @@
+import { safeFetchPublicUrl } from "../services/pdp-auditor.server";
 import { stripHtml } from "../utils/sanitize.server";
 import {
   lookupVariantInDb,
@@ -38,9 +39,9 @@ export class WooCommerceAdapter implements CommerceAdapter {
     let hasMore = true;
 
     while (hasMore) {
-      const res = await fetch(
+      const res = await safeFetchPublicUrl(
         `${baseUrl}/wp-json/wc/v3/products?per_page=50&page=${page}`,
-        { headers: { Authorization: `Basic ${auth}` } },
+        { httpsOnly: true, headers: { Authorization: `Basic ${auth}` } },
       );
       if (!res.ok) {
         return { syncedCount, allPagesSucceeded: false, supportEmail: null };

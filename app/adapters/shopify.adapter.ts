@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { safeFetchPublicUrl } from "../services/pdp-auditor.server";
 import { syncShopAndCatalog } from "../services/sync.server";
 import { normalizeProductGid, stripHtml } from "../utils/sanitize.server";
 import type {
@@ -145,7 +146,10 @@ export class ShopifyAdapter implements CommerceAdapter {
         : null;
     if (storefrontToken && items.length > 0) {
       try {
-        const res = await fetch(`${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`, {
+        const res = await safeFetchPublicUrl(
+          `${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`,
+          {
+            httpsOnly: true,
           method: "POST",
           headers: {
             "Content-Type": "application/json",
