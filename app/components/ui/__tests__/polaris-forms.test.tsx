@@ -87,4 +87,51 @@ describe("Polaris/Shopify-mode form primitives", () => {
     expect(uncheckedHtml).toContain("<s-checkbox");
     expect(uncheckedHtml).not.toContain('checked=""');
   });
+
+  it("invokes onChange for AppChoiceList (tone) and AppCheckbox (bypassCache) and produces expected FormData", () => {
+    let tone = "concise";
+    let bypassCache = false;
+
+    const choiceEl = AppChoiceList({
+      shell: "SHOPIFY",
+      label: "Assistant Tone",
+      name: "tone",
+      value: tone,
+      onChange: (val) => {
+        tone = val;
+      },
+      options: [
+        { label: "Concise", value: "concise" },
+        { label: "Friendly", value: "friendly" },
+      ],
+    });
+    // Simulate Polaris s-choice-list change event
+    (choiceEl.props as { onChange: (e: unknown) => void }).onChange({
+      target: { values: ["friendly"] },
+    });
+    expect(tone).toBe("friendly");
+
+    const checkboxEl = AppCheckbox({
+      shell: "SHOPIFY",
+      label: "Bypass cache",
+      name: "bypassCache",
+      checked: bypassCache,
+      onChange: (checked) => {
+        bypassCache = checked;
+      },
+    });
+    // Simulate Polaris s-checkbox change event
+    (checkboxEl.props as { onChange: (e: unknown) => void }).onChange({
+      target: { checked: true },
+    });
+    expect(bypassCache).toBe(true);
+
+    const submitted = new FormData();
+    submitted.set("intent", "testSandbox");
+    submitted.set("tone", tone);
+    if (bypassCache) submitted.set("bypassCache", "on");
+
+    expect(submitted.get("tone")).toBe("friendly");
+    expect(submitted.get("bypassCache")).toBe("on");
+  });
 });
