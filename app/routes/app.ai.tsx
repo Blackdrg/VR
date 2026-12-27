@@ -11,7 +11,6 @@ import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Bot,
-  Check,
   CheckCircle2,
   Pin,
   Sparkles,
