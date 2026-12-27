@@ -40,4 +40,57 @@ test.describe("Staging HTTPS Real-Page Flows", () => {
     });
     expect([400, 403]).toContain(res.status());
   });
+
+  test("complete standalone signup over HTTPS: /connect -> Mailpit magic link -> domain verify -> /app dashboard", async ({
+    page,
+    request,
+  }) => {
+    const email = `e2e-full-${Date.now()}@staging.local`;
+    await page.goto("/connect");
+    await page.fill('input[name="storeName"]', "E2E Full Flow Store");
+    await page.fill('input[name="ownerEmail"]', email);
+    await page.fill('input[name="storeUrl"]', "http://mocks:4010");
+    await page.click('button[type="submit"]');
+
+    await expect(page.locator("text=Verify your email")).toBeVisible({ timeout: 10_000 });
+    const verifyTokenText = (await page.locator("pre").first().innerText()).trim();
+    expect(verifyTokenText.length).toBeGreaterThan(10);
+
+    // Serve the domain verification token from the local mocks container
+    const setRes = await request.post("http://localhost:4010/__staging/set-verify-token", {
+      data: { token: verifyTokenText },
+    });
+    expect(setRes.ok()).toBe(true);
+
+    // Read the magic link from Mailpit's API
+    const mailRes = await request.get("http://localhost:8025/api/v1/messages");
+    expect(mailRes.ok()).toBe(true);
+    const mailJson = (await mailRes.json()) as {
+      messages: Array<{ ID: string; To: Array<{ Address: string }> }>;
+    };
+    const msg = mailJson.messages.find((m) =>
+      m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
+    );
+    expect(msg).toBeTruthy();
+    const fullMsgRes = await request.get(`http://localhost:8025/api/v1/message/${msg!.ID}`);
+    expect(fullMsgRes.ok()).toBe(true);
+    const fullMsg = (await fullMsgRes.json()) as { Text: string };
+    const match = fullMsg.Text.match(/https:\/\/localhost:8443\/auth\/magic\?[^\s]+/);
+    expect(match).not.toBeNull();
+
+    // Follow the magic link -> sets session cookie & redirects to /connect?pending=...
+    await page.goto(match![0]);
+    await expect(page.locator("text=Verify Domain & Complete Setup")).toBeVisible({
+      timeout: 10_000,
+    });
+
+    // Complete domain verification & account creation
+    await page.click("text=Verify Domain & Complete Setup");
+    await expect(page.locator("text=Connected!")).toBeVisible({ timeout: 10_000 });
+
+    // Navigate to /app dashboard
+    await page.goto("/app");
+    await expect(page).toHaveURL(/\/app/);
+    await expect(page.locator("body")).not.toContainText("Application Error");
+  });
 });

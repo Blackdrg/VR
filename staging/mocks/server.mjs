@@ -19,10 +19,27 @@ function json(res, status, data) {
   res.end(body);
 }
 
+let verifyToken = "";
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
   const path = url.pathname;
   const rawBody = await readBody(req);
+
+  if (path === "/__staging/set-verify-token" && req.method === "POST") {
+    try {
+      const parsed = JSON.parse(rawBody || "{}");
+      verifyToken = String(parsed.token || "");
+    } catch {
+      verifyToken = rawBody.trim();
+    }
+    return json(res, 200, { ok: true, verifyToken });
+  }
+
+  if (path === "/.well-known/gimik-verify.txt") {
+    res.writeHead(200, { "Content-Type": "text/plain" });
+    return res.end(verifyToken);
+  }
 
   if (path === "/health") {
     return json(res, 200, { ok: true, service: "gimik-staging-mocks" });

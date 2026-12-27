@@ -53,6 +53,8 @@ services:
 
   mocks:
     image: node:22-alpine
+    ports:
+      - "4010:4010"
     working_dir: /mocks
     volumes:
       - ./staging/mocks:/mocks:ro

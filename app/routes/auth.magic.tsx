@@ -9,12 +9,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return new Response("Missing magic link token.", { status: 400 });
   }
 
-  const result = await verifyMagicLinkAndCreateSession(token);
+  const pending = url.searchParams.get("pending") || "";
+  const result = await verifyMagicLinkAndCreateSession(token, {
+    allowPending: Boolean(pending),
+  });
   if (!result.ok) {
     return new Response(result.error, { status: 401 });
   }
 
-  const pending = url.searchParams.get("pending") || "";
   const target = result.publishableKey
     ? "/app"
     : pending
@@ -22,8 +24,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       : "/connect";
 
   return redirect(target, {
-    headers: {
-      "Set-Cookie": result.cookieHeader,
-    },
+    headers: result.cookieHeader
+      ? { "Set-Cookie": result.cookieHeader }
+      : undefined,
   });
 };
