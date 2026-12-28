@@ -185,3 +185,46 @@ jobs:
           status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/dev-login)
           test "$status" = "404"
           docker rm -f gimik-ci
+
+  staging-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start docker-compose.staging.yml from empty volumes
+        run: |
+          docker compose -f docker-compose.staging.yml --env-file .env.staging.example down -v
+          docker compose -f docker-compose.staging.yml --env-file .env.staging.example up -d --build
+      - name: Wait for staging HTTPS endpoint
+        run: |
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost:8443/health >/dev/null; then
+              echo "Staging is healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Staging failed to become healthy"
+          exit 1
+      - name: Run HTTPS browser specs
+        env:
+          PLAYWRIGHT_BASE_URL: https://localhost:8443
+          NODE_ENV: test
+        run: npx playwright test tests/e2e/staging-https.spec.ts tests/e2e/staging-security-gdpr.spec.ts
+      - name: Collect staging app logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.staging.yml --env-file .env.staging.example logs --no-color > staging-app-logs.txt
+      - name: Upload staging app logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-app-logs
+          path: staging-app-logs.txt
+      - name: Tear down staging compose
+        if: always()
+        run: docker compose -f docker-compose.staging.yml --env-file .env.staging.example down -v
