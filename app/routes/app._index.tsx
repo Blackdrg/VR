@@ -97,10 +97,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       orderBy: { createdAt: "desc" },
       take: 5000,
     }),
-    prisma.orderAttribution.aggregate({
-      where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
-      _sum: { totalPrice: true },
-    }),
+    typeof prisma.orderAttribution?.groupBy === "function"
+      ? prisma.orderAttribution.groupBy({
+          by: ["currencyCode"],
+          where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+          _sum: { totalPrice: true },
+        })
+      : prisma.orderAttribution.aggregate({
+          where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+          _sum: { totalPrice: true },
+        }),
     typeof prisma.orderAttribution?.count === "function"
       ? prisma.orderAttribution.count({ where: { shopId: shop.id } })
       : Promise.resolve(0),
@@ -176,8 +182,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   );
 
-  const attributedGmv = Number(orderAgg._sum?.totalPrice ?? 0);
   const currency = latestOrder?.currencyCode || "USD";
+  const attributedGmv = Array.isArray(orderAgg)
+    ? Number(
+        orderAgg.find((g) => g.currencyCode === currency)?._sum?.totalPrice ?? 0,
+      )
+    : Number(orderAgg._sum?.totalPrice ?? 0);
   const apiKey = process.env.SHOPIFY_API_KEY || "";
   const themeEditorUrl =
     platform === "SHOPIFY"

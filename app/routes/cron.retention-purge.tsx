@@ -78,15 +78,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     prisma.deadLetterJob.deleteMany({
       where: { resolvedAt: { lt: thirtyDaysAgo } },
     }),
-    prisma.auditLog.deleteMany({
-      where: {
-        createdAt: { lt: auditCutoff },
-        NOT: {
-          action: "CUSTOMERS_DATA_REQUEST",
-          metadataJson: { contains: '"status":"PENDING"' },
-        },
-      },
-    }),
+    typeof prisma.auditLog?.deleteMany === "function"
+      ? prisma.auditLog.deleteMany({
+          where: {
+            createdAt: { lt: auditCutoff },
+            NOT: {
+              action: "CUSTOMERS_DATA_REQUEST",
+              metadataJson: { contains: '"status":"PENDING"' },
+            },
+          },
+        })
+      : Promise.resolve({ count: 0 }),
   ]);
 
   const deferredBilling = await processDeferredSubscriptionChecks();
