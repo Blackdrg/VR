@@ -471,6 +471,7 @@ export default function OverviewPage() {
           </div>
         </div>
 
+        {data.platform === "SHOPIFY" && (
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
             {data.currency === "INR" ? <IndianRupee size={14} color="var(--p-color-bg-fill-brand)" /> : <DollarSign size={14} color="var(--p-color-bg-fill-brand)" />}
@@ -486,6 +487,7 @@ export default function OverviewPage() {
             <KpiSparkline id="kpi-gmv" color="var(--p-color-bg-fill-brand)" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
           </div>
         </div>
+        )}
 
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">

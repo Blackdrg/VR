@@ -41,6 +41,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prisma migrate deploy
+      - name: Test migration upgrade from launch-fixes
+        run: |
+          psql "postgresql://postgres:password@localhost:5434/gimik" -c "DROP DATABASE IF EXISTS gimik_upgrade_test; CREATE DATABASE gimik_upgrade_test;"
+          git fetch origin launch-fixes
+          git worktree add /tmp/launch-fixes-wt origin/launch-fixes
+          (cd /tmp/launch-fixes-wt && DATABASE_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" DIRECT_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" npx prisma migrate deploy)
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "INSERT INTO \"Shop\" (id, \"shopDomain\", \"planTier\", \"monthlyQuestionCap\", \"updatedAt\") VALUES ('upg_shop_1', 'upgrade-test.myshopify.com', 'PRO', 3000, NOW());"
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "INSERT INTO \"WebhookEvent\" (id, \"webhookId\", topic, \"shopDomain\") VALUES ('upg_wh_1', 'wh_upg_123', 'ORDERS_CREATE', 'upgrade-test.myshopify.com');"
+          DATABASE_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" DIRECT_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" npx prisma migrate deploy
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "SELECT id, \"webhookId\", status FROM \"WebhookEvent\" WHERE id = 'upg_wh_1';"
+          git worktree remove /tmp/launch-fixes-wt --force
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
