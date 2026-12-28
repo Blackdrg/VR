@@ -1,3 +1,5 @@
+import http from "node:http";
+import https from "node:https";
 import net from "node:net";
 
 export interface MonitorConfig {
@@ -59,14 +61,20 @@ export async function sendAlertEmail(
 }
 
 export async function checkUptime(appUrl: string): Promise<{ ok: boolean; status: number }> {
-  try {
-    const res = await fetch(`${appUrl.replace(/\/$/, "")}/health`, {
-      signal: AbortSignal.timeout(5000),
+  const target = `${appUrl.replace(/\/$/, "")}/health`;
+  const client = target.startsWith("https://") ? https : http;
+  return await new Promise((resolve) => {
+    const req = client.get(target, { timeout: 5000, rejectUnauthorized: false }, (res) => {
+      res.resume();
+      const status = res.statusCode ?? 0;
+      resolve({ ok: status >= 200 && status < 300, status });
     });
-    return { ok: res.ok, status: res.status };
-  } catch {
-    return { ok: false, status: 0 };
-  }
+    req.on("timeout", () => {
+      req.destroy();
+      resolve({ ok: false, status: 0 });
+    });
+    req.on("error", () => resolve({ ok: false, status: 0 }));
+  });
 }
 
 export async function runMonitorCycle(
