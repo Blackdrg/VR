@@ -1,7 +1,10 @@
-# Agent Progress
+# Agent Progress (`launch-docker` / PR #33)
 
-- **Branch**: `launch-docker` (PR #33)
-- **Stage 1**: DONE — Docker Compose (`down -v`, `up -d --build` with `--env-file .env.staging.example`) healthy; `typecheck`, `lint`, `build` passed; `npm test` (98 files, 342 tests) passed; Playwright E2E passed (24/25 local + 6/6 `staging-https.spec.ts` over `https://localhost:8443` including forged `X-Forwarded-Host` test); `PendingCheckout` table verified.
-- **Stage 2**: DONE — All 6 code items mapped to passing tests; `npm audit --omit=dev` listed (7 vulnerabilities: 2 moderate, 5 high); Polaris checked on `shopify.dev` (strongly recommended, not hard-mandated for standard App Store submission; PR #32 screens deferred).
-- **Stage 3**: DONE — `scripts/monitor.ts` implemented for uptime, app errors, failed jobs/cron runs, and AI spend vs budget; 4 `[ALERT]` and 4 `[RECOVERY]` emails verified in Mailpit with no customer data or secrets.
-- **Stage 4**: DONE — `scripts/db-backup.ts` (AES-256-GCM encrypted backups with retention) and `docs/RESTORE_RUNBOOK.md` implemented; backup, restore to `gimik_restore_test`, wrong-key rejection, and failed-backup Mailpit alert verified.
+1. **AI Evals**: `NEEDS_OWNER` — `GEMINI_API_KEY` and `GEMINI_EVAL_API_KEY` are not configured locally or in GitHub secrets (`tests/evals/ai.eval.test.ts` discovered, 9 tests).
+2. **Shopify Dev Store**: `NEEDS_OWNER` — `shopify.app.dev-docker.toml` and `.env.shopify-dev` do not exist yet; see `docs/SHOPIFY_DEV_TEST.md`.
+3. **Providers & Feature Flags**: `DONE` — Email (Mailpit) verified; Stripe, Razorpay, WooCommerce, BigCommerce, WhatsApp off-switches verified in `app/services/__tests__/provider-feature-flags.test.ts` and `app/services/__tests__/payment-gateways.server.test.ts`.
+4. **Local Load Test**: `DONE` — `npm run test:stress:local` (`STRESS_MOCK_EXTERNAL=1`) passed up to 5,000 stores (concurrency 100, 230.5 RPS, 0% errors, 0 P2024, RSS 290->294 MB).
+5. **Production Prep**: `DONE` — Documented in `docs/PROD_PREP.md` (env validation, URLs, scheduled jobs, external monitoring, off-server backups).
+6. **Business Launch Kit**: `DONE` — Documented in `docs/BUSINESS_LAUNCH_KIT.md` (`[LAWYER]` legal drafts, `[OWNER]` store listing, screenshots, demo script, reviewer steps).
+7. **Review & Merge Prep**: `DONE` — Updated `docs/REVIEW_HANDOFF.md` with stale PRs list, merge order, and rollback steps.
+8. **Pilot Kit**: `DONE` — Documented in `docs/PILOT_KIT.md` (onboarding checklist, feedback form, success measures).
