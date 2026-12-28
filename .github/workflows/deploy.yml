@@ -80,7 +80,16 @@ jobs:
         env:
           RUN_AI_EVALS: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_EVAL_API_KEY }}
-        run: npx vitest run tests/evals/
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "SKIPPED: GEMINI_EVAL_API_KEY is not set on pull_request." | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            echo "ERROR: GEMINI_EVAL_API_KEY is required on main." >&2
+            exit 1
+          fi
+          npx vitest run tests/evals/
 
   deploy:
     needs: verify
