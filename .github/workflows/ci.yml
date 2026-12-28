@@ -43,7 +43,7 @@ jobs:
       - run: npx prisma migrate deploy
       - name: Test migration upgrade from launch-fixes
         run: |
-          psql "postgresql://postgres:password@localhost:5434/gimik" -c "DROP DATABASE IF EXISTS gimik_upgrade_test; CREATE DATABASE gimik_upgrade_test;"
+          psql "postgresql://postgres:password@localhost:5434/gimik" -c "DROP DATABASE IF EXISTS gimik_upgrade_test;" -c "CREATE DATABASE gimik_upgrade_test;"
           git fetch origin launch-fixes
           git worktree add /tmp/launch-fixes-wt origin/launch-fixes
           (cd /tmp/launch-fixes-wt && DATABASE_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" DIRECT_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" npx prisma migrate deploy)
