@@ -10,6 +10,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { isWidgetDisabledForShop } from "../utils/widget-enabled.server";
 import { createQuestionLog } from "../utils/question-log.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 
@@ -171,6 +172,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const shop = quota.shop;
+  if (await isWidgetDisabledForShop(shop)) {
+    return new Response(JSON.stringify({ error: "Widget is disabled for this store." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const shopifyProductId = normalizeProductGid(String(rawProductId));
   const selectedVariantId = normalizeVariantNumericId(body.variantId);
   const locale = typeof body.locale === "string" ? body.locale : null;

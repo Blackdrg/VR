@@ -28,6 +28,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { isWidgetDisabledForShop } from "../utils/widget-enabled.server";
 import { createQuestionLog } from "../utils/question-log.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 import {
@@ -95,6 +96,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const { tenant } = auth;
   const shop = tenant.shop;
+  if (await isWidgetDisabledForShop(shop)) {
+    return new Response(JSON.stringify({ error: "Widget is disabled for this store." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (!shop) {
     return new Response(JSON.stringify({ error: "Store catalog not connected." }), {
       status: 404,

@@ -53,7 +53,7 @@ describe("webhooks.compliance CUSTOMERS_DATA_REQUEST", () => {
     expect(res.status).toBe(200);
     expect(mocks.sendEmail).toHaveBeenCalledTimes(1);
     const emailArg = mocks.sendEmail.mock.calls[0][0];
-    expect(emailArg.to).toBe("owner@store.test");
+    expect(emailArg.to).toEqual(["owner@store.test"]);
     expect(emailArg.subject).toContain("30-day deadline");
     expect(emailArg.text).not.toContain("secret.customer@example.com");
     expect(emailArg.text).not.toContain("+15551234567");
