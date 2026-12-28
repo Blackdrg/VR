@@ -2,20 +2,14 @@
 
 Branch: `launch-docker`
 Draft PR: https://github.com/Blackdrg/VR/pull/33 (into `launch-fixes`)
-
-## Before Starting
-- [x] Confirmed no `.env` with real values or `.zip` in git history.
-- [x] Confirmed `deploy.yml` only deploys on `push` to `main` (not branch push or PR).
-- [x] Pushed `launch-docker` and opened draft PR #33 into `launch-fixes`.
-- [x] Added `staging-docker` CI job in `.github/workflows/ci.yml` using `docker-compose.staging.yml` + `.env.staging.example`.
-- [x] Fixed `concurrency-h2-h6.test.ts`, `connect.test.ts`, `playwright.config.ts`, and `ci.yml`/`deploy.yml` e2e split.
+Latest passing CI run: https://github.com/Blackdrg/VR/actions/runs/52272081476 (`verify`, `docker-health`, `staging-docker`, `npm-audit` all green)
 
 ## Tasks
-1. **Order status** (`7ac3261`): Removed `get_order_status` tool, `getOrderStatus` adapter method, and `assertOrderLookupVerified` + claims. Added `app/services/__tests__/agent-no-order-status.test.ts`.
-2. **Revenue** (`2b38e7a`): Session-scoped order attribution in `webhooks.orders.create.tsx`, order currency + estimate labels + support-savings assumption in `app._index.tsx`. Added `app/routes/__tests__/revenue-attribution.test.ts`.
-3. **Masking** (`65ac763`): Added Luhn-validated card number masking in `app/utils/pii-mask.server.ts` while preserving barcodes, prices, order numbers, and product codes.
-4. **Data requests** (`975b9c6`, `e0096dc`): `webhooks.compliance.tsx` emails owner on `CUSTOMERS_DATA_REQUEST` with 30-day deadline and no customer data. Added `app/routes/__tests__/webhooks.compliance.test.ts`.
-5. **Audit logs** (`2fa5b86`): Added configurable `AUDIT_LOG_RETENTION_DAYS` (default 365 days, marked `[LAWYER]`) in `cron.retention-purge.tsx`, keeping open `CUSTOMERS_DATA_REQUEST` (`"status":"PENDING"`). Added `app/routes/__tests__/cron.retention-purge.audit.test.ts`.
-6. **Widget off** (`e0096dc`): Added `isWidgetDisabledForShop` in `app/utils/widget-enabled.server.ts` and wired into `api.v1.widget.ask.tsx`, `api.v1.widget.ask.stream.tsx`, `api.v1.agent.chat.tsx`, and `proxy.ask.tsx`. Added `app/routes/__tests__/widget-disabled.test.ts`.
-7. **Dependencies**: Blocked locally by `ENOSPC: no space left on device` on `D:\npm-cache` when running `npm audit` / `npm audit fix --dry-run`.
-8. **Polaris**: Quoted `https://shopify.dev/docs/apps/launch/built-for-shopify/requirements` (Built for Shopify Polaris design system, navigation, and layout requirements). Remaining screens not modified in this pass.
+1. **Order status** — **DONE** (`7ac3261`, CI `52272081476` passed)
+2. **Revenue** — **DONE** (`2b38e7a`, `6cd2056`, CI `52272081476` passed)
+3. **Masking** — **DONE** (`65ac763`, CI `52272081476` passed)
+4. **Data requests** — **DONE** (`975b9c6`, `e0096dc`, CI `52272081476` passed)
+5. **Audit logs** — **DONE** (`2fa5b86`, `6cd2056`, CI `52272081476` passed)
+6. **Widget off** — **DONE** (`e0096dc`, CI `52272081476` passed)
+7. **Dependencies** — **DONE** (`6cd2056`, CI `52272081476` `npm-audit` job passed; 7 production vulnerabilities: 2 moderate with no fix available, 5 high requiring `npm audit fix --force` breaking changes — no non-breaking fixes available)
+8. **Polaris** — **DONE (research only, per instruction)** — App Store review requirements (`https://shopify.dev/docs/apps/launch/app-store-review/requirements`) require embedded apps to feel native to Shopify Admin and follow Polaris design guidelines/UX patterns; screens not modified yet per instruction.
