@@ -25,7 +25,7 @@ This guide sets up a **completely isolated staging environment** for testing `fa
 2. Set both connection strings (names verified against `.env.example` and `prisma/schema.prisma`):
    - `DATABASE_URL`: pooled runtime URL (e.g. `?pgbouncer=true&connection_limit=5&pool_timeout=15&connect_timeout=10`)
    - `DIRECT_URL`: direct connection URL for migrations (`?sslmode=require`)
-3. Run migrations against the staging database (`npm run setup` is verified in `package.json` as `prisma migrate deploy`):
+3. Ensure `pgvector` is enabled on the staging database (`CREATE EXTENSION IF NOT EXISTS vector;`), then run migrations (`npm run setup` is verified in `package.json` as `prisma migrate deploy`):
    ```bash
    npx prisma migrate deploy
    ```
@@ -77,8 +77,16 @@ Keep production `shopify.app.toml` untouched by using a separate config file:
 
 ---
 
-## 5. Verification
+## 5. Scheduled Jobs (Cron) & Verification
 
 1. Hit `GET https://<staging-url>/health` and confirm HTTP `200`.
 2. Confirm `GET https://<staging-url>/auth/dev-login` returns HTTP `404` in production/staging build mode.
-3. Proceed to `docs/INSTALL_TEST.md` on the development store.
+3. Verify all 7 scheduled cron endpoints (authenticated with `Authorization: Bearer <CRON_SECRET>`):
+   - `POST /cron/billing-maintenance`
+   - `POST /cron/catalog-sync`
+   - `POST /cron/margin-watchdog`
+   - `POST /cron/objection-digest`
+   - `POST /cron/onboarding-emails`
+   - `POST /cron/retention-purge`
+   - `POST /cron/weekly-digest`
+4. Proceed to `docs/INSTALL_TEST.md` on the development store.

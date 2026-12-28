@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ConfirmDialog } from "../components/ui";
+import { AppButton, AppSelect, AppTextArea, AppTextField, ConfirmDialog } from "../components/ui";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -859,38 +859,32 @@ export default function KnowledgeAndAiPage() {
               </p>
               <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <input type="hidden" name="intent" value="ingestSizeChart" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Chart Title
-                  <input
-                    type="text"
-                    name="sizeChartTitle"
-                    defaultValue="Storewide Size Guide"
-                    required
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Product (optional)
-                  <select name="productId" style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
-                    <option value="">Storewide (All Products)</option>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.title}</option>
-                    ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Measurements
-                  <textarea
-                    name="sizeChartContent"
-                    rows={3}
-                    required
-                    placeholder="S: Chest 36-38in | M: Chest 39-41in | L: Chest 42-44in"
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <AppTextField
+                  shell="SHOPIFY"
+                  label="Chart Title"
+                  name="sizeChartTitle"
+                  defaultValue="Storewide Size Guide"
+                  required
+                />
+                <AppSelect
+                  shell="SHOPIFY"
+                  label="Product (optional)"
+                  name="productId"
+                  options={[
+                    { label: "Storewide (All Products)", value: "" },
+                    ...data.products.map((p) => ({ label: p.title, value: p.id })),
+                  ]}
+                />
+                <AppTextArea
+                  shell="SHOPIFY"
+                  label="Measurements"
+                  name="sizeChartContent"
+                  rows={3}
+                  placeholder="S: Chest 36-38in | M: Chest 39-41in | L: Chest 42-44in"
+                />
+                <AppButton shell="SHOPIFY" type="submit" variant="primary">
                   Save Size Chart
-                </button>
+                </AppButton>
               </fetcher.Form>
             </section>
 
@@ -904,27 +898,22 @@ export default function KnowledgeAndAiPage() {
               </p>
               <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
                 <input type="hidden" name="intent" value="ingestLoox" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Product
-                  <select name="productId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.title}</option>
-                    ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Loox Reviews Text / CSV
-                  <textarea
-                    name="looxReviewsText"
-                    rows={3}
-                    required
-                    placeholder="Paste customer review text or CSV rows..."
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <AppSelect
+                  shell="SHOPIFY"
+                  label="Product"
+                  name="productId"
+                  options={data.products.map((p) => ({ label: p.title, value: p.id }))}
+                />
+                <AppTextArea
+                  shell="SHOPIFY"
+                  label="Loox Reviews Text / CSV"
+                  name="looxReviewsText"
+                  rows={3}
+                  placeholder="Paste customer review text or CSV rows..."
+                />
+                <AppButton shell="SHOPIFY" type="submit" variant="primary">
                   Import Loox Reviews
-                </button>
+                </AppButton>
               </fetcher.Form>
             </section>
           </div>

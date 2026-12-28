@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { AppButton, AppCheckbox, AppTextArea } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -11,7 +12,6 @@ import {
   Download,
   Inbox,
   MessageCircle,
-  Pin,
   PinOff,
   Search,
   Sparkles,
@@ -525,52 +525,30 @@ export default function InboxPage() {
                   <input type="hidden" name="logId" value={selectedLog.id} />
                   <input type="hidden" name="shopifyProductId" value={selectedLog.shopifyProductId} />
                   <input type="hidden" name="question" value={selectedLog.questionText} />
-                  <label style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
-                    Pin / Override Answer
-                    <textarea
-                      name="answer"
-                      rows={4}
-                      value={replyDraft}
-                      onChange={(e) => setReplyDraft(e.target.value)}
-                      placeholder="Write the exact verified answer shoppers should receive..."
-                      required
-                      style={{
-                        width: "100%",
-                        marginTop: "6px",
-                        padding: "10px",
-                        borderRadius: "8px",
-                        border: "1px solid var(--p-color-border-strong)",
-                        fontSize: "13.5px",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--p-color-text)" }}>
-                    <input type="checkbox" name="appendRule" />
-                    Append this rule to Custom Store Instructions
-                  </label>
-                  <button
+                  <AppTextArea
+                    shell="SHOPIFY"
+                    label="Pin / Override Answer"
+                    name="answer"
+                    rows={4}
+                    value={replyDraft}
+                    onChange={(val) => setReplyDraft(val)}
+                    placeholder="Write the exact verified answer shoppers should receive..."
+                  />
+                  <AppCheckbox
+                    shell="SHOPIFY"
+                    label="Append this rule to Custom Store Instructions"
+                    name="appendRule"
+                    checked={false}
+                    onChange={() => {}}
+                  />
+                  <AppButton
+                    shell="SHOPIFY"
                     type="submit"
+                    variant="primary"
                     disabled={fetcher.state !== "idle"}
-                    style={{
-                      alignSelf: "flex-start",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "9px 14px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: "var(--p-color-text)",
-                      color: "var(--p-color-bg-surface)",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      cursor: fetcher.state !== "idle" ? "wait" : "pointer",
-                      opacity: fetcher.state !== "idle" ? 0.7 : 1,
-                    }}
                   >
-                    <Pin size={14} />
                     {fetcher.state !== "idle" ? "Pinning..." : "Pin Answer Live"}
-                  </button>
+                  </AppButton>
                 </fetcher.Form>
               </div>
             )}
