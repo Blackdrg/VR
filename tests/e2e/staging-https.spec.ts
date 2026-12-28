@@ -63,14 +63,19 @@ test.describe("Staging HTTPS Real-Page Flows", () => {
     expect(setRes.ok()).toBe(true);
 
     // Read the magic link from Mailpit's API
-    const mailRes = await request.get("http://localhost:8025/api/v1/messages");
-    expect(mailRes.ok()).toBe(true);
-    const mailJson = (await mailRes.json()) as {
-      messages: Array<{ ID: string; To: Array<{ Address: string }> }>;
-    };
-    const msg = mailJson.messages.find((m) =>
-      m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
-    );
+    let msg: { ID: string; To: Array<{ Address: string }> } | undefined;
+    for (let i = 0; i < 10; i++) {
+      const mailRes = await request.get("http://localhost:8025/api/v1/messages");
+      expect(mailRes.ok()).toBe(true);
+      const mailJson = (await mailRes.json()) as {
+        messages: Array<{ ID: string; To: Array<{ Address: string }> }>;
+      };
+      msg = mailJson.messages.find((m) =>
+        m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
+      );
+      if (msg) break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
     expect(msg).toBeTruthy();
     const fullMsgRes = await request.get(`http://localhost:8025/api/v1/message/${msg!.ID}`);
     expect(fullMsgRes.ok()).toBe(true);
@@ -100,5 +105,47 @@ test.describe("Staging HTTPS Real-Page Flows", () => {
     await page.goto("/app");
     await expect(page).toHaveURL(/\/app/);
     await expect(page.locator("body")).not.toContainText("Application Error");
+  });
+
+  test("ignores forged X-Forwarded-Host on /connect and sends canonical APP_URL magic link to Mailpit", async ({
+    request,
+  }) => {
+    const email = `e2e-xfh-${Date.now()}@staging.local`;
+    const formData = new URLSearchParams({
+      storeName: "Forged Host Test Store",
+      ownerEmail: email,
+      storeUrl: "https://e2e-xfh.example.com",
+    });
+
+    const res = await request.post("/connect", {
+      headers: {
+        Origin: "https://localhost:8443",
+        "X-Forwarded-Host": "evil.attacker.example",
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      data: formData.toString(),
+    });
+    expect(res.ok()).toBe(true);
+
+    let msg: { ID: string; To: Array<{ Address: string }> } | undefined;
+    for (let i = 0; i < 10; i++) {
+      const mailRes = await request.get("http://localhost:8025/api/v1/messages");
+      expect(mailRes.ok()).toBe(true);
+      const mailJson = (await mailRes.json()) as {
+        messages: Array<{ ID: string; To: Array<{ Address: string }> }>;
+      };
+      msg = mailJson.messages.find((m) =>
+        m.To.some((t) => t.Address.toLowerCase() === email.toLowerCase()),
+      );
+      if (msg) break;
+      await new Promise((r) => setTimeout(r, 300));
+    }
+    expect(msg).toBeTruthy();
+
+    const fullMsgRes = await request.get(`http://localhost:8025/api/v1/message/${msg!.ID}`);
+    expect(fullMsgRes.ok()).toBe(true);
+    const fullMsg = (await fullMsgRes.json()) as { Text: string };
+    expect(fullMsg.Text).not.toContain("evil.attacker.example");
+    expect(fullMsg.Text).toMatch(/https:\/\/localhost:8443\/auth\/magic\?[^\s]+/);
   });
 });
