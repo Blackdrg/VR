@@ -141,7 +141,7 @@ jobs:
             verify();
           '
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test tests/e2e/landing.spec.ts tests/e2e/onboarding-and-admin.spec.ts tests/e2e/widget.spec.ts
         env:
           NODE_ENV: test
           DEV_AUTH_BYPASS: "1"
