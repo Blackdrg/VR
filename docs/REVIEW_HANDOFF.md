@@ -33,7 +33,9 @@ PLAYWRIGHT_BASE_URL="https://localhost:8443" npx playwright test tests/e2e/stagi
 - **Dependabot PRs (#1, #2, #4, #5, #7, #8, #10, #12, #13, #18, #19, #20, #21, #23, #26, #27)**: Dependency bumps; evaluate after PR #33 merges.
 
 ## Merge Order & Rollback Steps
-1. **Merge Order**: Merge PR #33 (`launch-docker`) -> `main` only after `GEMINI_API_KEY` / `GEMINI_EVAL_API_KEY` evals pass twice and Shopify dev store checklist passes.
+1. **Merge Order**:
+   - First, merge **PR #33 (`launch-docker`)** into **`launch-fixes`**.
+   - Second, merge **PR #28 (`launch-fixes`)** into **`main`** (which triggers production deployment), only after `GEMINI_API_KEY` / `GEMINI_EVAL_API_KEY` evals pass twice and the Shopify dev store checklist passes.
 2. **Rollback Steps**:
    - Revert the merge commit on `main` (`git revert -m 1 <merge-sha>`) and redeploy previous Cloud Run revision (`gcloud run services update-traffic --to-revisions=<prev>=100`).
    - If a DB migration must be rolled back, restore from the latest encrypted backup per `docs/RESTORE_RUNBOOK.md`.

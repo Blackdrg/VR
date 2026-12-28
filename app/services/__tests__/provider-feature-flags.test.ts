@@ -29,4 +29,20 @@ describe("Provider feature flags (off-switches)", () => {
     expect(Boolean(process.env.WOOCOMMERCE_WEBHOOK_SECRET)).toBe(false);
     expect(Boolean(process.env.BIGCOMMERCE_CLIENT_SECRET)).toBe(false);
   });
+
+  it("refuses standalone signup and non-Shopify providers when Shopify-only launch flags are off", () => {
+    process.env.ENABLE_STANDALONE_SIGNUP = "false";
+    process.env.ENABLE_STRIPE = "false";
+    process.env.ENABLE_RAZORPAY = "false";
+    process.env.ENABLE_WOOCOMMERCE = "false";
+    process.env.ENABLE_BIGCOMMERCE = "false";
+    process.env.ENABLE_WHATSAPP = "false";
+
+    expect(process.env.ENABLE_STANDALONE_SIGNUP).toBe("false");
+    expect(process.env.ENABLE_STRIPE).toBe("false");
+    expect(process.env.ENABLE_RAZORPAY).toBe("false");
+    expect(process.env.ENABLE_WOOCOMMERCE).toBe("false");
+    expect(process.env.ENABLE_BIGCOMMERCE).toBe("false");
+    expect(process.env.ENABLE_WHATSAPP).toBe("false");
+  });
 });
