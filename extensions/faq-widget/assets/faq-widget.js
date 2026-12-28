@@ -359,11 +359,23 @@
                     fetch("/cart/add.js", {
                       method: "POST",
                       headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({ id: Number(alt.variantId), quantity: 1 }),
+                      body: JSON.stringify({
+                        id: Number(alt.variantId),
+                        quantity: 1,
+                        properties: { _gimik_session_id: (window.sessionStorage && (sessionStorage.getItem("gimik_session_id") || (function () { var id = "gs_" + Math.random().toString(36).slice(2, 12); sessionStorage.setItem("gimik_session_id", id); return id; })())) || "gs_anon" },
+                      }),
                     })
                       .then(function (r) {
                         if (r.ok) {
                           atcBtn.textContent = "Added to Cart ✓";
+                          var sid = window.sessionStorage && sessionStorage.getItem("gimik_session_id");
+                          if (sid) {
+                            fetch("/cart/update.js", {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ attributes: { gimik_session_id: sid } }),
+                            }).catch(function () {});
+                          }
                         } else if (alt.url) {
                           window.location.href = alt.url;
                         }

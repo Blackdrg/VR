@@ -72,4 +72,46 @@ describe("webhooks.orders.create session-scoped attribution", () => {
       }),
     );
   });
+
+  it("handles a real Shopify orders/create payload shape", async () => {
+    mocks.webhookAuth.mockResolvedValue({
+      shop: "test.myshopify.com",
+      topic: "ORDERS_CREATE",
+      payload: {
+        id: 5678901234,
+        name: "#1042",
+        order_number: 1042,
+        total_price: "149.99",
+        currency: "INR",
+        financial_status: "paid",
+        note_attributes: [{ name: "gimik_session_id", value: "gs_real_session_1" }],
+        line_items: [
+          {
+            id: 99887766,
+            product_id: 1,
+            variant_id: 223344,
+            title: "Trail Jacket",
+            quantity: 1,
+            price: "149.99",
+          },
+        ],
+      },
+    });
+    const res = await action({
+      request: new Request("https://app.test/webhooks/orders/create", { method: "POST" }),
+      params: {},
+      context: {},
+    } as never);
+    expect(res.status).toBe(200);
+    expect(mocks.orderUpsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          externalOrderId: "5678901234",
+          orderNumber: "#1042",
+          totalPrice: 149.99,
+          currencyCode: "INR",
+        }),
+      }),
+    );
+  });
 });
