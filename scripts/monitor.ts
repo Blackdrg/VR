@@ -146,6 +146,7 @@ export async function runMonitorCycle(
 if (process.argv[1]?.endsWith("monitor.ts")) {
   const cfg = getMonitorConfig();
   const mode = process.argv.includes("--demo-alerts-and-recovery");
+  const daemonTick = process.argv.includes("--daemon-tick");
   if (mode) {
     const alertRes = await runMonitorCycle(cfg, {
       uptimeOk: false,
@@ -160,6 +161,25 @@ if (process.argv[1]?.endsWith("monitor.ts")) {
       aiSpendUsd: 12.5,
     });
     console.log(JSON.stringify({ alertRes, recRes }, null, 2));
+  } else if (daemonTick) {
+    const fs = await import("node:fs");
+    const stateFile = "/tmp/monitor-state.json";
+    let prevDown = false;
+    try {
+      prevDown = JSON.parse(fs.readFileSync(stateFile, "utf8")).down === true;
+    } catch {}
+    const up = await checkUptime(cfg.appUrl);
+    if (!up.ok && !prevDown) {
+      await sendAlertEmail(cfg, "[ALERT] Uptime check failed", `Service health check failed with status=${up.status}.`);
+      fs.writeFileSync(stateFile, JSON.stringify({ down: true }));
+      console.log(JSON.stringify({ ts: new Date().toISOString(), event: "alert_sent", status: up.status }));
+    } else if (up.ok && prevDown) {
+      await sendAlertEmail(cfg, "[RECOVERY] Uptime check recovered", `Service health check recovered with status=${up.status}.`);
+      fs.writeFileSync(stateFile, JSON.stringify({ down: false }));
+      console.log(JSON.stringify({ ts: new Date().toISOString(), event: "recovery_sent", status: up.status }));
+    } else {
+      console.log(JSON.stringify({ ts: new Date().toISOString(), event: "tick_ok", up: up.ok, status: up.status }));
+    }
   } else {
     const res = await runMonitorCycle(cfg);
     console.log(JSON.stringify(res, null, 2));

@@ -159,9 +159,43 @@ services:
         condition: service_started
     restart: "no"
 
+  monitor:
+    image: node:22-alpine
+    restart: unless-stopped
+    env_file:
+      - .env.staging.example
+    environment:
+      MONITOR_APP_URL: http://app:8080
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MONITOR_INTERVAL_SECONDS: "10"
+    volumes:
+      - ./scripts/monitor.ts:/app/monitor.ts:ro
+    entrypoint: ["/bin/sh", "-c", "while true; do node --experimental-strip-types /app/monitor.ts --daemon-tick; sleep $${MONITOR_INTERVAL_SECONDS:-10}; done"]
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  backup:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    env_file:
+      - .env.staging.example
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD:-gimik_staging_pass}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-staging-backup-key-not-for-prod}
+      BACKUP_INTERVAL_SECONDS: "15"
+    volumes:
+      - staging_backups:/backups
+    entrypoint: ["/bin/sh", "-c", "while true; do f=/backups/backup-$$(date -u +%Y%m%dT%H%M%SZ).sql.enc; pg_dump -h postgres -U \"$$POSTGRES_USER\" \"$$POSTGRES_DB\" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:BACKUP_ENCRYPTION_KEY -out \"$$f\" && echo \"backup_ok: $$f\"; find /backups -name 'backup-*.sql.enc' -mtime +7 -delete; sleep $${BACKUP_INTERVAL_SECONDS:-15}; done"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   staging_pgdata:
   staging_caddy_data:
   staging_caddy_config:
   staging_wp_db:
   staging_wp_html:
+  staging_backups:
