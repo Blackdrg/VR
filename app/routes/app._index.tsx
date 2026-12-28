@@ -464,15 +464,14 @@ export default function OverviewPage() {
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
             {data.currency === "INR" ? <IndianRupee size={14} color="var(--p-color-bg-fill-brand)" /> : <DollarSign size={14} color="var(--p-color-bg-fill-brand)" />}
-            <span>Attributed GMV (30d)</span>
+            <span>Estimated Attributed GMV (30d)</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
             <div>
               <div className="gimik-kpi-value">
-                {data.currency === "INR" ? "₹" : "$"}
-                {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {data.currency} {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <div className="gimik-kpi-sub">Revenue from Q&amp;A-assisted orders</div>
+              <div className="gimik-kpi-sub">Estimate from session-matched Q&amp;A orders ({data.currency}). Support savings assume $4.50/deflected ticket.</div>
             </div>
             <KpiSparkline id="kpi-gmv" color="var(--p-color-bg-fill-brand)" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
           </div>

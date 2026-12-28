@@ -26,10 +26,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     order_number?: string | number;
     total_price?: string;
     currency?: string;
+    cart_token?: string;
+    note_attributes?: Array<{ name?: string; value?: string }>;
     line_items?: Array<{ product_id?: string | number }>;
   };
 
   if (!order.id) {
+    return new Response(null, { status: 200 });
+  }
+
+  const sessionAttr = order.note_attributes?.find(
+    (a) => a.name === "gimik_session_id" || a.name === "session_id",
+  )?.value;
+  const shopperSessionId = (sessionAttr || order.cart_token || "").trim();
+  if (!shopperSessionId) {
+    // Only attribute orders to the specific shopper session that asked about the product.
     return new Response(null, { status: 200 });
   }
 
