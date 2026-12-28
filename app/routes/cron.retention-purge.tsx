@@ -63,7 +63,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const thirtyDaysAgo = new Date(Date.now() - 30 * 86_400_000);
-  await Promise.all([
+  // [LAWYER] Default 365-day audit log retention; configurable via AUDIT_LOG_RETENTION_DAYS.
+  const auditRetentionDays = Math.max(
+    1,
+    Number(process.env.AUDIT_LOG_RETENTION_DAYS || 365) || 365,
+  );
+  const auditCutoff = new Date(Date.now() - auditRetentionDays * 86_400_000);
+
+  const [, , , auditRes] = await Promise.all([
     prisma.authSession.deleteMany({ where: { expiresAt: { lt: new Date() } } }),
     prisma.magicLinkToken.deleteMany({
       where: { expiresAt: { lt: new Date() } },
@@ -71,12 +78,29 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     prisma.deadLetterJob.deleteMany({
       where: { resolvedAt: { lt: thirtyDaysAgo } },
     }),
+    prisma.auditLog.deleteMany({
+      where: {
+        createdAt: { lt: auditCutoff },
+        NOT: {
+          action: "CUSTOMERS_DATA_REQUEST",
+          metadataJson: { contains: '"status":"PENDING"' },
+        },
+      },
+    }),
   ]);
 
   const deferredBilling = await processDeferredSubscriptionChecks();
 
   return new Response(
-    JSON.stringify({ ok: true, purgedMessages, purgedQuestionLogs, purgedAtc, purgedCache, deferredBilling }),
+    JSON.stringify({
+      ok: true,
+      purgedMessages,
+      purgedQuestionLogs,
+      purgedAtc,
+      purgedCache,
+      purgedAuditLogs: auditRes.count,
+      deferredBilling,
+    }),
     {
       status: 200,
       headers: { "Content-Type": "application/json" },
