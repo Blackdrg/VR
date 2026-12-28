@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import prisma from "../../db.server";
 import { createStripeCheckoutSession } from "../payment-gateways.server";
-import { isDuplicateWebhook, markWebhookProcessed } from "../../utils/webhook-dedup.server";
+import { claimWebhook, completeWebhookClaim } from "../../utils/webhook-dedup.server";
 
 describe("Stage 2: Concurrency checks for H2 and H6", () => {
   const originalFetch = globalThis.fetch;
@@ -60,27 +60,22 @@ describe("Stage 2: Concurrency checks for H2 and H6", () => {
         headers: { "x-shopify-webhook-id": webhookId },
       });
 
-    // Before success, parallel checks all return false (no failed webhook lost)
+    // Before success, parallel claims: 1 claimed, 4 in_flight
     const before = await Promise.all(
       Array.from({ length: 5 }, () =>
-        isDuplicateWebhook(makeReq(), "APP_UNINSTALLED", "conc.myshopify.com"),
+        claimWebhook(makeReq(), "APP_UNINSTALLED", "conc.myshopify.com"),
       ),
     );
-    expect(before.every((v) => v === false)).toBe(true);
+    expect(before.filter((v) => v.action === "claimed")).toHaveLength(1);
 
-    // Parallel markWebhookProcessed calls should not throw on P2002
-    await Promise.all(
-      Array.from({ length: 5 }, () =>
-        markWebhookProcessed(makeReq(), "APP_UNINSTALLED", "conc.myshopify.com"),
-      ),
-    );
+    await completeWebhookClaim(makeReq(), "done");
 
-    // After success, parallel checks all return true (no webhook handled twice)
+    // After success, parallel checks all return duplicate (no webhook handled twice)
     const after = await Promise.all(
       Array.from({ length: 5 }, () =>
-        isDuplicateWebhook(makeReq(), "APP_UNINSTALLED", "conc.myshopify.com"),
+        claimWebhook(makeReq(), "APP_UNINSTALLED", "conc.myshopify.com"),
       ),
     );
-    expect(after.every((v) => v === true)).toBe(true);
+    expect(after.every((v) => v.action === "duplicate")).toBe(true);
   });
 });
