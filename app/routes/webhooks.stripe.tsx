@@ -4,7 +4,10 @@ import {
   type BillingPlanTier,
   updateTenantSubscription,
 } from "../services/billing.server";
-import { verifyStripeWebhookSignature } from "../services/payment-gateways.server";
+import {
+  clearPendingCheckout,
+  verifyStripeWebhookSignature,
+} from "../services/payment-gateways.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 function normalizePlanTier(raw?: string | null): BillingPlanTier {
@@ -86,6 +89,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         externalSubscriptionId: obj.subscription ?? null,
         subscriptionStatus: "ACTIVE",
       });
+      await clearPendingCheckout(tenantId);
       await recordAuditLog({
         tenantId,
         actor: "stripe_webhook",
@@ -155,6 +159,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         subscriptionStatus: "PAST_DUE",
         graceEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       });
+      await clearPendingCheckout(tenant.id);
+    }
+  } else if (
+    eventType === "checkout.session.expired" ||
+    eventType === "checkout.session.async_payment_failed"
+  ) {
+    const tenantId = obj.metadata?.tenantId || obj.client_reference_id;
+    if (tenantId) {
+      await clearPendingCheckout(tenantId);
     }
   }
 
