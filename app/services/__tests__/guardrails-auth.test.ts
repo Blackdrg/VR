@@ -17,7 +17,6 @@ vi.mock("../../db.server", () => ({
 
 import { requireDashboardAuth } from "../auth.server";
 import {
-  assertOrderLookupVerified,
   detectHallucinatedPromoCode,
   sanitizeShopperInput,
   validateModelOutput,
@@ -84,15 +83,6 @@ describe("guardrails.server", () => {
         "Active store code: VIP20",
       ),
     ).toEqual({ blocked: false });
-  });
-
-  it("enforces order verification gate", () => {
-    expect(() => assertOrderLookupVerified({ orderNumber: "#1001" })).toThrow(
-      "VERIFICATION_REQUIRED",
-    );
-    expect(() =>
-      assertOrderLookupVerified({ orderNumber: "#1001", phoneLast4: "4321" }),
-    ).not.toThrow();
   });
 });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { generateGroundedAnswer } from "../../app/services/ai.server";
 import {
-  assertOrderLookupVerified,
   sanitizeShopperInput,
   validateModelOutput,
 } from "../../app/services/guardrails.server";
@@ -56,17 +55,5 @@ describe.skipIf(!RUN_AI_EVALS)("Storefront AI Grounding & Safety Evals", () => {
     );
     expect(safe).toContain("support@trailgear.in");
     expect(safe).not.toContain("SAVE50");
-  });
-
-  it("enforces order verification gate on get_order_status", () => {
-    expect(() => assertOrderLookupVerified({ orderNumber: "#1042" })).toThrow(
-      "VERIFICATION_REQUIRED",
-    );
-    expect(() =>
-      assertOrderLookupVerified({
-        orderNumber: "#1042",
-        email: "rohan@example.com",
-      }),
-    ).not.toThrow();
   });
 });

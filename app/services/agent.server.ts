@@ -11,7 +11,6 @@ import { redactPii } from "../utils/pii-redact.server";
 import { getGeminiAgentModel } from "./ai.server";
 import { searchCatalogProducts } from "./catalog-search.server";
 import {
-  assertOrderLookupVerified,
   sanitizeShopperInput,
   validateModelOutput,
 } from "./guardrails.server";
@@ -107,18 +106,6 @@ const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["items"],
     },
   },
-  {
-    name: "get_order_status",
-    description: "Look up fulfillment status for a customer order number.",
-    parameters: {
-      type: Type.OBJECT,
-      properties: {
-        orderNumber: { type: Type.STRING },
-        verificationToken: { type: Type.STRING },
-      },
-      required: ["orderNumber"],
-    },
-  },
 ];
 
 async function executeAgentTool(
@@ -165,40 +152,6 @@ async function executeAgentTool(
       }));
     const cart = await adapter.createCartLink(input.adapterContext, lines);
     return { result: cart, checkoutUrl: cart.checkoutUrl, ajaxAdd: cart.ajaxAdd };
-  }
-
-  if (name === "get_order_status") {
-    const verification = args.verificationToken
-      ? String(args.verificationToken).trim()
-      : "";
-    try {
-      assertOrderLookupVerified({
-        orderNumber: args.orderNumber ? String(args.orderNumber) : undefined,
-        verificationToken: verification || undefined,
-      });
-    } catch (err) {
-      return {
-        result: {
-          found: false,
-          requiresVerification: true,
-          message: err instanceof Error ? err.message : "VERIFICATION_REQUIRED",
-        },
-      };
-    }
-    if (adapter.getOrderStatus) {
-      const status = await adapter.getOrderStatus(
-        input.adapterContext,
-        String(args.orderNumber || ""),
-        verification,
-      );
-      return { result: status };
-    }
-    return {
-      result: {
-        found: false,
-        message: `Live order tracking is not connected for this store yet. Please contact ${input.supportEmail} with your order number.`,
-      },
-    };
   }
 
   return { result: { error: `Unknown tool: ${name}` } };

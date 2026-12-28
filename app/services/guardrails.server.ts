@@ -104,20 +104,3 @@ export function validateModelOutput(
 
   return reply;
 }
-
-/** Hard gate on the get_order_status tool so Gemini can never query PII by order ID alone. */
-export function assertOrderLookupVerified(args: {
-  orderNumber?: string;
-  email?: string;
-  phoneLast4?: string;
-  verificationToken?: string;
-}) {
-  if (
-    !args.orderNumber ||
-    (!args.email && !args.phoneLast4 && !args.verificationToken)
-  ) {
-    throw new Error(
-      "VERIFICATION_REQUIRED: Ask the shopper for both their order number and either their order email or the last 4 digits of their phone number before checking order status.",
-    );
-  }
-}

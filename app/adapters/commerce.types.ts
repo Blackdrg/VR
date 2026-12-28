@@ -62,7 +62,7 @@ export interface AdapterContext {
 
 /**
  * Platform-agnostic interface isolating catalog sync, webhook parsing,
- * variant availability checks, cart creation, and order status lookups.
+ * variant availability checks, and cart creation.
  */
 export interface CommerceAdapter {
   readonly platform: PlatformType;
@@ -81,10 +81,4 @@ export interface CommerceAdapter {
     ctx: AdapterContext,
     lines: CartLineInput[],
   ): Promise<CartCheckoutResult>;
-
-  getOrderStatus?(
-    ctx: AdapterContext,
-    orderNumber: string,
-    verificationToken?: string,
-  ): Promise<OrderStatusResult>;
 }
