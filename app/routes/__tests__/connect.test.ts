@@ -170,7 +170,8 @@ describe("connect route action", () => {
     const match = snippet.match(/src="([^"]+)"/);
     expect(match).not.toBeNull();
     const scriptUrl = match![1];
-    expect(scriptUrl).toBe("http://localhost:3000/sdk/v1/gimik-sdk.js");
+    const expectedBase = (process.env.SHOPIFY_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    expect(scriptUrl).toBe(`${expectedBase}/sdk/v1/gimik-sdk.js`);
 
     const { loader: sdkLoader } = await import("../sdk.v1.gimik-sdk[.]js");
     const sdkRes = await sdkLoader({
