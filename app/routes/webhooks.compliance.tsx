@@ -2,6 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import { withWebhookClaim } from "../utils/webhook-dedup.server";
 import db from "../db.server";
 import { authenticate } from "../shopify.server";
+import { sendEmail } from "../services/email.server";
 
 /**
  * Mandatory Shopify GDPR compliance webhook handler for:
@@ -98,6 +99,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             }),
           },
         });
+        if (shopRecord.supportEmail) {
+          await sendEmail({
+            to: shopRecord.supportEmail,
+            subject: `[Action Required] Customer Data Request for ${shop} (30-day deadline)`,
+            text: `A customer data request was received for ${shop}. Please review and export linkable customer data in your admin dashboard before ${dueAt} (30-day deadline). No customer data is included in this email.`,
+            html: `<p>A customer data request was received for <strong>${shop}</strong>.</p><p>Please review and export linkable customer data in your admin dashboard before <strong>${dueAt}</strong> (30-day deadline).</p><p>No customer data is included in this email.</p>`,
+          }).catch(() => {});
+        }
       }
     }
     return new Response(null, { status: 200 });
