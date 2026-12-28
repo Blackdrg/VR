@@ -214,6 +214,7 @@ jobs:
       - name: Run HTTPS browser specs
         env:
           PLAYWRIGHT_BASE_URL: https://localhost:8443
+          DATABASE_URL: postgresql://gimik:gimik_staging_pass@localhost:5434/gimik_staging?schema=public
           NODE_ENV: test
         run: npx playwright test tests/e2e/staging-https.spec.ts tests/e2e/staging-security-gdpr.spec.ts
       - name: Collect staging app logs on failure
