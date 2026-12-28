@@ -287,6 +287,18 @@ export default function InsightsPage() {
             <Download size={13} />
             Export Objections CSV
           </a>
+          <a href="/app/export/objections?format=pdf" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "7px 12px", borderRadius: "8px", border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", color: "var(--p-color-text)", fontSize: "12.5px", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
+            <Download size={13} />
+            PDF
+          </a>
+          <a href="/app/export/objections?format=jpg" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "7px 12px", borderRadius: "8px", border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", color: "var(--p-color-text)", fontSize: "12.5px", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
+            <Download size={13} />
+            JPG
+          </a>
+          <a href="/app/export/objections?format=json" style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "7px 12px", borderRadius: "8px", border: "1px solid var(--p-color-border-strong)", background: "var(--p-color-bg-surface)", color: "var(--p-color-text)", fontSize: "12.5px", fontWeight: 600, textDecoration: "none", whiteSpace: "nowrap" }}>
+            <Download size={13} />
+            JSON
+          </a>
           <a
             href="/app/export/attribution"
             style={{

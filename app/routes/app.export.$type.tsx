@@ -4,6 +4,11 @@ import { requireDashboardAuth } from "../services/auth.server";
 import { ensureShopRecord, isGrowthOrAbove } from "../services/billing.server";
 import { buildObjectionReport } from "../services/objection-intelligence.server";
 import { authenticate } from "../shopify.server";
+import {
+  buildPlainText,
+  buildSimpleJpg,
+  buildSimplePdf,
+} from "../utils/export-formats.server";
 
 const BATCH_SIZE = 500;
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;
@@ -216,7 +221,10 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
     );
   }
   const url = new URL(request.url);
-  const format = url.searchParams.get("format") === "json" ? "json" : "csv";
+  const rawFormat = url.searchParams.get("format") ?? "csv";
+  const format = (["csv", "json", "pdf", "jpg", "txt"].includes(rawFormat)
+    ? rawFormat
+    : "csv") as "csv" | "json" | "pdf" | "jpg" | "txt";
   const days = Math.min(
     Math.max(Number(url.searchParams.get("days") ?? 30), 1),
     365,
@@ -224,6 +232,37 @@ export const loader = async ({ request, params }: LoaderFunctionArgs) => {
   const since = new Date(Date.now() - days * 86_400_000);
   const dateStamp = new Date().toISOString().slice(0, 10);
   const filename = `gimik-${type}-${dateStamp}.${format}`;
+
+  if (format === "pdf" || format === "jpg" || format === "txt") {
+    const rows: Record<string, unknown>[] = [];
+    for await (const batch of fetchExportBatches(type, shopId, since, days)) {
+      rows.push(...batch);
+      if (rows.length >= BATCH_SIZE) break;
+    }
+    const title = `Gimik Export: ${type} (${dateStamp})`;
+    const body =
+      format === "pdf"
+        ? buildSimplePdf(title, rows)
+        : format === "jpg"
+          ? buildSimpleJpg()
+          : buildPlainText(title, rows);
+    const contentType =
+      format === "pdf"
+        ? "application/pdf"
+        : format === "jpg"
+          ? "image/jpeg"
+          : "text/plain; charset=utf-8";
+    return new Response(body as BodyInit, {
+      status: 200,
+      headers: {
+        "Content-Type": contentType,
+        "Content-Disposition": `attachment; filename="${filename}"`,
+        "Cache-Control": "no-store",
+        "X-Content-Type-Options": "nosniff",
+      },
+    });
+  }
+
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
