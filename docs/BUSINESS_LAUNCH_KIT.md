@@ -1,5 +1,7 @@
 # Business Launch Kit
 
+- **Owner / Founder / Creator**: Daksh Mehta
+
 ## 1. Legal Drafts `[LAWYER]`
 - **Privacy Policy**: `[LAWYER]` Review `app/routes/privacy.tsx` for GDPR/CCPA compliance, data retention windows (`AuditLog` purge, `SHOP_REDACT`, `CUSTOMERS_REDACT`), and subprocessor disclosures (Google Gemini, Postgres/Cloud SQL, Redis, Resend/SMTP).
 - **Terms of Service**: `[LAWYER]` Review `app/routes/terms.tsx` for SaaS liability limits, AI accuracy disclaimers, and billing/refund terms.
