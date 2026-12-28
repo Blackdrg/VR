@@ -175,7 +175,9 @@ if (process.argv[1]?.endsWith("monitor.ts")) {
     let prevDown = false;
     try {
       prevDown = JSON.parse(fs.readFileSync(stateFile, "utf8")).down === true;
-    } catch {}
+    } catch {
+      prevDown = false;
+    }
     const up = await checkUptime(cfg.appUrl);
     if (!up.ok && !prevDown) {
       await sendAlertEmail(cfg, "[ALERT] Uptime check failed", `Service health check failed with status=${up.status}.`);
