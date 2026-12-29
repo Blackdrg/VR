@@ -137,4 +137,22 @@ describe("ai.server", () => {
     );
     expect(result.model).toBe("gemini-custom-fallback");
   });
+
+  it("returns support-contact fallback with wasFallback true when Gemini fails", async () => {
+    process.env.GEMINI_API_KEY = "real-test-key";
+    generateContentMock.mockRejectedValue(new Error("API timeout"));
+
+    const result = await generateGroundedAnswer({
+      question: "How long does shipping take?",
+      productTitle: "Canvas Backpack",
+      productDescription: "Durable everyday backpack.",
+      variantsSummary: "Black: USD 49.00 (In stock)",
+      shippingPolicy: "Shipping takes 2 business days.",
+      supportEmail: "help@example.com",
+    });
+
+    expect(result.wasFallback).toBe(true);
+    expect(result.answer).toContain("help@example.com");
+    expect(result.model).not.toBe("extractive-fallback");
+  });
 });

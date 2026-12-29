@@ -348,16 +348,6 @@ export async function generateGroundedAnswer(
     logError("gemini_generate_failed", err, {
       productTitle: input.productTitle,
     });
-    const snippet = extractBestContextSnippet(input);
-    if (snippet) {
-      return {
-        answer: `From our product & store info: ${snippet}`,
-        wasFallback: false,
-        inputTokens: null,
-        outputTokens: null,
-        model: "extractive-fallback",
-      };
-    }
     return {
       answer: fallback,
       wasFallback: true,
