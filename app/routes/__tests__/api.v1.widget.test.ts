@@ -29,6 +29,7 @@ vi.mock("../../utils/sdk-auth.server", async (importOriginal) => {
 });
 vi.mock("../../services/ratelimit.server", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
+  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   checkDailyTenantLlmCircuitBreaker: vi
     .fn()
     .mockResolvedValue({ allowed: true, count: 1, limit: 1000 }),

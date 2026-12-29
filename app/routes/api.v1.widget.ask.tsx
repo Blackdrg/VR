@@ -93,6 +93,14 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 400, headers: corsHeaders },
       );
     }
+    const { checkRateLimit } = await import("../services/ratelimit.server");
+    const rl = await checkRateLimit(`vote:${patchShop.id}`, 30, 60);
+    if (!rl.allowed) {
+      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+        status: 429,
+        headers: corsHeaders,
+      });
+    }
     const updated = await prisma.questionLog.updateMany({
       where: { id: logId, shopId: patchShop.id, helpfulVote: null },
       data: { helpfulVote: vote },

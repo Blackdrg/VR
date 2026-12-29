@@ -94,6 +94,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
 
+    const { checkRateLimit } = await import("../services/ratelimit.server");
+    const voteRl = await checkRateLimit(`vote:${shop.id}`, 30, 60);
+    if (!voteRl.allowed) {
+      return jsonResponse({ error: "Rate limit exceeded" }, 429);
+    }
+
     const updated = await prisma.questionLog.updateMany({
       where: { id: logId, shopId: shop.id, helpfulVote: null },
       data: { helpfulVote: vote },
@@ -138,6 +144,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const shop = await prisma.shop.findUnique({ where: { shopDomain } });
     if (!shop) {
       return jsonResponse({ error: "Shop not found" }, 404);
+    }
+
+    const { checkRateLimit } = await import("../services/ratelimit.server");
+    const voteRl = await checkRateLimit(`vote:${shop.id}`, 30, 60);
+    if (!voteRl.allowed) {
+      return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
     if (shop.planTier !== "GROWTH") {
       return jsonResponse({ ok: true, skipped: true });
