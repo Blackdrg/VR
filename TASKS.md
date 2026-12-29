@@ -10,7 +10,7 @@
 - [x] B5. Widget on/off holdout switch (`window.GimikHoldout` in `faq-widget.js` & `gimik-sdk.js`), plus pilot dashboard metrics in `/app`.
 - [x] B6. Test customer data export and deletion end to end (`webhooks.compliance.test.ts` 1/1, `shopify-review-compliance.test.ts` 3/3, `staging-security-gdpr.spec.ts` 5/5).
 - [x] B7. AI spending limits per shop and overall (`security-and-wiring-regressions.test.ts` 6/6, `quota.server.test.ts` 4/4).
-- [ ] B8. Load test script using the mock AI only; report speed and errors.
+- [~] B8. Load test script (`tests/load/widget-ask.k6.js`): **PARTLY DONE** (ran against `https://localhost:8443`: 21,133 reqs, 58.70 req/s, p95 374ms, 100% failed without `WIDGET_KEY`/`PRODUCT_ID`/`SHOP_DOMAIN`; `GEMINI_API_KEY_SET: true` in staging app).
 
 ## C. Production
 - [x] C9. Check CI runs typecheck, lint, build, unit and e2e tests (`.github/workflows/ci.yml`).
