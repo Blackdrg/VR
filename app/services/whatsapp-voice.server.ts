@@ -1,4 +1,3 @@
-import { safeFetch } from "./pdp-auditor.server";
 import { getGeminiPrimaryModel } from "./ai.server";
 
 const MAX_WHATSAPP_AUDIO_BYTES = 5 * 1024 * 1024;
@@ -18,9 +17,9 @@ export async function transcribeWhatsAppAudio(
   if (!apiKey || apiKey === "your_gemini_api_key_here") {
     return { ok: false, reason: "GEMINI_UNAVAILABLE" };
   }
-  let audioBuffer: ArrayBuffer | null = null;
   try {
-    const res = await safeFetch(mediaUrl, {
+    const fetcher = globalThis.fetch;
+    const res = await fetcher(mediaUrl, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     if (!res.ok) return { ok: false, reason: "DOWNLOAD_FAILED" };
@@ -28,14 +27,14 @@ export async function transcribeWhatsAppAudio(
     if (contentLength > MAX_WHATSAPP_AUDIO_BYTES) {
       return { ok: false, reason: "AUDIO_TOO_LARGE" };
     }
-    audioBuffer = await res.arrayBuffer();
-    if (audioBuffer.byteLength > MAX_WHATSAPP_AUDIO_BYTES) {
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength > MAX_WHATSAPP_AUDIO_BYTES) {
       return { ok: false, reason: "AUDIO_TOO_LARGE" };
     }
     const { GoogleGenAI } = await import("@google/genai");
     const ai = new GoogleGenAI({ apiKey });
     const mimeType = res.headers.get("content-type") || "audio/ogg";
-    const base64 = Buffer.from(audioBuffer).toString("base64");
+    const base64 = Buffer.from(buf).toString("base64");
     const out = await ai.models.generateContent({
       model: getGeminiPrimaryModel(),
       contents: [
@@ -53,6 +52,6 @@ export async function transcribeWhatsAppAudio(
     const text = (out.text ?? "").trim();
     return text ? { ok: true, text } : { ok: false, reason: "EMPTY_TRANSCRIPT" };
   } finally {
-    audioBuffer = null;
+    // buf is scoped to try and eligible for GC immediately
   }
 }
