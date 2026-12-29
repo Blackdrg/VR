@@ -8,12 +8,12 @@
 
 ## B. Features and checks
 - [ ] B5. Widget on/off holdout switch, then pilot dashboard.
-- [ ] B6. Test customer data export and deletion end to end.
-- [ ] B7. AI spending limits per shop and overall.
+- [x] B6. Test customer data export and deletion end to end (`webhooks.compliance.test.ts` 1/1, `shopify-review-compliance.test.ts` 3/3, `staging-security-gdpr.spec.ts` 5/5).
+- [x] B7. AI spending limits per shop and overall (`security-and-wiring-regressions.test.ts` 6/6, `quota.server.test.ts` 4/4).
 - [ ] B8. Load test script using the mock AI only; report speed and errors.
 
 ## C. Production
-- [ ] C9. Check CI runs typecheck, lint, build, unit and e2e tests.
+- [x] C9. Check CI runs typecheck, lint, build, unit and e2e tests (`.github/workflows/ci.yml`).
 - [ ] C10. Error alerts, health checks, backup and restore scripts. Test a restore on a test database.
 - [x] C11. Production setup guide listing every variable and URL I must supply (`PRODUCTION_SETUP.md`).
 
