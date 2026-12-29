@@ -263,6 +263,32 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       };
       request.signal.addEventListener("abort", onAbort, { once: true });
 
+      let selectedVariantSummary: string | null = null;
+      if (product?.variantsJson && variantId) {
+        try {
+          const parsed = JSON.parse(product.variantsJson) as Array<{
+            id?: string;
+            title?: string;
+            price?: string;
+            availableForSale?: boolean;
+          }>;
+          if (Array.isArray(parsed)) {
+            const targetDigits = variantId.replace(/\D/g, "");
+            const match = parsed.find(
+              (v) =>
+                v.id === variantId ||
+                (targetDigits && String(v.id ?? "").replace(/\D/g, "") === targetDigits),
+            );
+            if (match) {
+              const stockLabel = match.availableForSale ? "In stock" : "Out of stock";
+              selectedVariantSummary = `${match.title || "Selected variant"} — Price: ${match.price || "N/A"} (${stockLabel})`;
+            }
+          }
+        } catch {
+          // ignore invalid variantsJson
+        }
+      }
+
       let finalAnswer = "";
       let wasFallback = false;
       let model = "gemini";
@@ -272,9 +298,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           question: rawQuestion,
           productTitle: product?.title ?? "Product",
           productDescription: product?.descriptionText ?? "",
-          variantsSummary: variantId
-            ? `${product?.variantsSummary ?? ""}\nSelected variant ID: ${variantId}`.trim()
-            : (product?.variantsSummary ?? ""),
+          variantsSummary: selectedVariantSummary
+            ? `${product?.variantsSummary ?? ""}\nCurrently selected variant: ${selectedVariantSummary}`.trim()
+            : variantId
+              ? `${product?.variantsSummary ?? ""}\nSelected variant ID: ${variantId}`.trim()
+              : (product?.variantsSummary ?? ""),
           tags: entitlements.canMetafieldsAndPages ? product?.tags : null,
           metafieldsSummary: entitlements.canMetafieldsAndPages
             ? product?.metafieldsSummary

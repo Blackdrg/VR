@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const generateContentMock = vi.hoisted(() => vi.fn());
+const generateContentStreamMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@google/genai", () => ({
   GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
       models: {
         generateContent: generateContentMock,
+        generateContentStream: generateContentStreamMock,
       },
     };
   }),
@@ -16,6 +18,7 @@ import {
   buildContextPrompt,
   extractBestContextSnippet,
   generateGroundedAnswer,
+  generateGroundedAnswerStream,
   resolveMaxOutputTokens,
 } from "../ai.server";
 
@@ -154,5 +157,37 @@ describe("ai.server", () => {
     expect(result.wasFallback).toBe(true);
     expect(result.answer).toContain("help@example.com");
     expect(result.model).not.toBe("extractive-fallback");
+  });
+
+  it("validates streamed text before yielding chunks and falls back to backup model", async () => {
+    process.env.GEMINI_API_KEY = "real-test-key";
+    process.env.GEMINI_PRIMARY_MODEL = "gemini-primary";
+    process.env.GEMINI_FALLBACK_MODEL = "gemini-backup";
+
+    async function* fakeStream() {
+      yield { text: "Made in " };
+      yield { text: "India." };
+    }
+
+    generateContentStreamMock
+      .mockRejectedValueOnce(new Error("primary stream down"))
+      .mockResolvedValueOnce(fakeStream());
+
+    const events = [];
+    for await (const ev of generateGroundedAnswerStream({
+      question: "Where is this made?",
+      productTitle: "Canvas Backpack",
+      productDescription: "Made in India.",
+      variantsSummary: "Black: USD 49.00",
+      supportEmail: "help@example.com",
+    })) {
+      events.push(ev);
+    }
+
+    const chunkEvents = events.filter((e) => e.type === "chunk");
+    const done = events.find((e) => e.type === "done");
+    expect(chunkEvents).toHaveLength(1);
+    expect(chunkEvents[0].text).toBe(done?.answer);
+    expect(done?.model).toBe("gemini-backup");
   });
 });

@@ -376,6 +376,7 @@ export async function* generateGroundedAnswerStream(
   const fallback = buildFallbackText(input.supportEmail);
 
   const primaryModel = getGeminiPrimaryModel();
+  const secondaryModel = getGeminiFallbackModel();
   const check = sanitizeShopperInput(input.question);
   if (!check.ok || !apiKey || apiKey === "your_gemini_api_key_here") {
     yield { type: "chunk", text: fallback };
@@ -391,28 +392,56 @@ export async function* generateGroundedAnswerStream(
   );
   const maxOutputTokens = resolveMaxOutputTokens(input.locale, check.text);
 
-  try {
-    const stream = await ai.models.generateContentStream({
-      model: primaryModel,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.1,
-        maxOutputTokens,
-      },
-    });
-
-    let fullText = "";
-    for await (const chunk of stream) {
-      const piece = chunk.text ?? "";
-      if (piece) {
-        fullText += piece;
-        yield { type: "chunk", text: piece };
+  const runStreamWithTimeout = async (modelName: string): Promise<string> => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(new Error("Gemini stream timeout")), 12_000);
+    try {
+      const stream = await ai.models.generateContentStream({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          temperature: 0.1,
+          maxOutputTokens,
+          abortSignal: controller.signal,
+        },
+      });
+      let fullText = "";
+      for await (const chunk of stream) {
+        if (controller.signal.aborted) {
+          throw new Error("Gemini stream timeout");
+        }
+        const piece = chunk.text ?? "";
+        if (piece) {
+          fullText += piece;
+        }
       }
+      return fullText;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  };
+
+  try {
+    let usedModel = primaryModel;
+    let rawText: string;
+    try {
+      rawText = await runStreamWithTimeout(primaryModel);
+    } catch (primaryErr) {
+      if (secondaryModel === primaryModel) {
+        throw primaryErr;
+      }
+      logError("gemini_stream_primary_failed_retrying_secondary", primaryErr, {
+        primaryModel,
+        secondaryModel,
+        productTitle: input.productTitle,
+      });
+      usedModel = secondaryModel;
+      rawText = await runStreamWithTimeout(secondaryModel);
     }
 
     const validated = validateModelOutput(
-      fullText.trim(),
+      rawText.trim(),
       [],
       input.supportEmail,
     );
@@ -422,22 +451,21 @@ export async function* generateGroundedAnswerStream(
       finalAnswer.toLowerCase().includes("i don't have that exact detail listed here") ||
       finalAnswer.toLowerCase().includes("please reach out to us at");
 
+    yield { type: "chunk", text: finalAnswer };
     yield {
       type: "done",
       answer: finalAnswer,
       wasFallback,
-      model: primaryModel,
+      model: usedModel,
     };
   } catch (err) {
     logError("gemini_stream_failed", err, { productTitle: input.productTitle });
-    const snippet = extractBestContextSnippet(input);
-    const answer = snippet ? `From our product & store info: ${snippet}` : fallback;
-    yield { type: "chunk", text: answer };
+    yield { type: "chunk", text: fallback };
     yield {
       type: "done",
-      answer,
-      wasFallback: !snippet,
-      model: snippet ? "extractive-fallback" : primaryModel,
+      answer: fallback,
+      wasFallback: true,
+      model: primaryModel,
     };
   }
 }
