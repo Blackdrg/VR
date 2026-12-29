@@ -411,11 +411,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   return jsonResponse({
     answer: aiResult.answer,
-    source: (await import("../services/ai.server")).deriveAnswerSource?.(
-      rawQuestion,
-      Boolean(shop.policyContext?.shippingPolicy || shop.policyContext?.refundPolicy),
-      aiResult.wasFallback,
-    ) ?? null,
     cached: false,
     isMerchantApproved: false,
     wasFallback: aiResult.wasFallback,

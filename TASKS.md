@@ -4,7 +4,7 @@
 - [ ] A1. Domain verification 500: make duplicate signup safe, with a test.
 - [~] A2. Settings Save e2e: **BLOCKED** (`onboarding-and-admin.spec.ts:270` consistently times out at line 280 waiting for `POST /app/`; trace saved at `test-results/onboarding-and-admin-Omnic-917e3-save-and-reload-persistence/trace.zip`).
 - [x] A3. Keep Unicode marks (\p{M}) in `catalog-search.server.ts`.
-- [x] A4. Test that source labels match the content actually used (`ai.server.test.ts` 9/9 passed).
+- [x] A4. Removed unreliable `source` label from widgets, API, and `ai.server.ts` (cannot reliably verify which context section a single-turn LLM response used without schema/citation changes).
 
 ## B. Features and checks
 - [x] B5. Widget on/off holdout switch (`window.GimikHoldout` in `faq-widget.js` & `gimik-sdk.js`), plus pilot dashboard metrics in `/app`.
@@ -19,4 +19,4 @@
 
 ## D. Documents
 - [x] D12. Draft privacy policy, terms, data processing agreement, refund policy and merchant guide (marked DRAFT for lawyer review in `LEGAL_DRAFTS.md`).
-- [x] D13. Remove unproven claims from `HANDOVER.md` and `EXIT_LISTING.md` (audited; no unverified `pg_trgm` or `0.82` claims remain).
+- [ ] D13. Remove unproven claims from `HANDOVER.md` and `EXIT_LISTING.md`.

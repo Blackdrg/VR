@@ -318,13 +318,9 @@
             var aiBadge = document.createElement("div");
             aiBadge.setAttribute("data-gimik-ai-label", "true");
             aiBadge.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;";
-            var baseAiLabel = data.isMerchantApproved
+            aiBadge.textContent = data.isMerchantApproved
               ? (APPROVED_LABEL_I18N[aiLang] || APPROVED_LABEL_I18N.en)
               : (AI_LABEL_I18N[aiLang] || AI_LABEL_I18N.en);
-            aiBadge.textContent =
-              data.source && !data.wasFallback
-                ? baseAiLabel + " · " + data.source
-                : baseAiLabel;
             if (answerEl.parentNode) answerEl.parentNode.insertBefore(aiBadge, answerEl);
             answerEl.textContent = data.answer;
           }

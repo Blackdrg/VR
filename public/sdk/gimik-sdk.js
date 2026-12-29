@@ -648,11 +648,7 @@
             var aiBadge = document.createElement("div");
             aiBadge.setAttribute("data-gimik-ai-label", "true");
             aiBadge.style.cssText = "font-size:11px;opacity:0.75;margin-bottom:4px;";
-            var baseAiLabel = getAiLabel(document.documentElement.lang, Boolean(res.data && res.data.isMerchantApproved));
-            aiBadge.textContent =
-              res.data && res.data.source && !res.data.wasFallback
-                ? baseAiLabel + " · " + res.data.source
-                : baseAiLabel;
+            aiBadge.textContent = getAiLabel(document.documentElement.lang, Boolean(res.data && res.data.isMerchantApproved));
             var answerBody = document.createElement("div");
             answerBody.textContent = replyText;
             answerEl.appendChild(aiBadge);

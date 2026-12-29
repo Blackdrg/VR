@@ -384,11 +384,6 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               formatSse({
                 type: "done",
                 answer: finalAnswer,
-                source: (await import("../services/ai.server")).deriveAnswerSource?.(
-                  rawQuestion,
-                  Boolean(shop.policyContext?.shippingPolicy || shop.policyContext?.refundPolicy),
-                  wasFallback,
-                ) ?? null,
                 cached: false,
                 logId: log?.id ?? null,
         isMerchantApproved: false,
