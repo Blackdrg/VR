@@ -52,6 +52,7 @@ vi.mock("../../services/cache.server", () => ({
 }));
 vi.mock("../../services/ai.server", () => ({
   generateGroundedAnswer: mocks.generateGroundedAnswer,
+  deriveAnswerSource: () => "Product Details",
 }));
 vi.mock("../../db.server", () => ({ default: mocks.prisma }));
 

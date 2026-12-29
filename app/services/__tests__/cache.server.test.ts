@@ -79,6 +79,8 @@ describe("fuzzy cache safety", () => {
     expect(shouldSkipFuzzyMatch("Is size XL in stock?")).toBe(true);
     expect(shouldSkipFuzzyMatch("Is it not safe when pregnant?")).toBe(true);
     expect(shouldSkipFuzzyMatch("Is this unsafe for kids?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("Kya yeh waterproof nahi hai?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("क्या यह सुरक्षित नहीं है?")).toBe(true);
     expect(shouldSkipFuzzyMatch("What is your return policy?")).toBe(false);
   });
 

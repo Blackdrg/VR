@@ -103,6 +103,39 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 404, headers: corsHeaders },
       );
     }
+    if (vote === -1) {
+      const log = await prisma.questionLog.findFirst({
+        where: { id: logId, shopId: patchShop.id },
+        select: { shopifyProductId: true, questionText: true },
+      });
+      if (log?.questionText) {
+        const { hashQuestion, normalizeQuestion } = await import("../services/cache.server");
+        const qHash = hashQuestion(normalizeQuestion(log.questionText));
+        // Flag merchant-approved answers for review without disabling them;
+        // invalidate non-approved cached answers so they stop being served.
+        await prisma.faqCache.updateMany({
+          where: {
+            shopId: patchShop.id,
+            shopifyProductId: log.shopifyProductId,
+            questionHash: qHash,
+            isMerchantEdited: true,
+          },
+          data: { needsReview: true },
+        });
+        await prisma.faqCache.updateMany({
+          where: {
+            shopId: patchShop.id,
+            shopifyProductId: log.shopifyProductId,
+            questionHash: qHash,
+            isMerchantEdited: false,
+          },
+          data: {
+            needsReview: true,
+            invalidatedAt: new Date(),
+          },
+        });
+      }
+    }
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
       headers: corsHeaders,
@@ -382,6 +415,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   return new Response(
     JSON.stringify({
       answer: aiResult.answer,
+      source: (await import("../services/ai.server")).deriveAnswerSource?.(
+        rawQuestion,
+        Boolean(shop.policyContext?.shippingPolicy || shop.policyContext?.refundPolicy),
+      ) ?? "Product Details",
       cached: false,
       isMerchantApproved: false,
       wasFallback: aiResult.wasFallback,

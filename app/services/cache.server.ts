@@ -24,9 +24,14 @@ export function shouldSkipFuzzyMatch(question: string): boolean {
   if (/\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question)) {
     return true;
   }
-  return /\b(not|no|never|without|unsafe|unsuitable|ineligible|contraindicated|avoid|cannot)\b|\w+n't\b/i.test(
-    question,
-  );
+  if (
+    /\b(not|no|never|without|unsafe|unsuitable|ineligible|contraindicated|avoid|cannot|nahi|nahin|mat|bina)\b|\w+n't\b/i.test(
+      question,
+    )
+  ) {
+    return true;
+  }
+  return /(नहीं|मत|बिना)/.test(question);
 }
 
 /**

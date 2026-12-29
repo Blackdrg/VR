@@ -103,6 +103,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Question log not found or already rated" }, 404);
     }
 
+    if (vote === -1) {
+      const log = await prisma.questionLog.findFirst({
+        where: { id: logId, shopId: shop.id },
+        select: { shopifyProductId: true, questionText: true },
+      });
+      if (log?.questionText) {
+        const { hashQuestion, normalizeQuestion } = await import("../services/cache.server");
+        const qHash = hashQuestion(normalizeQuestion(log.questionText));
+        await prisma.faqCache.updateMany({
+          where: { shopId: shop.id, shopifyProductId: log.shopifyProductId, questionHash: qHash, isMerchantEdited: true },
+          data: { needsReview: true },
+        });
+        await prisma.faqCache.updateMany({
+          where: { shopId: shop.id, shopifyProductId: log.shopifyProductId, questionHash: qHash, isMerchantEdited: false },
+          data: { needsReview: true, invalidatedAt: new Date() },
+        });
+      }
+    }
+
     return jsonResponse({ ok: true });
   }
 
@@ -362,6 +381,10 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   return jsonResponse({
     answer: aiResult.answer,
+    source: (await import("../services/ai.server")).deriveAnswerSource?.(
+      rawQuestion,
+      Boolean(shop.policyContext?.shippingPolicy || shop.policyContext?.refundPolicy),
+    ) ?? "Product Details",
     cached: false,
     isMerchantApproved: false,
     wasFallback: aiResult.wasFallback,

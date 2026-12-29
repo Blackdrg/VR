@@ -846,4 +846,54 @@
   } else {
     boot();
   }
+  if (typeof window !== "undefined") {
+    window.GimikVoice = window.GimikVoice || {
+      isEnabled: function (el) {
+        return Boolean(
+          window.__GIMIK_VOICE_ENABLED__ === true ||
+            (el && el.getAttribute && el.getAttribute("data-voice-enabled") === "true")
+        );
+      },
+      isSupported: function () {
+        return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+      },
+      attach: function (opts) {
+        if (!opts || !opts.input || !this.isEnabled(opts.root) || !this.isSupported()) return;
+        var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+        var lang = opts.lang === "hi-IN" ? "hi-IN" : "en-IN";
+        var micBtn = document.createElement("button");
+        micBtn.type = "button";
+        micBtn.textContent = "🎤";
+        micBtn.setAttribute("aria-label", "Speak your question (" + lang + ")");
+        var note = document.createElement("div");
+        note.style.cssText = "font-size:11px;opacity:0.75;margin-top:4px;";
+        note.textContent = "Voice is processed by your browser speech service. Edit transcript before sending.";
+        micBtn.addEventListener("click", function () {
+          var rec = new SpeechRec();
+          rec.lang = lang;
+          rec.interimResults = false;
+          rec.maxAlternatives = 1;
+          rec.onresult = function (ev) {
+            var t = ev && ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : "";
+            if (t) {
+              opts.input.value = t;
+              opts.input.focus();
+            }
+          };
+          rec.start();
+        });
+        if (opts.container) {
+          opts.container.appendChild(micBtn);
+          opts.container.appendChild(note);
+        }
+      },
+      speak: function (text, lang) {
+        if (!("speechSynthesis" in window) || !text) return;
+        var u = new SpeechSynthesisUtterance(text);
+        u.lang = lang === "hi-IN" ? "hi-IN" : "en-IN";
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(u);
+      },
+    };
+  }
 })();

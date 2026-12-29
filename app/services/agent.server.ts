@@ -106,7 +106,157 @@ const AGENT_TOOL_DECLARATIONS: FunctionDeclaration[] = [
       required: ["items"],
     },
   },
+  {
+    name: "check_order_status",
+    description:
+      "Look up a shopper's order status and tracking. Requires orderNumber AND either customerEmail or customerPhone to verify identity before returning any order details.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        orderNumber: { type: Type.STRING, description: "Order number (e.g. '#1001' or '1001')" },
+        customerEmail: { type: Type.STRING, description: "Email address used on the order" },
+        customerPhone: { type: Type.STRING, description: "Phone number used on the order" },
+      },
+      required: ["orderNumber"],
+    },
+  },
+  {
+    name: "get_store_policy",
+    description:
+      "Fetch the store's shipping, cash-on-delivery (COD), and return/refund policies.",
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        topic: {
+          type: Type.STRING,
+          description: "Policy topic such as 'cod', 'shipping', or 'returns'",
+        },
+      },
+    },
+  },
 ];
+
+export async function executeOrderStatusLookup(params: {
+  shopDomain: string;
+  platform?: string;
+  channel?: string;
+  orderNumber: string;
+  customerEmail?: string;
+  customerPhone?: string;
+}): Promise<{
+  verified: boolean;
+  orderNumber?: string;
+  fulfillmentStatus?: string;
+  financialStatus?: string;
+  tracking?: Array<{ number?: string; url?: string; company?: string }>;
+  error?: string;
+}> {
+  if (params.channel !== "WHATSAPP") {
+    return {
+      verified: false,
+      error:
+        "Web order lookup is disabled until email one-time code verification is enabled.",
+    };
+  }
+
+  const orderNumber = params.orderNumber.trim();
+  const email = params.customerEmail?.trim().toLowerCase() ?? "";
+  const phoneDigits = params.customerPhone?.replace(/\D/g, "") ?? "";
+
+  if (!email && phoneDigits.length < 6) {
+    return {
+      verified: false,
+      error:
+        "Identity verification required: please provide the email address or phone number used for this order.",
+    };
+  }
+
+  if (params.platform && params.platform !== "SHOPIFY") {
+    return {
+      verified: false,
+      error: "Live order lookup is currently supported for Shopify stores.",
+    };
+  }
+
+  try {
+    const { unauthenticated } = await import("../shopify.server");
+    const { admin } = await unauthenticated.admin(params.shopDomain);
+    const normalizedName = orderNumber.startsWith("#") ? orderNumber : `#${orderNumber}`;
+    const res = await admin.graphql(
+      `#graphql
+      query OrderStatusLookup($query: String!) {
+        orders(first: 1, query: $query) {
+          nodes {
+            name
+            email
+            phone
+            displayFulfillmentStatus
+            displayFinancialStatus
+            fulfillments(first: 5) {
+              trackingInfo(first: 5) {
+                number
+                url
+                company
+              }
+            }
+          }
+        }
+      }`,
+      { variables: { query: `name:${normalizedName}` } },
+    );
+    const json = (await res.json()) as {
+      data?: {
+        orders?: {
+          nodes?: Array<{
+            name?: string;
+            email?: string | null;
+            phone?: string | null;
+            displayFulfillmentStatus?: string;
+            displayFinancialStatus?: string;
+            fulfillments?: Array<{
+              trackingInfo?: Array<{ number?: string; url?: string; company?: string }>;
+            }>;
+          }>;
+        };
+      };
+    };
+    const order = json.data?.orders?.nodes?.[0];
+    if (!order) {
+      return { verified: false, error: "Order not found." };
+    }
+
+    const orderEmail = (order.email ?? "").trim().toLowerCase();
+    const orderPhoneDigits = (order.phone ?? "").replace(/\D/g, "");
+    const emailMatches = Boolean(email && orderEmail && email === orderEmail);
+    const phoneMatches = Boolean(
+      phoneDigits.length >= 6 &&
+        orderPhoneDigits &&
+        (orderPhoneDigits.endsWith(phoneDigits) || phoneDigits.endsWith(orderPhoneDigits)),
+    );
+
+    if (!emailMatches && !phoneMatches) {
+      return {
+        verified: false,
+        error: "Could not verify order ownership with the provided email or phone number.",
+      };
+    }
+
+    const tracking = (order.fulfillments ?? []).flatMap((f) => f.trackingInfo ?? []);
+    return {
+      verified: true,
+      orderNumber: order.name,
+      fulfillmentStatus: order.displayFulfillmentStatus,
+      financialStatus: order.displayFinancialStatus,
+      tracking,
+    };
+  } catch (err) {
+    logError("agent_order_lookup_failed", err, { shopDomain: params.shopDomain });
+    return {
+      verified: false,
+      error: "Unable to check order status right now.",
+    };
+  }
+}
 
 async function executeAgentTool(
   name: string,
@@ -152,6 +302,34 @@ async function executeAgentTool(
       }));
     const cart = await adapter.createCartLink(input.adapterContext, lines);
     return { result: cart, checkoutUrl: cart.checkoutUrl, ajaxAdd: cart.ajaxAdd };
+  }
+
+  if (name === "check_order_status") {
+    const shop = await prisma.shop.findUnique({
+      where: { id: input.shopId },
+      select: { shopDomain: true },
+    });
+    const res = await executeOrderStatusLookup({
+      shopDomain: shop?.shopDomain ?? "",
+      platform: input.platform,
+      orderNumber: String(args.orderNumber || ""),
+      customerEmail: args.customerEmail ? String(args.customerEmail) : undefined,
+      customerPhone: args.customerPhone ? String(args.customerPhone) : undefined,
+    });
+    return { result: res };
+  }
+
+  if (name === "get_store_policy") {
+    const policy = await prisma.policyContext.findUnique({
+      where: { shopId: input.shopId },
+      select: { shippingPolicy: true, refundPolicy: true },
+    });
+    return {
+      result: {
+        shippingPolicy: policy?.shippingPolicy ?? null,
+        refundPolicy: policy?.refundPolicy ?? null,
+      },
+    };
   }
 
   return { result: { error: `Unknown tool: ${name}` } };
