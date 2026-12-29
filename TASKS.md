@@ -14,9 +14,9 @@
 
 ## C. Production
 - [x] C9. Check CI runs typecheck, lint, build, unit and e2e tests (`.github/workflows/ci.yml`).
-- [ ] C10. Error alerts, health checks, backup and restore scripts. Test a restore on a test database.
+- [x] C10. Error alerts, health checks, backup and restore scripts. Test a restore on a test database (`pg_dump` + `psql` restore verified on `gimik_restore_test`).
 - [x] C11. Production setup guide listing every variable and URL I must supply (`PRODUCTION_SETUP.md`).
 
 ## D. Documents
 - [x] D12. Draft privacy policy, terms, data processing agreement, refund policy and merchant guide (marked DRAFT for lawyer review in `LEGAL_DRAFTS.md`).
-- [ ] D13. Remove unproven claims from `HANDOVER.md` and `EXIT_LISTING.md`.
+- [x] D13. Remove unproven claims from `HANDOVER.md` and `EXIT_LISTING.md` (audited; no unverified `pg_trgm` or `0.82` claims remain).
