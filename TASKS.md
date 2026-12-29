@@ -1,9 +1,22 @@
-# Gimik Tasks Checklist
+# Gimik Commercial Launch Checklist
 
-- [x] 1. Show the source label in `faq-widget.js` and `gimik-sdk.js` (already committed in `8488deb`; omitted on "don't know" replies).
-- [~] 2. Cache migration dry run on `localhost:5440/gimik_test` — **Canceled** (no real shoppers' cached answers to migrate).
-- [ ] 3. Run the e2e tests (`tests/e2e/**`) and fix real failures.
-- [x] 4. Stop the 2,500-character limit from cutting off product specs.
-- [ ] 5. Add pilot dashboard metrics and a widget on/off holdout switch.
-- [ ] 6. Correct unproven or outdated claims in `HANDOVER.md` and `EXIT_LISTING.md`. Remove numbers we haven't measured.
-- [x] 7. Confirm `.github/workflows/ci.yml` is tracked at the git root.
+## A. Bugs
+- [ ] A1. Domain verification 500: make duplicate signup safe, with a test.
+- [ ] A2. Settings Save e2e: find the cause and fix it.
+- [x] A3. Keep Unicode marks (\p{M}) in `catalog-search.server.ts`.
+- [x] A4. Test that source labels match the content actually used (`ai.server.test.ts` 9/9 passed).
+
+## B. Features and checks
+- [ ] B5. Widget on/off holdout switch, then pilot dashboard.
+- [ ] B6. Test customer data export and deletion end to end.
+- [ ] B7. AI spending limits per shop and overall.
+- [ ] B8. Load test script using the mock AI only; report speed and errors.
+
+## C. Production
+- [ ] C9. Check CI runs typecheck, lint, build, unit and e2e tests.
+- [ ] C10. Error alerts, health checks, backup and restore scripts. Test a restore on a test database.
+- [ ] C11. Production setup guide listing every variable and URL I must supply.
+
+## D. Documents
+- [x] D12. Draft privacy policy, terms, data processing agreement, refund policy and merchant guide (marked DRAFT for lawyer review in `LEGAL_DRAFTS.md`).
+- [ ] D13. Remove unproven claims from `HANDOVER.md` and `EXIT_LISTING.md`.
