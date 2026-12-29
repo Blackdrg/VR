@@ -61,7 +61,7 @@ export function getGeminiAgentModel(): string {
   return process.env.GEMINI_AGENT_MODEL || getGeminiPrimaryModel();
 }
 
-const PRODUCT_SPECS_BUDGET = 2500;
+const PRODUCT_SPECS_BUDGET = 10_000;
 const POLICIES_RULES_BUDGET = 1500;
 const KNOWLEDGE_CHUNKS_BUDGET = 2000;
 const GEMINI_TIMEOUT_MS = 5000;

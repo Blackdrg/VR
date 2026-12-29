@@ -95,6 +95,7 @@ describe("ai.server", () => {
     expect(prompt).toContain("Always mention 30-day free returns.");
     expect(prompt).toContain("Returns accepted within 30 days unworn.");
     expect(prompt).toContain("Size guide: L fits chest 42 inches.");
+    expect(prompt).toContain("A".repeat(4000));
   });
 
   it("extracts best matching context snippet for graceful degradation", () => {
