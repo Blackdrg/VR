@@ -395,7 +395,6 @@ export async function loader({ request }: LoaderFunctionArgs) {
         ownerEmail: payload.ownerEmail,
         parsedHost: payload.parsedHost,
         domainVerifyToken: payload.domainVerifyToken,
-        signupToken,
       };
     }
     throw err;

@@ -15,7 +15,7 @@
 ## C. Production
 - [ ] C9. Check CI runs typecheck, lint, build, unit and e2e tests.
 - [ ] C10. Error alerts, health checks, backup and restore scripts. Test a restore on a test database.
-- [ ] C11. Production setup guide listing every variable and URL I must supply.
+- [x] C11. Production setup guide listing every variable and URL I must supply (`PRODUCTION_SETUP.md`).
 
 ## D. Documents
 - [x] D12. Draft privacy policy, terms, data processing agreement, refund policy and merchant guide (marked DRAFT for lawyer review in `LEGAL_DRAFTS.md`).
