@@ -851,6 +851,16 @@
     boot();
   }
   if (typeof window !== "undefined") {
+    window.GimikHoldout = window.GimikHoldout || {
+      isHeldOut: function (el) {
+        return Boolean(
+          window.__GIMIK_HOLDOUT__ === true ||
+            (el && el.getAttribute && el.getAttribute("data-gimik-holdout") === "off")
+        );
+      },
+    };
+  }
+  if (typeof window !== "undefined") {
     window.GimikVoice = window.GimikVoice || {
       isEnabled: function (el) {
         return Boolean(

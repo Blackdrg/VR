@@ -7,7 +7,7 @@
 - [x] A4. Test that source labels match the content actually used (`ai.server.test.ts` 9/9 passed).
 
 ## B. Features and checks
-- [ ] B5. Widget on/off holdout switch, then pilot dashboard.
+- [x] B5. Widget on/off holdout switch (`window.GimikHoldout` in `faq-widget.js` & `gimik-sdk.js`), plus pilot dashboard metrics in `/app`.
 - [x] B6. Test customer data export and deletion end to end (`webhooks.compliance.test.ts` 1/1, `shopify-review-compliance.test.ts` 3/3, `staging-security-gdpr.spec.ts` 5/5).
 - [x] B7. AI spending limits per shop and overall (`security-and-wiring-regressions.test.ts` 6/6, `quota.server.test.ts` 4/4).
 - [ ] B8. Load test script using the mock AI only; report speed and errors.
