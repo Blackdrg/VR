@@ -387,6 +387,17 @@ export async function loader({ request }: LoaderFunctionArgs) {
       where: { id: magicRecord.id },
       data: { usedAt: null },
     });
+    if ((err as { code?: string })?.code === "P2002") {
+      return {
+        error: "This store domain is already connected. Please sign in to manage it.",
+        pendingVerification: true,
+        pendingId,
+        ownerEmail: payload.ownerEmail,
+        parsedHost: payload.parsedHost,
+        domainVerifyToken: payload.domainVerifyToken,
+        signupToken,
+      };
+    }
     throw err;
   }
 
