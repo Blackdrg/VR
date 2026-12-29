@@ -2,7 +2,7 @@
 
 ## A. Bugs
 - [ ] A1. Domain verification 500: make duplicate signup safe, with a test.
-- [ ] A2. Settings Save e2e: find the cause and fix it.
+- [~] A2. Settings Save e2e: **BLOCKED** (`onboarding-and-admin.spec.ts:270` consistently times out at line 280 waiting for `POST /app/`; trace saved at `test-results/onboarding-and-admin-Omnic-917e3-save-and-reload-persistence/trace.zip`).
 - [x] A3. Keep Unicode marks (\p{M}) in `catalog-search.server.ts`.
 - [x] A4. Test that source labels match the content actually used (`ai.server.test.ts` 9/9 passed).
 
