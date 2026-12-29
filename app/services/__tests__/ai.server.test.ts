@@ -16,6 +16,7 @@ vi.mock("@google/genai", () => ({
 
 import {
   buildContextPrompt,
+  deriveAnswerSource,
   extractBestContextSnippet,
   generateGroundedAnswer,
   generateGroundedAnswerStream,
@@ -189,5 +190,11 @@ describe("ai.server", () => {
     expect(chunkEvents).toHaveLength(1);
     expect(chunkEvents[0].text).toBe(done?.answer);
     expect(done?.model).toBe("gemini-backup");
+  });
+
+  it("deriveAnswerSource returns Store Policy, Product Details, or null on fallback", () => {
+    expect(deriveAnswerSource("What is your return policy?", true, false)).toBe("Store Policy");
+    expect(deriveAnswerSource("Is this waterproof?", true, false)).toBe("Product Details");
+    expect(deriveAnswerSource("What is your return policy?", true, true)).toBeNull();
   });
 });

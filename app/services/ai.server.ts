@@ -68,7 +68,14 @@ const GEMINI_TIMEOUT_MS = 5000;
 const ENGLISH_MAX_OUTPUT_TOKENS = 250;
 const MULTILINGUAL_MAX_OUTPUT_TOKENS = 480;
 
-export function deriveAnswerSource(question: string, hasPolicy: boolean): "Store Policy" | "Product Details" {
+export function deriveAnswerSource(
+  question: string,
+  hasPolicy: boolean,
+  wasFallback = false,
+): "Store Policy" | "Product Details" | null {
+  if (wasFallback) {
+    return null;
+  }
   if (
     hasPolicy &&
     /\b(ship|shipping|deliver|delivery|return|refund|exchange|cod|cash on delivery|warranty|policy|cancel)\b/i.test(
