@@ -32,7 +32,7 @@ export function normalizeQuestion(question: string): string {
   return question
     .toLowerCase()
     .trim()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
     .replace(/\s+/g, " ");
 }
 

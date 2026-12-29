@@ -186,7 +186,7 @@ export function extractBestContextSnippet(
   const queryTokens = input.question
     .toLowerCase()
     .split(/\s+/)
-    .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ""))
+    .map((t) => t.replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
     .filter((t) => t.length >= 3);
 
   const candidates = [

@@ -20,6 +20,13 @@ describe("normalizeQuestion", () => {
       "does this ship to canada",
     );
   });
+
+  it("preserves Unicode combining marks (\\p{M}) so distinct Hindi/Tamil questions do not collide", () => {
+    // Hindi: "कम है" (is it less) vs "काम है" (is there work) — differ only by matra ा (\u093E, \p{M})
+    expect(normalizeQuestion("कम है")).not.toBe(normalizeQuestion("काम है"));
+    // Tamil: "கல்" (stone) vs "கால்" (leg) — differ by vowel sign ா (\u0BBE, \p{M}) and virama ் (\u0BCD, \p{M})
+    expect(normalizeQuestion("கல்")).not.toBe(normalizeQuestion("கால்"));
+  });
 });
 
 describe("hashQuestion", () => {
