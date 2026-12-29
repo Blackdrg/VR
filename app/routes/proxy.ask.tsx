@@ -94,9 +94,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
 
-    const { checkRateLimit } = await import("../services/ratelimit.server");
-    const voteRl = await checkRateLimit(`vote:${shop.id}`, 30, 60);
-    if (!voteRl.allowed) {
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${shop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${shop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
       return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
 
@@ -146,9 +155,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
 
-    const { checkRateLimit } = await import("../services/ratelimit.server");
-    const voteRl = await checkRateLimit(`vote:${shop.id}`, 30, 60);
-    if (!voteRl.allowed) {
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${shop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${shop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
       return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
     if (shop.planTier !== "GROWTH") {

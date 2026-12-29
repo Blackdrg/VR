@@ -93,9 +93,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 400, headers: corsHeaders },
       );
     }
-    const { checkRateLimit } = await import("../services/ratelimit.server");
-    const rl = await checkRateLimit(`vote:${patchShop.id}`, 30, 60);
-    if (!rl.allowed) {
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${patchShop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${patchShop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
       return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
         status: 429,
         headers: corsHeaders,
