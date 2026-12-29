@@ -247,4 +247,21 @@ describe("connect route action", () => {
       error: "Magic link has already been used.",
     });
   });
+
+  it("returns a clear error on P2002 duplicate shopDomain without signing in", async () => {
+    const req = makeFormRequest({
+      intent: "verify",
+      pendingId: "pending-1",
+      signupToken: "valid-token",
+    });
+    const res = await action({
+      request: req,
+      params: {},
+      context: {},
+      url: new URL(req.url),
+      pattern: "/connect",
+    });
+    expect((res as { error?: string }).error).toBeTruthy();
+    expect(res).not.toHaveProperty("headers");
+  });
 });
