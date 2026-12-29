@@ -1,12 +1,31 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../db.server", () => ({ default: {} }));
+const mockFindUnique = vi.fn().mockResolvedValue(null);
+const mockQueryRaw = vi.fn().mockResolvedValue([]);
+const mockTransaction = vi.fn();
+
+vi.mock("../../db.server", () => ({
+  default: {
+    faqCache: {
+      findUnique: (...args: unknown[]) => mockFindUnique(...args),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    $queryRaw: (...args: unknown[]) => mockQueryRaw(...args),
+    $transaction: (...args: unknown[]) => mockTransaction(...args),
+  },
+}));
+
+vi.mock("../embeddings.server", () => ({
+  generateEmbedding: vi.fn().mockResolvedValue(null),
+  saveFaqCacheEmbedding: vi.fn().mockResolvedValue(undefined),
+  toPgVectorLiteral: vi.fn((v: number[]) => `[${v.join(",")}]`),
+}));
 
 import {
-  FUZZY_SIMILARITY_THRESHOLD,
   buildScopedQuestionKey,
   hashQuestion,
   isDynamicQuery,
+  lookupCachedAnswer,
   normalizeQuestion,
   shouldSkipFuzzyMatch,
 } from "../cache.server";
@@ -54,15 +73,31 @@ describe("hashQuestion", () => {
 });
 
 describe("fuzzy cache safety", () => {
-  it("uses tightened >= 0.82 similarity threshold", () => {
-    expect(FUZZY_SIMILARITY_THRESHOLD).toBeGreaterThanOrEqual(0.8);
-  });
-
-  it("skips fuzzy matching for numbers, dimensions, and size tokens", () => {
+  it("skips fuzzy/semantic matching for numbers, dimensions, size tokens, and negations", () => {
     expect(shouldSkipFuzzyMatch("Will this fit someone 5'10?")).toBe(true);
     expect(shouldSkipFuzzyMatch("Does it support 220V?")).toBe(true);
     expect(shouldSkipFuzzyMatch("Is size XL in stock?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("Is it not safe when pregnant?")).toBe(true);
+    expect(shouldSkipFuzzyMatch("Is this unsafe for kids?")).toBe(true);
     expect(shouldSkipFuzzyMatch("What is your return policy?")).toBe(false);
+  });
+
+  it("does not fall back to pg_trgm when embeddings are unavailable", async () => {
+    mockQueryRaw.mockClear();
+    const res = await lookupCachedAnswer("shop-1", "prod-1", "Is this safe?");
+    expect(res.hit).toBe(false);
+    expect(mockQueryRaw).not.toHaveBeenCalled();
+  });
+
+  it("skips semantic embedding match for negations and similar model names with numbers", async () => {
+    mockTransaction.mockClear();
+    const negRes = await lookupCachedAnswer("shop-1", "prod-1", "Is this not safe for pregnant women?");
+    expect(negRes.hit).toBe(false);
+    expect(mockTransaction).not.toHaveBeenCalled();
+
+    const modelRes = await lookupCachedAnswer("shop-1", "prod-1", "Does it fit iPhone 15?");
+    expect(modelRes.hit).toBe(false);
+    expect(mockTransaction).not.toHaveBeenCalled();
   });
 
   it("classifies dynamic stock/price/discount queries to bypass cache", () => {

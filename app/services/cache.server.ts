@@ -8,20 +8,25 @@ import {
   toPgVectorLiteral,
 } from "./embeddings.server";
 
-export const FUZZY_SIMILARITY_THRESHOLD = 0.82;
 export const SEMANTIC_PRODUCT_THRESHOLD = 0.94;
 export const SEMANTIC_POLICY_THRESHOLD = 0.96;
 
 /**
- * Returns true if the question contains numbers, dimensions, or standalone
- * apparel/product size tokens (e.g., 5'10, 220V, XL, M), where fuzzy cache
- * matching could dangerously serve an answer for the wrong spec/size.
+ * Returns true if the question contains numbers, dimensions, standalone
+ * apparel/product size tokens (e.g., 5'10, 220V, XL, M), or negation/opposite
+ * terms where fuzzy or semantic cache matching could dangerously serve an
+ * answer for the wrong spec/size or opposite polarity.
  */
 export function shouldSkipFuzzyMatch(question: string): boolean {
   if (/\d/.test(question)) {
     return true;
   }
-  return /\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question);
+  if (/\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question)) {
+    return true;
+  }
+  return /\b(not|no|never|without|unsafe|unsuitable|ineligible|contraindicated|avoid|cannot)\b|\w+n't\b/i.test(
+    question,
+  );
 }
 
 /**
@@ -135,7 +140,7 @@ export async function lookupCachedAnswer(
     };
   }
 
-  // L2: pgvector semantic lookup (cosine >= 0.94 PRODUCT, >= 0.96 POLICY) + pg_trgm fallback
+  // L2: pgvector semantic lookup (cosine >= 0.94 PRODUCT, >= 0.96 POLICY)
   if (!variantId && !shouldSkipFuzzyMatch(rawQuestion)) {
     try {
       const vec = await generateEmbedding(normalized);
@@ -188,43 +193,7 @@ export async function lookupCachedAnswer(
         }
       }
     } catch {
-      // pgvector unavailable locally or query skipped; fall back to pg_trgm
-    }
-
-    try {
-      const fuzzyMatches = await prisma.$queryRaw<
-        Array<{ id: string; answerText: string; isMerchantEdited: boolean }>
-      >`
-        SELECT id, "answerText", "isMerchantEdited"
-        FROM "FaqCache"
-        WHERE "shopId" = ${shopId}
-          AND "shopifyProductId" = ${shopifyProductId}
-          AND "invalidatedAt" IS NULL
-          AND "needsReview" = false
-          AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
-          AND similarity(lower("originalQuestion"), ${normalized}) >= ${FUZZY_SIMILARITY_THRESHOLD}
-        ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
-        LIMIT 1
-      `;
-      const match = fuzzyMatches[0];
-      if (match) {
-        prisma.faqCache
-          .update({
-            where: { id: match.id },
-            data: { hitCount: { increment: 1 } },
-          })
-          .catch(() => {});
-        return {
-          hit: true as const,
-          questionHash,
-          answerText: match.answerText,
-          isMerchantEdited: match.isMerchantEdited,
-          isMerchantApproved: Boolean(match.isMerchantEdited),
-          cacheId: match.id,
-        };
-      }
-    } catch {
-      // pg_trgm extension may not be enabled yet; fall through to cache miss
+      // pgvector unavailable locally or query skipped; fall through to cache miss
     }
   }
 
