@@ -90,6 +90,7 @@ describe("connect route action", () => {
       storeName: "Acme",
       ownerEmail: "founder@acme.com",
       storeUrl: "not-a-valid-url",
+      acceptTerms: "on",
     });
     const res = await action({
       request: req,
@@ -110,6 +111,7 @@ describe("connect route action", () => {
       allowedOrigin: "https://outdoor.example.com",
       apiKeyOrToken: "ck_abc",
       apiSecret: "cs_xyz",
+      acceptTerms: "on",
     });
     const res = await action({
       request: req,

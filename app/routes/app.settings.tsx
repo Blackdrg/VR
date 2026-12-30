@@ -783,6 +783,64 @@ export default function SettingsAndBillingPage() {
           </div>
           <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
             <a
+              href="/privacy"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Terms of Service
+            </a>
+            <a
+              href="/cookies"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Cookie Policy
+            </a>
+            <a
+              href="/dpa"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              DPA
+            </a>
+            <a
+              href="/subprocessors"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Subprocessors
+            </a>
+            <a
+              href="/security"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Security
+            </a>
+            <a
+              href="/support"
+              target="_blank"
+              rel="noreferrer"
+              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+            >
+              Support
+            </a>
+          </div>
+          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+            <a
               href="/app/export/questions"
               style={{
                 display: "inline-flex",

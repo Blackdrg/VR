@@ -8,6 +8,7 @@ import { recordAuditLog } from "../utils/audit.server";
 import { decryptCredentials, encryptCredentials } from "../utils/crypto.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { buildSessionCookieHeader, createMagicLink, getTrustedOrigin, hashToken } from "../utils/auth-context.server";
+import { TERMS_VERSION } from "../utils/legal";
 import { generatePublishableKey } from "../utils/sdk-auth.server";
 import { verifyDomainControl } from "../services/pdp-auditor.server";
 
@@ -144,6 +145,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       resource: `StoreConnection:${payload.platform}:${payload.parsedHost}`,
     });
 
+    await recordAuditLog({
+      tenantId: tenant.id,
+      actor: payload.ownerEmail,
+      action: "TERMS_ACCEPTED",
+      resource: `Terms:${TERMS_VERSION}`,
+      metadata: {
+        termsVersion: TERMS_VERSION,
+        acceptedAt: new Date().toISOString(),
+      },
+    });
+
     const user = await prisma.user.upsert({
       where: { email: payload.ownerEmail },
       update: {},
@@ -196,6 +208,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
   if (!ownerEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
     return { error: "A valid owner email address is required." };
+  }
+  if (form.get("acceptTerms") !== "on") {
+    return {
+      error: "You must agree to the Terms of Service and Privacy Policy to continue.",
+    };
   }
 
   let parsedHost: string;
@@ -678,6 +695,38 @@ export default function ConnectStorePage() {
             placeholder="cs_..."
             style={{ width: "100%", padding: "10px 12px", marginTop: "4px", border: "1px solid var(--gimik-border)", borderRadius: "var(--gimik-radius-sm)", background: "var(--gimik-surface)", color: "var(--gimik-ink)", boxSizing: "border-box" }}
           />
+        </label>
+
+        <label
+          style={{
+            display: "flex",
+            alignItems: "flex-start",
+            gap: "8px",
+            fontSize: "13px",
+            lineHeight: 1.45,
+          }}
+        >
+          <input
+            type="checkbox"
+            name="acceptTerms"
+            required
+            style={{ marginTop: "3px" }}
+          />
+          <span>
+            I agree to the{" "}
+            <a href="/terms" target="_blank" rel="noreferrer">
+              Terms of Service
+            </a>
+            ,{" "}
+            <a href="/privacy" target="_blank" rel="noreferrer">
+              Privacy Policy
+            </a>
+            , and{" "}
+            <a href="/dpa" target="_blank" rel="noreferrer">
+              Data Processing Agreement
+            </a>
+            .
+          </span>
         </label>
 
         <button

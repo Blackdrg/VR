@@ -12,6 +12,7 @@ it("refuses a .myshopify.com address on standalone signup", async () => {
   form.set("storeName", "Attacker");
   form.set("storeUrl", "https://Victim.myshopify.com");
   form.set("ownerEmail", "attacker@evil.test");
+  form.set("acceptTerms", "on");
   const result = await action({
     request: new Request("http://localhost/connect", { method: "POST", body: form }),
     params: {},

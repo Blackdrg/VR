@@ -23,6 +23,7 @@ describe("B1: Standalone signup persistence across magic link", () => {
     formData.set("ownerEmail", testEmail);
     formData.set("platform", "WOOCOMMERCE");
     formData.set("storeUrl", "https://b1-test-store.example.com");
+    formData.set("acceptTerms", "on");
 
     const req = new Request("https://localhost:8443/connect", {
       method: "POST",
