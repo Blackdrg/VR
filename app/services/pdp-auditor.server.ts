@@ -789,7 +789,7 @@ export async function answerAuditPreviewQuestion(
       ? `Listed price: ${product.currency ?? ""} ${product.price}`.trim()
       : "",
     storePagesContext: product.rawText.slice(0, 2000),
-    supportEmail: "support@store.com",
+    supportEmail: "",
   });
 
   if (result.wasFallback) {

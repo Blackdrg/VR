@@ -9,6 +9,8 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Channels — Gimik AI" }];
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   CheckCircle2,
@@ -1583,6 +1585,14 @@ export default function ChannelsPage() {
           setChannelsDirty(false);
         }}
       />
+      <section style={{ padding: "14px 16px", borderRadius: "10px", border: "1px solid var(--gimik-border)", background: "var(--gimik-surface-subtle)" }}>
+        <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--gimik-text-primary)" }}>
+          Coming Soon
+        </div>
+        <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--gimik-text-secondary)" }}>
+          WhatsApp Business, Helpdesk Ticketing, MCP Agent Endpoint, and Voice Notes are in final staging verification.
+        </p>
+      </section>
     </div>
   );
 }

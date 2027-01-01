@@ -78,6 +78,15 @@ export class WooCommerceAdapter implements CommerceAdapter {
           .join(", ")
       : null;
 
+    const variants = [
+      {
+        id: String(rawId),
+        title: "Default",
+        price: String(payload.price || "0.00"),
+        availableForSale: payload.stock_status !== "outofstock",
+      },
+    ];
+
     return {
       externalProductId: String(rawId),
       title: String(payload.name || "Product"),
@@ -85,14 +94,7 @@ export class WooCommerceAdapter implements CommerceAdapter {
         String(payload.description || payload.short_description || ""),
         3500,
       ),
-      variants: [
-        {
-          id: String(rawId),
-          title: "Default",
-          price: String(payload.price || "0.00"),
-          availableForSale: payload.stock_status !== "outofstock",
-        },
-      ],
+      variants,
       tags: tags || null,
       metafieldsSummary: null,
     };

@@ -1,3 +1,4 @@
+import styles from "../styles/settings.module.css";
 import { useEffect, useState } from "react";
 import { ConfirmDialog } from "../components/ui";
 import { SaveBar } from "../components/SaveBar";
@@ -9,6 +10,8 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, redirect, useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Settings & Billing — Gimik AI" }];
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   CheckCircle2,
@@ -306,7 +309,11 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     if (String(formData.get("confirmDelete") || "").trim() !== "DELETE") {
       return { ok: false, message: 'Type "DELETE" to confirm permanent deletion.' };
     }
-    await prisma.tenant.delete({ where: { id: tenantId } });
+    const { hardDeleteTenantAccount } = await import("../services/billing.server");
+    const result = await hardDeleteTenantAccount(tenantId);
+    if (!result.ok) {
+      return { ok: false, message: result.message ?? "Failed to delete account." };
+    }
     return redirect("/login");
   }
 
@@ -349,12 +356,12 @@ export default function SettingsAndBillingPage() {
   );
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "18px" }}>
+    <div className={styles.s1}>
       <div>
-        <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
+        <h1 className={styles.s2}>
           Settings &amp; Billing
         </h1>
-        <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+        <p className={styles.s3}>
           Manage subscription &amp; AI credit usage, support email, team members, GSTIN tax profile, data retention, and activity logs.
         </p>
       </div>
@@ -425,10 +432,10 @@ export default function SettingsAndBillingPage() {
       {/* Plan & Credit Usage Meter */}
       {settingsTab === "plan" && (
       <section style={cardStyle}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+        <div className={styles.s4}>
+          <div className={styles.s5}>
             <CreditCard size={16} />
-            <h2 style={{ margin: 0, fontSize: "16px", fontWeight: 600 }}>
+            <h2 className={styles.s6}>
               Plan: {data.planTier} ({data.subscriptionStatus})
             </h2>
           </div>
@@ -437,61 +444,45 @@ export default function SettingsAndBillingPage() {
               href={data.managedPricingUrl}
               target="_top"
               rel="noopener noreferrer"
-              style={{
-                padding: "8px 14px",
-                borderRadius: "8px",
-                background: "var(--p-color-text)",
-                color: "var(--p-color-bg-surface)",
-                fontSize: "13px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s7}
             >
               Manage Plan
             </a>
           ) : (
             <Link
               to="/pricing"
-              style={{
-                padding: "8px 14px",
-                borderRadius: "8px",
-                background: "var(--p-color-text)",
-                color: "var(--p-color-bg-surface)",
-                fontSize: "13px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s8}
             >
               Upgrade Plan
             </Link>
           )}
         </div>
-        <div style={{ marginTop: "12px", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+        <div className={styles.s9}>
           AI Credits Used This Cycle: <strong>{data.monthlyQuestionsUsed.toLocaleString()}</strong> /{" "}
           <strong>{data.monthlyQuestionCap.toLocaleString()}</strong> ({usagePct}%)
         </div>
-        <div style={{ height: "8px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "999px", overflow: "hidden", marginTop: "8px" }}>
+        <div className={styles.s10}>
           <div style={{ height: "100%", width: `${usagePct}%`, background: usagePct > 85 ? "var(--p-color-text-warning)" : "var(--p-color-text)" }} />
         </div>
-        <p style={{ margin: "10px 0 0", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+        <p className={styles.s11}>
           Available plans: Pro ($29/mo · 3,000 AI credits) &amp; Growth ($49/mo · 8,000 AI credits) — 14-day free trial included.
         </p>
       </section>
       )}
 
       {settingsTab === "general" && (
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))", gap: "16px", alignItems: "start" }}>
+      <div className={styles.s12}>
         {/* Support Email & Retention */}
         <section style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+          <div className={styles.s13}>
             <Mail size={16} />
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s14}>
               Support Email &amp; Data Retention
             </h2>
           </div>
-          <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <fetcher.Form method="post" className={styles.s15}>
             <input type="hidden" name="intent" value="saveGeneral" />
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s16}>
               Fallback Support Email
               <input
                 type="email"
@@ -502,10 +493,10 @@ export default function SettingsAndBillingPage() {
                   setSettingsDirty(true);
                 }}
                 placeholder="support@yourstore.com"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s17}
               />
             </label>
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s18}>
               Question &amp; Chat Retention (days)
               <input
                 type="number"
@@ -517,7 +508,7 @@ export default function SettingsAndBillingPage() {
                   setRetentionDaysInput(e.target.value);
                   setSettingsDirty(true);
                 }}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s19}
               />
             </label>
             <AppButton
@@ -532,90 +523,77 @@ export default function SettingsAndBillingPage() {
 
         {/* GSTIN & Tax Profile */}
         <section style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+          <div className={styles.s20}>
             <Receipt size={16} />
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s21}>
               GSTIN / Tax &amp; Billing Profile
             </h2>
           </div>
-          <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+          <fetcher.Form method="post" className={styles.s22}>
             <input type="hidden" name="intent" value="saveTaxProfile" />
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s23}>
               GSTIN (15-char, optional for India B2B)
               <input
                 type="text"
                 name="gstin"
                 defaultValue={data.taxProfile.gstin}
                 placeholder="27ABCDE1234F1Z5"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s24}
               />
             </label>
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s25}>
               Legal Business Name
               <input
                 type="text"
                 name="businessName"
                 defaultValue={data.taxProfile.businessName}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s26}
               />
             </label>
-            <div className="gimik-2col-fields" style={{ gap: "8px" }}>
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <div className={`gimik-2col-fields ${styles.s27}`}>
+              <label className={styles.s28}>
                 Country (ISO)
                 <input
                   type="text"
                   name="billingCountry"
                   maxLength={2}
                   defaultValue={data.taxProfile.billingCountry}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                  className={styles.s29}
                 />
               </label>
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+              <label className={styles.s30}>
                 State Code
                 <input
                   type="text"
                   name="billingStateCode"
                   maxLength={2}
                   defaultValue={data.taxProfile.billingStateCode}
-                  style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                  className={styles.s31}
                 />
               </label>
             </div>
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s32}>
               Business Address
               <input
                 type="text"
                 name="businessAddress"
                 defaultValue={data.taxProfile.businessAddress}
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s33}
               />
             </label>
-            <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+            <label className={styles.s34}>
               Export LUT ARN (optional — 0% tax exports)
               <input
                 type="text"
                 name="lutArn"
                 defaultValue={data.taxProfile.lutArn}
                 placeholder="AD270426001234X"
-                style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
+                className={styles.s35}
               />
             </label>
             <button
               type="submit"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "6px",
-                padding: "9px 14px",
-                borderRadius: "8px",
-                border: "none",
-                background: "var(--p-color-text)",
-                color: "var(--p-color-bg-surface)",
-                fontSize: "13px",
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
+              className={styles.s36}
             >
               <FileCheck size={14} />
               Save Tax Profile
@@ -628,41 +606,29 @@ export default function SettingsAndBillingPage() {
       {/* Team Members */}
       {settingsTab === "team" && (
       <section style={cardStyle}>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+        <div className={styles.s37}>
           <Users size={16} />
-          <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+          <h2 className={styles.s38}>
             Team Members ({data.members.length})
           </h2>
         </div>
-        <fetcher.Form method="post" style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+        <fetcher.Form method="post" className={styles.s39}>
           <input type="hidden" name="intent" value="inviteMember" />
           <input
             type="email"
             name="email"
             placeholder="teammate@yourstore.com"
             required
-            style={{ flex: 1, minWidth: "200px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}
+            className={styles.s40}
           />
-          <select name="role" defaultValue="ADMIN" style={{ padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
+          <select name="role" defaultValue="ADMIN" className={styles.s41}>
             <option value="ADMIN">ADMIN</option>
             <option value="VIEWER">VIEWER</option>
             <option value="OWNER">OWNER</option>
           </select>
           <button
             type="submit"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              padding: "8px 14px",
-              borderRadius: "8px",
-              border: "none",
-              background: "var(--p-color-text)",
-              color: "var(--p-color-bg-surface)",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
+            className={styles.s42}
           >
             <UserPlus size={14} />
             Add Member
@@ -670,34 +636,20 @@ export default function SettingsAndBillingPage() {
         </fetcher.Form>
 
         {data.members.length > 0 && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+          <div className={styles.s43}>
             {data.members.map((m) => (
               <div
                 key={m.id}
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  padding: "8px 10px",
-                  borderRadius: "6px",
-                  background: "var(--p-color-bg-surface-secondary)",
-                }}
+                className={styles.s44}
               >
-                <div style={{ fontSize: "13px" }}>
-                  <strong>{m.email}</strong> · <span style={{ color: "var(--p-color-text-secondary)" }}>{m.role}</span>
+                <div className={styles.s45}>
+                  <strong>{m.email}</strong> · <span className={styles.s46}>{m.role}</span>
                 </div>
                 {m.userId !== data.currentUserId && (
                   <button
                     type="button"
                     onClick={() => setPendingRemoveMember({ id: m.id, email: m.email })}
-                    style={{
-                      padding: "4px 8px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--p-color-border)",
-                      background: "var(--p-color-bg-surface)",
-                      fontSize: "12px",
-                      cursor: "pointer",
-                    }}
+                    className={styles.s47}
                   >
                     Remove
                   </button>
@@ -731,31 +683,22 @@ export default function SettingsAndBillingPage() {
 
       {/* Self-Service Data Export & Hard Delete + Audit Log */}
       {settingsTab === "data" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        <div className={styles.s48}>
         {data.userRole === "OWNER" && (
           <section style={cardStyle}>
-            <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s49}>
               Customer Data Requests (GDPR)
             </h2>
             {data.dataRequests.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s50}>
                 No customer data requests recorded for this store.
               </p>
             ) : (
-              <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+              <ul className={styles.s51}>
                 {data.dataRequests.map((r) => (
                   <li
                     key={r.id}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      gap: "12px",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      border: "1px solid var(--p-color-border)",
-                      fontSize: "13px",
-                    }}
+                    className={styles.s52}
                   >
                     <div>
                       <strong>{r.status}</strong>
@@ -764,7 +707,7 @@ export default function SettingsAndBillingPage() {
                     </div>
                     <a
                       href={`/app/export/customer-data?requestId=${encodeURIComponent(r.id)}`}
-                      style={{ fontWeight: 600, color: "var(--p-color-text)" }}
+                      className={styles.s53}
                     >
                       Download Export
                     </a>
@@ -775,18 +718,18 @@ export default function SettingsAndBillingPage() {
           </section>
         )}
         <section style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
+          <div className={styles.s54}>
             <ShieldAlert size={16} color="var(--p-color-text-critical)" />
-            <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s55}>
               Data Export &amp; Hard Delete
             </h2>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+          <div className={styles.s56}>
             <a
               href="/privacy"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s57}
             >
               Privacy Policy
             </a>
@@ -794,7 +737,7 @@ export default function SettingsAndBillingPage() {
               href="/terms"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s58}
             >
               Terms of Service
             </a>
@@ -802,7 +745,7 @@ export default function SettingsAndBillingPage() {
               href="/cookies"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s59}
             >
               Cookie Policy
             </a>
@@ -810,7 +753,7 @@ export default function SettingsAndBillingPage() {
               href="/dpa"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s60}
             >
               DPA
             </a>
@@ -818,7 +761,7 @@ export default function SettingsAndBillingPage() {
               href="/subprocessors"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s61}
             >
               Subprocessors
             </a>
@@ -826,7 +769,7 @@ export default function SettingsAndBillingPage() {
               href="/security"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s62}
             >
               Security
             </a>
@@ -834,90 +777,42 @@ export default function SettingsAndBillingPage() {
               href="/support"
               target="_blank"
               rel="noreferrer"
-              style={{ fontSize: "12.5px", color: "var(--p-color-text-emphasis)" }}
+              className={styles.s63}
             >
               Support
             </a>
           </div>
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "14px" }}>
+          <div className={styles.s64}>
             <a
               href="/app/export/questions"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 12px",
-                borderRadius: "8px",
-                border: "1px solid var(--p-color-border-strong)",
-                background: "var(--p-color-bg-surface)",
-                color: "var(--p-color-text)",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s65}
             >
               <Download size={13} />
               Export Q&amp;A CSV
             </a>
             <a
               href="/app/export/objections"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 12px",
-                borderRadius: "8px",
-                border: "1px solid var(--p-color-border-strong)",
-                background: "var(--p-color-bg-surface)",
-                color: "var(--p-color-text)",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s66}
             >
               <Download size={13} />
               Export Objections CSV
             </a>
             <a
               href="/app/export/attribution"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 12px",
-                borderRadius: "8px",
-                border: "1px solid var(--p-color-border-strong)",
-                background: "var(--p-color-bg-surface)",
-                color: "var(--p-color-text)",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s67}
             >
               <Download size={13} />
               Export Attribution CSV
             </a>
             <a
               href="/app/export/tenant"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "6px",
-                padding: "7px 12px",
-                borderRadius: "8px",
-                border: "1px solid var(--p-color-border-strong)",
-                background: "var(--p-color-bg-surface)",
-                color: "var(--p-color-text)",
-                fontSize: "12.5px",
-                fontWeight: 600,
-                textDecoration: "none",
-              }}
+              className={styles.s68}
             >
               <Download size={13} />
               Export Full Tenant JSON
             </a>
           </div>
-          <fetcher.Form method="post" style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+          <fetcher.Form method="post" className={styles.s69}>
             <input type="hidden" name="intent" value="hardDeleteTenant" />
             <input
               type="text"
@@ -925,7 +820,7 @@ export default function SettingsAndBillingPage() {
               value={confirmText}
               onChange={(e) => setConfirmText(e.target.value)}
               placeholder='Type "DELETE" to purge all store data'
-              style={{ flex: 1, padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-critical)", fontSize: "12.5px" }}
+              className={styles.s70}
             />
             <button
               type="submit"
@@ -954,18 +849,18 @@ export default function SettingsAndBillingPage() {
 
       {settingsTab === "activity" && (
         <section style={cardStyle}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "14px" }}>
+          <div className={styles.s71}>
             <History size={16} color="var(--p-color-bg-fill-brand)" />
-            <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700 }}>
+            <h2 className={styles.s72}>
               Activity Log
             </h2>
           </div>
           {data.auditLogs.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+            <p className={styles.s73}>
               No audit events recorded yet.
             </p>
           ) : (
-            <ul style={{ listStyle: "none", margin: 0, padding: 0, maxHeight: "420px", overflowY: "auto", fontSize: "13px" }}>
+            <ul className={styles.s74}>
               {data.auditLogs.map((a) => {
                 const actionLabels: Record<string, string> = {
                   OBJECTION_PINNED_AS_FAQ: "Pinned Objection as FAQ",
@@ -993,22 +888,15 @@ export default function SettingsAndBillingPage() {
                 return (
                 <li
                   key={a.id}
-                  style={{
-                    padding: "10px 0",
-                    borderBottom: "1px solid var(--p-color-bg-surface-secondary)",
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: "12px",
-                  }}
+                  className={styles.s75}
                 >
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: "10px", fontWeight: 600, color: "var(--p-color-text)" }}>
-                    <span style={{ width: "26px", height: "26px", borderRadius: "999px", background: "var(--p-color-bg-surface-info)", color: "var(--p-color-bg-fill-brand)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+                  <span className={styles.s76}>
+                    <span className={styles.s77}>
                       <History size={13} />
                     </span>
                     {label}
                   </span>
-                  <span style={{ color: "var(--p-color-text-secondary)", whiteSpace: "nowrap", flexShrink: 0, fontSize: "12px", fontVariantNumeric: "tabular-nums" }}>
+                  <span className={styles.s78}>
                     {new Date(a.createdAt).toLocaleString()}
                   </span>
                 </li>

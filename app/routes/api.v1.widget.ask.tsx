@@ -376,7 +376,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await safeRefundCredit(tenant.id);
     return new Response(
       JSON.stringify({
-        answer: `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`,
+        answer: fallbackEmail
+          ? `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`
+          : "I'm having trouble answering right now—please reach out to our support team and we will help you right away.",
         cached: false,
       isMerchantApproved: false,
         wasFallback: true,

@@ -1,11 +1,22 @@
 import { useState } from "react";
-import { AppButton, AppSelect, type AppShellMode } from "../components/ui/index";
+import { AppButton, AppSelect, useShellMode, type AppShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Insights — Gimik AI" }];
+
+export function HydrateFallback() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
+      <div className="gimik-skeleton" style={{ height: "28px", width: "200px" }} />
+      <div className="gimik-skeleton" style={{ height: "140px", width: "100%" }} />
+    </div>
+  );
+}
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   AlertTriangle,
@@ -247,6 +258,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 export default function InsightsPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
   const [selectedProductId, setSelectedProductId] = useState(
@@ -266,6 +278,7 @@ export default function InsightsPage() {
             30-day conversion funnel, ticket deflection savings, and multilingual shopper objection clusters.
           </p>
         </div>
+        {data.funnel.questions > 0 && (
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           <a
             href="/app/export/objections"
@@ -320,6 +333,7 @@ export default function InsightsPage() {
             Export Attribution CSV
           </a>
         </div>
+        )}
       </div>
 
       {fetcher.data?.message && (
@@ -517,7 +531,7 @@ export default function InsightsPage() {
                     </AppButton>
                     {data.platform === "SHOPIFY" && selectedProductId && (
                       <AppButton
-                        shell="SHOPIFY"
+                        shell={shellMode}
                         variant="primary"
                         onClick={() =>
                           fetcher.submit(

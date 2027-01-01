@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
+import { useOutletContext } from "react-router";
 
 export type AppShellMode = "SHOPIFY" | "STANDALONE";
+
+export function useShellMode(): AppShellMode {
+  const ctx = useOutletContext<{ shellMode?: AppShellMode } | null>();
+  return ctx?.shellMode ?? "STANDALONE";
+}
 
 export function PageHeader({
   shell,

@@ -3,9 +3,9 @@
 ## Required Environment Variables
 - `DATABASE_URL`: PostgreSQL connection string with `pgvector` enabled.
 - `DIRECT_URL`: Direct PostgreSQL connection string (for `prisma migrate deploy`).
-- `SESSION_SECRET`: 32+ byte random secret for admin/cookie sessions.
+- `WIDGET_JWT_SECRET`: 32+ byte random secret for widget/session JWT signing.
 - `WIDGET_JWT_SECRET`: 32+ byte random secret for widget session tokens.
-- `ENCRYPTION_KEY`: 32-byte hex/base64 key for AES-256-GCM credential encryption.
+- `CREDENTIALS_ENCRYPTION_KEY`: 32-byte hex/base64 key for AES-256-GCM credential encryption.
 - `IP_HASH_SALT`: Random salt for hashing shopper IPs in rate limiting/logs.
 - `CRON_SECRET`: Shared secret for `/cron/*` endpoints.
 - `GEMINI_API_KEY`: Google Gemini API key.

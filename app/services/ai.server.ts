@@ -1,4 +1,64 @@
 import { GoogleGenAI } from "@google/genai";
+
+export function detectFallbackAnswer(rawText: string): {
+  text: string;
+  wasFallback: boolean;
+} {
+  const hasMarker = rawText.includes("[NOT_ANSWERED]");
+  const cleaned = rawText.replace(/\[NOT_ANSWERED\]\s*/g, "").trim();
+  const lower = cleaned.toLowerCase();
+  const hasEnglishPhrase =
+    lower.includes("i don't have that exact detail listed here") ||
+    lower.includes("please reach out to us at");
+  return {
+    text: cleaned,
+    wasFallback: hasMarker || hasEnglishPhrase,
+  };
+}
+
+export function retrieveRelevantPolicyPassages(
+  policyText: string,
+  question: string,
+  maxChars = 1200,
+): string {
+  const cleaned = policyText.trim();
+  if (cleaned.length <= maxChars) return cleaned;
+
+  const keywords = question
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+
+  const paragraphs = cleaned
+    .split(/\n{2,}|(?<=[.!?])\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (paragraphs.length === 0) return cleaned.slice(0, maxChars);
+
+  const scored = paragraphs.map((p, idx) => {
+    const lower = p.toLowerCase();
+    let score = 0;
+    for (const kw of keywords) {
+      if (lower.includes(kw)) score += 1;
+    }
+    return { p, idx, score };
+  });
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+
+  const selected: Array<{ p: string; idx: number }> = [];
+  let total = 0;
+  for (const item of scored) {
+    if (total + item.p.length + 2 > maxChars && selected.length > 0) continue;
+    selected.push({ p: item.p, idx: item.idx });
+    total += item.p.length + 2;
+    if (total >= maxChars) break;
+  }
+
+  selected.sort((a, b) => a.idx - b.idx);
+  return selected.map((s) => s.p).join("\n\n").slice(0, maxChars);
+}
 import { logError } from "../utils/logger.server";
 import { isStressMockExternal } from "../utils/stress-mock.server";
 import {
@@ -97,7 +157,9 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 function buildFallbackText(supportEmail: string): string {
-  return `I don't have that exact detail listed here—please reach out to us at ${supportEmail} and our team will help you right away.`;
+  return supportEmail
+    ? `I don't have that exact detail listed here—please reach out to us at ${supportEmail} and our team will help you right away.`
+    : "I don't have that exact detail listed here—please reach out to our support team and we will help you right away.";
 }
 
 export function buildSystemPrompt(
@@ -151,12 +213,12 @@ export function buildContextPrompt(input: GroundedAnswerInput): string {
   }
   if (input.shippingPolicy) {
     policySections.push(
-      `SHIPPING POLICY:\n${input.shippingPolicy.slice(0, 600)}`,
+      `SHIPPING POLICY:\n${retrieveRelevantPolicyPassages(input.shippingPolicy, input.question, 1200)}`,
     );
   }
   if (input.refundPolicy) {
     policySections.push(
-      `RETURN & REFUND POLICY:\n${input.refundPolicy.slice(0, 600)}`,
+      `RETURN & REFUND POLICY:\n${retrieveRelevantPolicyPassages(input.refundPolicy, input.question, 1200)}`,
     );
   }
   const policyBlock = policySections
@@ -333,13 +395,11 @@ export async function generateGroundedAnswer(
       };
     }
 
-    const wasFallback =
-      text.toLowerCase().includes("i don't have that exact detail listed here") ||
-      text.toLowerCase().includes("please reach out to us at");
+    const detected = detectFallbackAnswer(text);
 
     return {
-      answer: text,
-      wasFallback,
+      answer: detected.text,
+      wasFallback: detected.wasFallback,
       inputTokens,
       outputTokens,
       model: usedModel,
@@ -392,9 +452,25 @@ export async function* generateGroundedAnswerStream(
   );
   const maxOutputTokens = resolveMaxOutputTokens(input.locale, check.text);
 
-  const runStreamWithTimeout = async (modelName: string): Promise<string> => {
+  async function* runStreamWithTimeout(modelName: string): AsyncGenerator<
+    | { kind: "token"; text: string }
+    | {
+        kind: "end";
+        fullText: string;
+        inputTokens?: number;
+        outputTokens?: number;
+        ttftMs?: number;
+        totalLatencyMs: number;
+      },
+    void,
+    unknown
+  > {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(new Error("Gemini stream timeout")), 12_000);
+    const startMs = Date.now();
+    let ttftMs: number | undefined;
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
     try {
       const stream = await ai.models.generateContentStream({
         model: modelName,
@@ -413,20 +489,49 @@ export async function* generateGroundedAnswerStream(
         }
         const piece = chunk.text ?? "";
         if (piece) {
+          if (ttftMs === undefined) ttftMs = Date.now() - startMs;
           fullText += piece;
+          yield { kind: "token", text: piece };
+        }
+        const u = (chunk as { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }).usageMetadata;
+        if (u) {
+          if (typeof u.promptTokenCount === "number") inputTokens = u.promptTokenCount;
+          if (typeof u.candidatesTokenCount === "number") outputTokens = u.candidatesTokenCount;
         }
       }
-      return fullText;
+      yield {
+        kind: "end",
+        fullText,
+        inputTokens,
+        outputTokens,
+        ttftMs,
+        totalLatencyMs: Date.now() - startMs,
+      };
     } finally {
       clearTimeout(timeoutId);
     }
-  };
+  }
 
   try {
     let usedModel = primaryModel;
-    let rawText: string;
+    let rawText = "";
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+    let ttftMs: number | undefined;
+    let totalLatencyMs: number | undefined;
+
     try {
-      rawText = await runStreamWithTimeout(primaryModel);
+      for await (const ev of runStreamWithTimeout(primaryModel)) {
+        if (ev.kind === "token") {
+          yield { type: "chunk", text: ev.text };
+        } else {
+          rawText = ev.fullText;
+          inputTokens = ev.inputTokens;
+          outputTokens = ev.outputTokens;
+          ttftMs = ev.ttftMs;
+          totalLatencyMs = ev.totalLatencyMs;
+        }
+      }
     } catch (primaryErr) {
       if (secondaryModel === primaryModel) {
         throw primaryErr;
@@ -437,7 +542,18 @@ export async function* generateGroundedAnswerStream(
         productTitle: input.productTitle,
       });
       usedModel = secondaryModel;
-      rawText = await runStreamWithTimeout(secondaryModel);
+      rawText = "";
+      for await (const ev of runStreamWithTimeout(secondaryModel)) {
+        if (ev.kind === "token") {
+          yield { type: "chunk", text: ev.text };
+        } else {
+          rawText = ev.fullText;
+          inputTokens = ev.inputTokens;
+          outputTokens = ev.outputTokens;
+          ttftMs = ev.ttftMs;
+          totalLatencyMs = ev.totalLatencyMs;
+        }
+      }
     }
 
     const validated = validateModelOutput(

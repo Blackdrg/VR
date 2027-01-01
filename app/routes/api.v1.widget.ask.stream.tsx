@@ -402,7 +402,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
               encoder.encode(
                 formatSse({
                   type: "done",
-                  answer: `I'm having trouble answering right now—please reach out to us at ${supportEmail}.`,
+                  answer: supportEmail
+                    ? `I'm having trouble answering right now—please reach out to us at ${supportEmail}.`
+                    : "I'm having trouble answering right now—please reach out to our support team and we will help you right away.",
                   cached: false,
                   wasFallback: true,
                 }),

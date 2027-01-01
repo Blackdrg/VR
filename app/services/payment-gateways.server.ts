@@ -112,7 +112,30 @@ export async function createStripeCheckoutSession(params: {
   }
 
   if (params.existingSubscriptionId) {
+    const subRes = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
+      },
+    );
+    const subData = (await subRes.json()) as {
+      id?: string;
+      items?: { data?: Array<{ id?: string }> };
+      error?: { message?: string };
+    };
+    const itemId = subData.items?.data?.[0]?.id;
+    if (!subRes.ok || !itemId) {
+      throw new Error(
+        subData.error?.message || `Failed to load Stripe subscription item (${subRes.status})`,
+      );
+    }
+
     const updateForm = new URLSearchParams();
+    updateForm.set("items[0][id]", itemId);
+    updateForm.set("items[0][price]", priceId);
     updateForm.set("metadata[tenantId]", params.tenantId);
     updateForm.set("metadata[planTier]", params.planTier);
     updateForm.set("proration_behavior", "create_prorations");

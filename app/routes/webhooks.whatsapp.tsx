@@ -158,10 +158,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         channel: "WHATSAPP",
         externalUserId: msg.externalUserId,
         message: msg.text,
-        supportEmail:
-          tenant.supportEmail ||
-          tenant.shop.supportEmail ||
-          `support@${tenant.shop.shopDomain}`,
+        supportEmail: tenant.supportEmail || tenant.shop.supportEmail || "",
         customInstructions: tenant.shop.widgetConfig?.customInstructions,
       });
     } catch (err) {

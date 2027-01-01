@@ -24,10 +24,17 @@ describe("Stage 2: Concurrency checks for H2 and H6", () => {
   it("H2: parallel plan changes update existing subscription and never create a second one", async () => {
     const fetchMock = vi.fn().mockImplementation(() =>
       Promise.resolve(
-        new Response(JSON.stringify({ id: "sub_concurrent_1", status: "active" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
+        new Response(
+          JSON.stringify({
+            id: "sub_concurrent_1",
+            status: "active",
+            items: { data: [{ id: "si_concurrent_1" }] },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
       ),
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
@@ -46,7 +53,7 @@ describe("Stage 2: Concurrency checks for H2 and H6", () => {
     );
 
     expect(results.every((r) => r.sessionId === "sub_concurrent_1")).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(fetchMock).toHaveBeenCalledTimes(10);
     for (const call of fetchMock.mock.calls) {
       expect(String(call[0])).toContain("/v1/subscriptions/sub_concurrent_1");
       expect(String(call[0])).not.toContain("/v1/checkout/sessions");

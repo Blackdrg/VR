@@ -1,22 +1,70 @@
 :root {
-  --gimik-ink: #14181F;
-  --gimik-surface: #FFFFFF;
-  --gimik-canvas: #F3F4F2;
-  --gimik-muted: #56606B;
-  --gimik-accent: #0B6E63;
-  --gimik-accent-hover: #08574E;
-  --gimik-danger: #B42318;
-  --gimik-border: #D8DDD8;
-  --gimik-font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-
   --gimik-space-1: 4px;
   --gimik-space-2: 8px;
   --gimik-space-3: 12px;
   --gimik-space-4: 16px;
-  --gimik-space-6: 24px;
-  --gimik-space-8: 32px;
-
+  --gimik-space-5: 24px;
   --gimik-radius-sm: 6px;
-  --gimik-radius-md: 8px;
-  --gimik-radius-lg: 12px;
+  --gimik-radius-md: 10px;
+  --gimik-radius-lg: 14px;
+  --gimik-text-primary: #0f172a;
+  --gimik-text-secondary: #475569;
+  --gimik-border: rgba(15, 23, 42, 0.1);
+  --gimik-surface: #ffffff;
+  --gimik-surface-subtle: #f8fafc;
+  --gimik-primary: #0f172a;
+  --gimik-danger: #dc2626;
+}
+
+.gimik-btn-primary {
+  padding: 8px 14px;
+  background: var(--gimik-primary);
+  color: #ffffff;
+  border: none;
+  border-radius: var(--gimik-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gimik-btn-secondary {
+  padding: 8px 14px;
+  background: var(--gimik-surface);
+  color: var(--gimik-text-primary);
+  border: 1px solid var(--gimik-border);
+  border-radius: var(--gimik-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gimik-btn-danger {
+  padding: 8px 14px;
+  background: var(--gimik-surface);
+  color: var(--gimik-danger);
+  border: 1px solid #fecaca;
+  border-radius: var(--gimik-radius-sm);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@keyframes gimik-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.gimik-skeleton {
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: gimik-shimmer 1.4s infinite;
+  border-radius: var(--gimik-radius-sm);
+}
+
+@media (max-width: 767px) {
+  .gimik-mobile-stack {
+    display: flex !important;
+    flex-direction: column !important;
+    gap: var(--gimik-space-3) !important;
+  }
 }

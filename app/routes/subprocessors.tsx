@@ -64,6 +64,7 @@ export default function SubprocessorsPage() {
         {productName} codebase.
       </p>
 
+      <div style={{ overflowX: "auto", maxWidth: "100%" }}>
       <table
         style={{
           width: "100%",
@@ -91,6 +92,7 @@ export default function SubprocessorsPage() {
           ))}
         </tbody>
       </table>
+      </div>
 
       <p style={{ marginTop: 20 }}>
         For questions about subprocessors, contact {privacyEmail}.

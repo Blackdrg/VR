@@ -1,5 +1,7 @@
 # Go / No-Go Checklist (PR #33 — `launch-docker`)
 
+> **Commercial Launch Status: NO-GO** — See `docs/GO_NO_GO.md` for the current commercial launch checklist (requires live Gemini key, Shopify dev store E2E, and legal review). This file tracks the PR #33 Docker staging build only.
+
 | Item | Status | Evidence |
 | :--- | :--- | :--- |
 | Typecheck, Lint, Build | GO | `npm run typecheck`, `npm run lint` (0 errors), `npm run build` |

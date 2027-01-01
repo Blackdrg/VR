@@ -1,13 +1,23 @@
 import { useState } from "react";
 import { WidgetStatusCard } from "../components/WidgetStatusCard";
-import { SetupGuide } from "../components/SetupGuide";
-import { AppButton, AppSelect, AppTextField } from "../components/ui/index";
+import { AppButton, AppSelect, AppTextField, useShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Overview — Gimik AI" }];
+
+export function HydrateFallback() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
+      <div className="gimik-skeleton" style={{ height: "28px", width: "220px" }} />
+      <div className="gimik-skeleton" style={{ height: "120px", width: "100%" }} />
+    </div>
+  );
+}
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   AlertTriangle,
@@ -266,6 +276,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 export default function OverviewPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const syncFetcher = useFetcher<typeof action>();
   const reviewFetcher = useFetcher<typeof action>();
@@ -329,9 +340,25 @@ export default function OverviewPage() {
             <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)", letterSpacing: "-0.015em" }}>
               Overview
             </h1>
-            <span className={`gimik-pill-badge ${data.widgetLive ? "is-success" : "is-warn"}`}>
-              {data.widgetLive && <span className="gimik-live-dot" />}
-              {data.widgetLive ? "Storefront AI Live" : "Widget Paused"}
+            <span className={`gimik-pill-badge ${
+              !data.onboarding.storeConnected || !data.onboarding.catalogSynced
+                ? "is-warn"
+                : !data.widgetLive
+                  ? "is-warn"
+                  : !data.onboarding.storefrontPingVerified
+                    ? "is-warn"
+                    : "is-success"
+            }`}>
+              {data.widgetLive && data.onboarding.storeConnected && data.onboarding.catalogSynced && data.onboarding.storefrontPingVerified && (
+                <span className="gimik-live-dot" />
+              )}
+              {!data.onboarding.storeConnected || !data.onboarding.catalogSynced
+                ? "Setup needed"
+                : !data.widgetLive
+                  ? "Paused"
+                  : !data.onboarding.storefrontPingVerified
+                    ? "Ready to install"
+                    : "Live"}
             </span>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
@@ -339,20 +366,13 @@ export default function OverviewPage() {
           </p>
         </div>
         <WidgetStatusCard
-          shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+          shell={shellMode}
           isShopify={data.platform === "SHOPIFY"}
-        />
-        <SetupGuide
-          steps={[
-            { id: "sync", label: "Sync catalog & policies", done: data.products.length > 0, href: "/app" },
-            { id: "widget", label: "Enable widget on your storefront", done: Boolean(data.widgetLive), href: "/app/channels" },
-            { id: "test", label: "Test a product question", done: data.total30d > 0, href: "/app/ai" },
-          ]}
         />
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {data.platform === "SHOPIFY" && (
             <AppButton
-              shell="SHOPIFY"
+              shell={shellMode}
               variant="secondary"
               disabled={isSyncing}
               onClick={() => syncFetcher.submit({}, { method: "POST" })}
@@ -525,7 +545,8 @@ export default function OverviewPage() {
         <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
           <div style={{ minWidth: "200px" }}>
             <AppSelect
-              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              shell={shellMode}
+              label="Product context"
               value={quickProductId}
               onChange={(val) => setQuickProductId(val)}
               options={
@@ -537,14 +558,15 @@ export default function OverviewPage() {
           </div>
           <div style={{ flex: 1, minWidth: "220px" }}>
             <AppTextField
-              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              shell={shellMode}
+              label="Shopper question"
               value={quickQuestion}
               onChange={(val) => setQuickQuestion(val)}
               placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
             />
           </div>
           <AppButton
-            shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+            shell={shellMode}
             type="submit"
             variant="primary"
             disabled={quickLoading || !quickQuestion.trim()}
@@ -556,7 +578,7 @@ export default function OverviewPage() {
           {["Is this jacket waterproof?", "What is the return policy?", "Does it run true to size?"].map((sample) => (
             <AppButton
               key={sample}
-              shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+              shell={shellMode}
               variant="secondary"
               onClick={() => setQuickQuestion(sample)}
             >

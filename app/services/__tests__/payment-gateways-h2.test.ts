@@ -21,11 +21,20 @@ describe("H2: changing plan updates existing subscription instead of creating a 
   });
 
   it("updates existing Stripe subscription instead of creating a new checkout session", async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ id: "sub_existing_1", status: "active" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      }),
+    const fetchMock = vi.fn().mockImplementation(() =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify({
+            id: "sub_existing_1",
+            status: "active",
+            items: { data: [{ id: "si_existing_1" }] },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      ),
     );
     globalThis.fetch = fetchMock as unknown as typeof fetch;
 

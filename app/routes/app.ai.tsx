@@ -5,8 +5,10 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "AI Studio — Gimik AI" }];
 import { SaveBar } from "../components/SaveBar";
-import { AppButton, AppCheckbox, AppChoiceList, AppSelect, AppTextArea, AppTextField, PageHeader } from "../components/ui";
+import { AppButton, AppCheckbox, AppChoiceList, AppSelect, AppTextArea, AppTextField, PageHeader, useShellMode } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
@@ -277,6 +279,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function AiStudioPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const saveFetcher = useFetcher<typeof action>();
   const simFetcher = useFetcher<typeof action>();
@@ -314,7 +317,7 @@ export default function AiStudioPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <PageHeader
-            shell={data.shopDomain.endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE"}
+            shell={shellMode}
             title="AI Studio"
             subtitle="Shape your assistant's tone, store rules, and test grounded answers across products and locales."
           />
@@ -367,7 +370,7 @@ export default function AiStudioPage() {
 
             <div>
               <AppChoiceList
-                shell="SHOPIFY"
+                shell={shellMode}
                 label="Assistant Tone"
                 value={tone}
                 onChange={(val) => setTone(val)}
@@ -389,7 +392,7 @@ export default function AiStudioPage() {
                 </span>
               </div>
               <AppTextArea
-                shell="SHOPIFY"
+                shell={shellMode}
                 name="customInstructions"
                 rows={4}
                 value={instructions}
@@ -400,7 +403,7 @@ export default function AiStudioPage() {
                 {INSTRUCTION_TEMPLATES.map((tpl) => (
                   <AppButton
                     key={tpl.label}
-                    shell="SHOPIFY"
+                    shell={shellMode}
                     variant="secondary"
                     onClick={() =>
                       setInstructions((prev) =>
@@ -415,7 +418,7 @@ export default function AiStudioPage() {
             </div>
 
             <AppButton
-              shell="SHOPIFY"
+              shell={shellMode}
               type="submit"
               variant="primary"
               disabled={isSaving}
@@ -450,7 +453,7 @@ export default function AiStudioPage() {
 
             <div className="gimik-2col-fields">
               <AppSelect
-                shell="SHOPIFY"
+                shell={shellMode}
                 label="Product"
                 name="productId"
                 value={selectedProductId}
@@ -463,7 +466,7 @@ export default function AiStudioPage() {
               />
 
               <AppSelect
-                shell="SHOPIFY"
+                shell={shellMode}
                 label="Shopper Locale"
                 name="locale"
                 value={locale}
@@ -526,7 +529,7 @@ export default function AiStudioPage() {
                           {data.hasRefundPolicy && <span className="gimik-pill-badge is-neutral">Return Policy</span>}
                         </div>
                         <AppButton
-                          shell="SHOPIFY"
+                          shell={shellMode}
                           variant="secondary"
                           disabled={isPinning || Boolean(pinData?.pinned)}
                           onClick={() =>
@@ -569,7 +572,7 @@ export default function AiStudioPage() {
                     ].map((sample) => (
                       <AppButton
                         key={sample}
-                        shell="SHOPIFY"
+                        shell={shellMode}
                         variant="secondary"
                         onClick={() => setQuestion(sample)}
                       >
@@ -584,7 +587,7 @@ export default function AiStudioPage() {
             <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <AppTextField
-                  shell="SHOPIFY"
+                  shell={shellMode}
                   name="question"
                   value={question}
                   onChange={(val) => setQuestion(val.slice(0, 500))}
@@ -592,7 +595,7 @@ export default function AiStudioPage() {
                 />
               </div>
               <AppButton
-                shell="SHOPIFY"
+                shell={shellMode}
                 type="submit"
                 variant="primary"
                 disabled={isSimulating || !question.trim()}
@@ -602,7 +605,7 @@ export default function AiStudioPage() {
             </div>
 
             <AppCheckbox
-              shell="SHOPIFY"
+              shell={shellMode}
               label="Bypass L1/L2 cache to force fresh Gemini generation"
               name="bypassCache"
               checked={bypassCache}
@@ -613,7 +616,7 @@ export default function AiStudioPage() {
       </div>
       <FieldError message={saveData && !saveData.ok ? saveData.message : null} />
       <SaveBar
-        shell={data.shopDomain.startsWith("standalone-") ? "STANDALONE" : "SHOPIFY"}
+        shell={shellMode}
         dirty={aiDirty}
         saving={isSaving}
         onSave={() => {

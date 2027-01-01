@@ -1,6 +1,7 @@
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { getCommerceAdapter } from "../adapters/registry";
 import prisma from "../db.server";
+import { isGrowthOrAbove } from "../services/billing.server";
 import { searchCatalogProducts } from "../services/catalog-search.server";
 import { checkRateLimitAsync } from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
@@ -57,6 +58,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   const auth = await authenticateSdkTenant(request, { skipWidgetTokenCheck: true });
   if (!auth.ok) {
     return rpcError(null, -32001, auth.error, corsHeaders, auth.status);
+  }
+  if (!isGrowthOrAbove(auth.tenant.planTier)) {
+    return rpcError(
+      null,
+      -32003,
+      "MCP endpoint requires a Growth or Enterprise plan.",
+      corsHeaders,
+      403,
+    );
   }
 
   const ipRate = await checkRateLimitAsync(`mcp:${getClientIp(request)}`, 30, 60_000);

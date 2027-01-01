@@ -118,10 +118,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         limitReached: true,
         mode: decision.mode,
         reason: decision.reason,
-        fallbackEmail:
-          tenant.supportEmail ||
-          shop.supportEmail ||
-          `support@${shop.shopDomain}`,
+        fallbackEmail: tenant.supportEmail || shop.supportEmail || null,
       }),
       { status: 200, headers: corsHeaders },
     );
@@ -136,10 +133,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           limitReached: true,
           mode: "CACHE_ONLY",
           reason: "DAILY_CIRCUIT_BREAKER",
-          fallbackEmail:
-            tenant.supportEmail ||
-            shop.supportEmail ||
-            `support@${shop.shopDomain}`,
+          fallbackEmail: tenant.supportEmail || shop.supportEmail || null,
         }),
         { status: 200, headers: corsHeaders },
       );

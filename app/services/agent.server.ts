@@ -554,13 +554,17 @@ export async function runAgentTurn(
 
   const usedAi = !aiErrored && Boolean(finalReply);
   if (!finalReply) {
-    finalReply = `Please reach out to us at ${input.supportEmail} and our team will help you right away.`;
+    finalReply = input.supportEmail
+      ? `Please reach out to us at ${input.supportEmail} and our team will help you right away.`
+      : "Please reach out to our support team and we will help you right away.";
   }
 
   if (activeConversation.status === "HANDED_OFF") {
     return {
       conversationId: activeConversation.id,
-      reply: `Your conversation is with our support team. Someone will follow up shortly (or email ${input.supportEmail}).`,
+      reply: input.supportEmail
+        ? `Your conversation is with our support team. Someone will follow up shortly (or email ${input.supportEmail}).`
+        : "Your conversation is with our support team. Someone will follow up shortly.",
       toolsUsed: [],
       checkoutUrl: null,
       inputTokens: 0,
