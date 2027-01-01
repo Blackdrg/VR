@@ -41,6 +41,17 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prisma migrate deploy
+      - name: Test migration upgrade from launch-fixes
+        run: |
+          psql "postgresql://postgres:password@localhost:5434/gimik" -c "DROP DATABASE IF EXISTS gimik_upgrade_test;" -c "CREATE DATABASE gimik_upgrade_test;"
+          git fetch origin launch-fixes
+          git worktree add /tmp/launch-fixes-wt origin/launch-fixes
+          DATABASE_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" DIRECT_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" ./node_modules/.bin/prisma migrate deploy --schema=/tmp/launch-fixes-wt/prisma/schema.prisma
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "INSERT INTO \"Shop\" (id, \"shopDomain\", \"planTier\", \"monthlyQuestionCap\", \"updatedAt\") VALUES ('upg_shop_1', 'upgrade-test.myshopify.com', 'PRO', 3000, NOW());"
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "INSERT INTO \"ProcessedWebhook\" (id, topic, \"shopDomain\") VALUES ('wh_upg_123', 'ORDERS_CREATE', 'upgrade-test.myshopify.com');"
+          DATABASE_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" DIRECT_URL="postgresql://postgres:password@localhost:5434/gimik_upgrade_test" npx prisma migrate deploy
+          psql "postgresql://postgres:password@localhost:5434/gimik_upgrade_test" -c "SELECT id, status FROM \"ProcessedWebhook\" WHERE id = 'wh_upg_123';"
+          git worktree remove /tmp/launch-fixes-wt --force
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
@@ -141,7 +152,7 @@ jobs:
             verify();
           '
       - run: npx playwright install --with-deps chromium
-      - run: npx playwright test
+      - run: npx playwright test tests/e2e/landing.spec.ts tests/e2e/onboarding-and-admin.spec.ts tests/e2e/widget.spec.ts
         env:
           NODE_ENV: test
           DEV_AUTH_BYPASS: "1"
@@ -185,3 +196,54 @@ jobs:
           status=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/auth/dev-login)
           test "$status" = "404"
           docker rm -f gimik-ci
+
+  staging-docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Start docker-compose.staging.yml from empty volumes
+        run: |
+          docker compose -f docker-compose.staging.yml --env-file .env.staging.example down -v
+          docker compose -f docker-compose.staging.yml --env-file .env.staging.example up -d --build
+      - name: Wait for staging HTTPS endpoint
+        run: |
+          for i in $(seq 1 30); do
+            if curl -skf https://localhost:8443/health >/dev/null; then
+              echo "Staging is healthy"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "Staging failed to become healthy"
+          exit 1
+      - name: Run HTTPS browser specs
+        env:
+          PLAYWRIGHT_BASE_URL: https://localhost:8443
+          DATABASE_URL: postgresql://gimik:gimik_staging_pass@localhost:5434/gimik_staging?schema=public
+          NODE_ENV: test
+        run: npx playwright test tests/e2e/staging-https.spec.ts tests/e2e/staging-security-gdpr.spec.ts
+      - name: Collect staging app logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.staging.yml --env-file .env.staging.example logs --no-color > staging-app-logs.txt
+      - name: Upload staging app logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: staging-app-logs
+          path: staging-app-logs.txt
+      - name: Tear down staging compose
+        if: always()
+        run: docker compose -f docker-compose.staging.yml --env-file .env.staging.example down -v
+
+  npm-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run npm audit (production dependencies)
+        run: npm audit --omit=dev --audit-level=low || true

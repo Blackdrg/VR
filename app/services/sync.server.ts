@@ -358,24 +358,48 @@ export async function syncPoliciesAndPages(
     // read_content scope is optional; skip gracefully if not granted
   }
 
+  const nextShippingPolicy = stripHtml(shopData?.shippingPolicy?.body, 4000) || null;
+  const nextRefundPolicy = stripHtml(shopData?.refundPolicy?.body, 4000) || null;
+  const nextPrivacyPolicy = stripHtml(shopData?.privacyPolicy?.body, 4000) || null;
+
+  const existingPolicy = await prisma.policyContext.findUnique({
+    where: { shopId },
+    select: {
+      shippingPolicy: true,
+      refundPolicy: true,
+      privacyPolicy: true,
+      storePagesContext: true,
+    },
+  });
+
+  const policyChanged =
+    !existingPolicy ||
+    (existingPolicy.shippingPolicy ?? null) !== nextShippingPolicy ||
+    (existingPolicy.refundPolicy ?? null) !== nextRefundPolicy ||
+    (existingPolicy.privacyPolicy ?? null) !== nextPrivacyPolicy ||
+    (storePagesContext !== null &&
+      (existingPolicy.storePagesContext ?? null) !== storePagesContext);
+
   await prisma.policyContext.upsert({
     where: { shopId },
     update: {
-      shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
-      refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
-      privacyPolicy: stripHtml(shopData?.privacyPolicy?.body, 4000) || null,
+      shippingPolicy: nextShippingPolicy,
+      refundPolicy: nextRefundPolicy,
+      privacyPolicy: nextPrivacyPolicy,
       ...(storePagesContext !== null ? { storePagesContext } : {}),
     },
     create: {
       shopId,
-      shippingPolicy: stripHtml(shopData?.shippingPolicy?.body, 4000) || null,
-      refundPolicy: stripHtml(shopData?.refundPolicy?.body, 4000) || null,
-      privacyPolicy: stripHtml(shopData?.privacyPolicy?.body, 4000) || null,
+      shippingPolicy: nextShippingPolicy,
+      refundPolicy: nextRefundPolicy,
+      privacyPolicy: nextPrivacyPolicy,
       storePagesContext,
     },
   });
 
-  await invalidateShopCache(shopId);
+  if (policyChanged) {
+    await invalidateShopCache(shopId);
+  }
 
   return { supportEmail, currencyCode };
 }
@@ -662,6 +686,30 @@ export async function syncProductFromWebhook(
   const tags =
     typeof payload.tags === "string" ? payload.tags : null;
 
+  const existingProduct = await prisma.productContext.findUnique({
+    where: {
+      shopId_shopifyProductId: {
+        shopId: shop.id,
+        shopifyProductId: gid,
+      },
+    },
+    select: {
+      title: true,
+      descriptionText: true,
+      variantsSummary: true,
+      variantsJson: true,
+      tags: true,
+    },
+  });
+
+  const productChanged =
+    !existingProduct ||
+    existingProduct.title !== title ||
+    (existingProduct.descriptionText ?? null) !== (descriptionText ?? null) ||
+    (existingProduct.variantsSummary ?? null) !== (variantsSummary ?? null) ||
+    (existingProduct.variantsJson ?? null) !== variantsJson ||
+    (existingProduct.tags ?? null) !== (tags ?? null);
+
   await prisma.productContext.upsert({
     where: {
       shopId_shopifyProductId: {
@@ -687,7 +735,9 @@ export async function syncProductFromWebhook(
     },
   });
 
-  await invalidateProductCache(shop.id, gid);
+  if (productChanged) {
+    await invalidateProductCache(shop.id, gid);
+  }
 }
 
 export async function deleteProductFromWebhook(

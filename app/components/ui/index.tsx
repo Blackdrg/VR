@@ -1,6 +1,12 @@
 import type { ReactNode } from "react";
+import { useOutletContext } from "react-router";
 
 export type AppShellMode = "SHOPIFY" | "STANDALONE";
+
+export function useShellMode(): AppShellMode {
+  const ctx = useOutletContext<{ shellMode?: AppShellMode } | null>();
+  return ctx?.shellMode ?? "STANDALONE";
+}
 
 export function PageHeader({
   shell,
@@ -418,5 +424,264 @@ export function AppBanner({
       {title ? <strong style={{ display: "block", marginBottom: "4px" }}>{title}</strong> : null}
       {children}
     </div>
+  );
+}
+
+export function AppTextField({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  placeholder,
+  type = "text",
+  required,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  type?: string;
+  required?: boolean;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-text-field
+        label={label}
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        required={required}
+        onInput={(e: Event) => onChange?.((e.target as HTMLInputElement).value)}
+      />
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <input
+        name={name}
+        type={type}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        required={required}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      />
+    </label>
+  );
+}
+
+export function AppSelect({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  options,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  options: Array<{ label: string; value: string }>;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-select
+        label={label}
+        name={name}
+        value={value}
+        onChange={(e: Event) => onChange?.((e.target as HTMLSelectElement).value)}
+      >
+        {options.map((o) => (
+          <s-option key={o.value} value={o.value}>
+            {o.label}
+          </s-option>
+        ))}
+      </s-select>
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <select
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+export function AppTextArea({
+  shell,
+  label,
+  name,
+  value,
+  defaultValue,
+  placeholder,
+  rows = 3,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label?: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  placeholder?: string;
+  rows?: number;
+  onChange?: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-text-area
+        label={label}
+        name={name}
+        value={value}
+        placeholder={placeholder}
+        rows={rows}
+        onInput={(e: Event) => onChange?.((e.target as HTMLTextAreaElement).value)}
+      />
+    );
+  }
+  return (
+    <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "13px" }}>
+      {label ? <span style={{ fontWeight: 600 }}>{label}</span> : null}
+      <textarea
+        name={name}
+        value={value}
+        defaultValue={defaultValue}
+        placeholder={placeholder}
+        rows={rows}
+        onChange={onChange ? (e) => onChange(e.target.value) : undefined}
+        style={{
+          padding: "8px 10px",
+          borderRadius: "6px",
+          border: "1px solid var(--p-color-border, #ccc)",
+          fontSize: "13px",
+        }}
+      />
+    </label>
+  );
+}
+
+export function AppCheckbox({
+  shell,
+  label,
+  name,
+  checked,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label: string;
+  name?: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-checkbox
+        label={label}
+        name={name}
+        checked={checked}
+        onChange={(e: Event) => onChange(Boolean((e.target as HTMLInputElement).checked))}
+      />
+    );
+  }
+  return (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "13px", cursor: "pointer" }}>
+      <input
+        type="checkbox"
+        name={name}
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      <span>{label}</span>
+    </label>
+  );
+}
+
+export function AppChoiceList({
+  shell,
+  label,
+  name,
+  value,
+  options,
+  onChange,
+}: {
+  shell: AppShellMode;
+  label: string;
+  name?: string;
+  value: string;
+  options: Array<{ label: string; value: string; description?: string }>;
+  onChange: (val: string) => void;
+}) {
+  if (shell === "SHOPIFY") {
+    return (
+      <s-choice-list
+        label={label}
+        name={name}
+        values={[value]}
+        onChange={(e: Event) => {
+          const target = e.target as HTMLElement & { values?: string[] };
+          if (target.values?.[0]) onChange(target.values[0]);
+        }}
+      >
+        {options.map((o) => (
+          <s-choice key={o.value} value={o.value}>
+            {o.label}
+            {o.description ? <s-text slot="details" tone="neutral">{o.description}</s-text> : null}
+          </s-choice>
+        ))}
+      </s-choice-list>
+    );
+  }
+  return (
+    <fieldset style={{ border: "none", padding: 0, margin: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+      <legend style={{ fontSize: "13px", fontWeight: 600, marginBottom: "4px" }}>{label}</legend>
+      {options.map((o) => (
+        <label key={o.value} style={{ display: "flex", alignItems: "flex-start", gap: "8px", fontSize: "13px", cursor: "pointer" }}>
+          <input
+            type="radio"
+            name={name}
+            value={o.value}
+            checked={value === o.value}
+            onChange={() => onChange(o.value)}
+          />
+          <span>
+            <strong>{o.label}</strong>
+            {o.description ? <span style={{ display: "block", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>{o.description}</span> : null}
+          </span>
+        </label>
+      ))}
+    </fieldset>
   );
 }

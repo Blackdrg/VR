@@ -1,5 +1,6 @@
+import styles from "../styles/knowledge.module.css";
 import { useState } from "react";
-import { ConfirmDialog } from "../components/ui";
+import { AppButton, AppSelect, AppTextArea, AppTextField, ConfirmDialog, useShellMode } from "../components/ui";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
@@ -74,7 +75,22 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     prisma.faqCache.count({ where: { shopId: shop.id } }),
   ]);
 
+  const activeJobs = await prisma.backgroundJob.findMany({
+    where: { tenantId, status: { in: ["PENDING", "PROCESSING", "FAILED"] } },
+    orderBy: { createdAt: "desc" },
+    take: 3,
+    select: {
+      id: true,
+      type: true,
+      status: true,
+      progressCurrent: true,
+      progressTotal: true,
+      lastError: true,
+    },
+  });
+
   return {
+    activeJobs,
     platform,
     shopDomain: ctx.shopDomain,
     syncStatus: shop.syncStatus,
@@ -83,6 +99,8 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     cacheCount,
     hasShippingPolicy: Boolean(shop.policyContext?.shippingPolicy?.trim()),
     hasRefundPolicy: Boolean(shop.policyContext?.refundPolicy?.trim()),
+    shippingPolicy: shop.policyContext?.shippingPolicy ?? "",
+    refundPolicy: shop.policyContext?.refundPolicy ?? "",
     hasPrivacyPolicy: Boolean(shop.policyContext?.privacyPolicy?.trim()),
     customInstructions: shop.widgetConfig?.customInstructions ?? "",
     supportEmail: shop.supportEmail || `support@${ctx.shopDomain}`,
@@ -261,6 +279,17 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     };
   }
 
+  if (intent === "savePolicies") {
+    const shippingPolicy = String(formData.get("shippingPolicy") || "").trim() || null;
+    const refundPolicy = String(formData.get("refundPolicy") || "").trim() || null;
+    await prisma.policyContext.upsert({
+      where: { shopId: shop.id },
+      update: { shippingPolicy, refundPolicy },
+      create: { shopId: shop.id, shippingPolicy, refundPolicy },
+    });
+    return { ok: true, message: "Store shipping and return policies saved." };
+  }
+
   if (intent === "ingestLoox") {
     const productIdRaw = String(formData.get("productId") || "").trim();
     const reviewsText = String(formData.get("looxReviewsText") || "").trim();
@@ -402,6 +431,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 export default function KnowledgeAndAiPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const [searchParams] = useSearchParams();
   const rawTab = searchParams.get("tab");
@@ -449,31 +479,19 @@ export default function KnowledgeAndAiPage() {
   };
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+    <div className={styles.s1}>
+      <div className={styles.s2}>
         <div>
-          <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)" }}>
+          <h1 className={styles.s3}>
             Knowledge Base
           </h1>
-          <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+          <p className={styles.s4}>
             Manage catalog &amp; policy sync, upload PDF size charts &amp; manuals, and ingest Judge.me or Loox reviews.
           </p>
         </div>
         <Link
           to="/app/ai"
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: "6px",
-            padding: "8px 12px",
-            borderRadius: "8px",
-            border: "1px solid var(--p-color-border-strong)",
-            background: "var(--p-color-bg-surface)",
-            color: "var(--p-color-text)",
-            fontSize: "12.5px",
-            fontWeight: 600,
-            textDecoration: "none",
-          }}
+          className={styles.s5}
         >
           <Bot size={14} color="var(--p-color-text)" />
           Open AI Studio →
@@ -482,22 +500,14 @@ export default function KnowledgeAndAiPage() {
 
       {/* Knowledge Health Bar */}
       <div
-        className="gimik-card-elevated"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          flexWrap: "wrap",
-          gap: "12px",
-          padding: "12px 16px",
-        }}
+        className={`gimik-card-elevated ${styles.s6}`}
       >
-        <div style={{ display: "flex", gap: "16px", flexWrap: "wrap", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
-          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.productCount}</strong> Products</span>
-          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.chunks.length}</strong> Indexed Chunks</span>
-          <span><strong style={{ color: "var(--p-color-text)", fontVariantNumeric: "tabular-nums" }}>{data.cacheCount}</strong> Cached FAQs</span>
+        <div className={styles.s7}>
+          <span><strong className={styles.s8}>{data.productCount}</strong> Products</span>
+          <span><strong className={styles.s9}>{data.chunks.length}</strong> Indexed Chunks</span>
+          <span><strong className={styles.s10}>{data.cacheCount}</strong> Cached FAQs</span>
         </div>
-        <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
+        <div className={styles.s11}>
           <span className={`gimik-pill-badge ${data.hasShippingPolicy ? "is-success" : "is-warn"}`}>
             Shipping Policy {data.hasShippingPolicy ? "✓" : "Missing"}
           </span>
@@ -537,35 +547,23 @@ export default function KnowledgeAndAiPage() {
       {/* Sub-tab 1: Catalog & Policies */}
       {tab === "catalog" && (
         <>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "16px" }}>
+        <div className={styles.s12}>
           <section style={cardStyle}>
-            <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s13}>
               Sync &amp; Cache Controls
             </h2>
-            <div style={{ fontSize: "13px", color: "var(--p-color-text-secondary)", display: "flex", flexDirection: "column", gap: "6px", marginBottom: "14px" }}>
+            <div className={styles.s14}>
               <div>Synced Products: <strong>{data.productCount}</strong></div>
               <div>Active Cache Rows: <strong>{data.cacheCount}</strong></div>
               <div>Sync Status: <strong>{data.syncStatus}</strong></div>
               <div>Last Synced: <strong>{data.lastSyncedAt ? new Date(data.lastSyncedAt).toLocaleString() : "Never"}</strong></div>
             </div>
-            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+            <div className={styles.s15}>
               {data.platform === "SHOPIFY" && (
                 <button
                   type="button"
                   onClick={() => fetcher.submit({ intent: "syncCatalog" }, { method: "POST" })}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "6px",
-                    padding: "8px 12px",
-                    borderRadius: "8px",
-                    border: "none",
-                    background: "var(--p-color-text)",
-                    color: "var(--p-color-bg-surface)",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    cursor: "pointer",
-                  }}
+                  className={styles.s16}
                 >
                   <RefreshCw size={14} />
                   Sync Catalog Now
@@ -574,19 +572,7 @@ export default function KnowledgeAndAiPage() {
               <button
                 type="button"
                 onClick={() => fetcher.submit({ intent: "clearCache" }, { method: "POST" })}
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "8px 12px",
-                  borderRadius: "8px",
-                  border: "1px solid var(--p-color-border-strong)",
-                  background: "var(--p-color-bg-surface)",
-                  color: "var(--p-color-text)",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
+                className={styles.s17}
               >
                 <Trash2 size={14} />
                 Clear Product Cache
@@ -595,23 +581,71 @@ export default function KnowledgeAndAiPage() {
           </section>
 
           <section style={cardStyle}>
-            <h2 style={{ margin: "0 0 10px", fontSize: "15px", fontWeight: 600 }}>
+            <h2 className={styles.s18}>
               Store Policies Grounding
             </h2>
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px", fontSize: "13px", color: "var(--p-color-text)" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
+            <div className={styles.s19}>
+              <div className={styles.s20}>
                 <span>Shipping Policy</span>
                 <strong style={{ color: data.hasShippingPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasShippingPolicy ? "Synced" : "Missing"}
                 </strong>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
+              <div className={styles.s21}>
                 <span>Return &amp; Refund Policy</span>
                 <strong style={{ color: data.hasRefundPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasRefundPolicy ? "Synced" : "Missing"}
                 </strong>
               </div>
-              <div style={{ display: "flex", justifyContent: "space-between", padding: "8px 10px", background: "var(--p-color-bg-surface-secondary)", borderRadius: "6px" }}>
+              <fetcher.Form method="post" className={styles.s22}>
+                <input type="hidden" name="intent" value="savePolicies" />
+                <label className={styles.s23}>
+                  Shipping Policy
+                  <textarea
+                    name="shippingPolicy"
+                    rows={3}
+                    defaultValue={data.shippingPolicy ?? ""}
+                    placeholder="Enter your shipping times, rates, and regions..."
+                    className={styles.s24}
+                  />
+                </label>
+                <label className={styles.s25}>
+                  Return &amp; Refund Policy
+                  <textarea
+                    name="refundPolicy"
+                    rows={3}
+                    defaultValue={data.refundPolicy ?? ""}
+                    placeholder="Enter your return window, conditions, and refund process..."
+                    className={styles.s26}
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className={`gimik-btn-primary ${styles.s27}`}
+                >
+                  Save Policies
+                </button>
+              </fetcher.Form>
+              {data.activeJobs && data.activeJobs.length > 0 && (
+                <div className={styles.s28}>
+                  {data.activeJobs.map((job) => {
+                    const pct = job.progressTotal > 0 ? Math.round((job.progressCurrent / job.progressTotal) * 100) : 0;
+                    return (
+                      <div key={job.id} className={styles.s29}>
+                        <div className={styles.s30}>
+                          <strong>{job.type} ({job.status})</strong>
+                          <span>{job.progressCurrent} / {job.progressTotal}</span>
+                        </div>
+                        <div className={styles.s31}>
+                          <div style={{ width: `${pct}%`, height: "100%", background: "#0f172a" }} />
+                        </div>
+                        {job.lastError && <div className={styles.s32}>{job.lastError}</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className={styles.s33}>
                 <span>Privacy Policy</span>
                 <strong style={{ color: data.hasPrivacyPolicy ? "var(--p-color-text)" : "var(--p-color-text-warning)" }}>
                   {data.hasPrivacyPolicy ? "Synced" : "Missing"}
@@ -620,13 +654,13 @@ export default function KnowledgeAndAiPage() {
             </div>
           </section>
         </div>
-        <section className="gimik-card-elevated" style={{ marginTop: "16px" }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px", flexWrap: "wrap", gap: "8px" }}>
+        <section className={`gimik-card-elevated ${styles.s34}`}>
+          <div className={styles.s35}>
             <div>
-              <h2 style={{ margin: 0, fontSize: "15.5px", fontWeight: 700, color: "var(--p-color-text)" }}>
+              <h2 className={styles.s36}>
                 Synced Products &amp; Grounding ({data.products.length})
               </h2>
-              <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s37}>
                 Products indexed into your AI knowledge context
               </p>
             </div>
@@ -635,40 +669,30 @@ export default function KnowledgeAndAiPage() {
             </Link>
           </div>
           {data.products.length === 0 ? (
-            <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+            <p className={styles.s38}>
               No products synced yet. Connect your store or run a catalog sync above.
             </p>
           ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+            <div className={styles.s39}>
               {data.products.map((p) => {
                 const prodChunks = data.chunks.filter((c) => c.productId === p.shopifyProductId).length;
                 return (
                   <div
                     key={p.id}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "center",
-                      flexWrap: "wrap",
-                      gap: "10px",
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      background: "var(--p-color-bg-surface-secondary)",
-                      border: "1px solid var(--g-border)",
-                    }}
+                    className={styles.s40}
                   >
-                    <div style={{ minWidth: 0 }}>
-                      <div style={{ fontSize: "13.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
+                    <div className={styles.s41}>
+                      <div className={styles.s42}>
                         {p.title}
                       </div>
-                      <div style={{ fontSize: "11.5px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
+                      <div className={styles.s43}>
                         ID: <code>{p.shopifyProductId}</code> · Updated {new Date(p.updatedAt).toLocaleDateString()}
                       </div>
                     </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <div className={styles.s44}>
                       <span className="gimik-pill-badge is-success">Grounded ✓</span>
                       <span className="gimik-pill-badge is-neutral">{prodChunks} chunks</span>
-                      <Link to="/app/ai" className="gimik-btn-secondary" style={{ padding: "5px 10px", fontSize: "12px" }}>
+                      <Link to="/app/ai" className={`gimik-btn-secondary ${styles.s45}`}>
                         Test in AI Studio
                       </Link>
                     </div>
@@ -683,13 +707,13 @@ export default function KnowledgeAndAiPage() {
 
       {/* Sub-tab 2: Documents & Reviews */}
       {tab === "documents" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))", gap: "16px" }}>
+        <div className={styles.s46}>
+          <div className={styles.s47}>
             <section style={cardStyle}>
-              <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
+              <h2 className={styles.s48}>
                 Upload PDF Manual or Size Chart
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s49}>
                 Tables and care instructions are extracted and indexed into pgvector KnowledgeChunks.
               </p>
               <fetcher.Form
@@ -712,17 +736,11 @@ export default function KnowledgeAndAiPage() {
                 }}
               >
                 <input type="hidden" name="intent" value="uploadPdf" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label className={styles.s50}>
                   Scope to Product (optional)
                   <select
                     name="productId"
-                    style={{
-                      width: "100%",
-                      marginTop: "4px",
-                      padding: "8px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--p-color-border-strong)",
-                    }}
+                    className={styles.s51}
                   >
                     <option value="">Storewide (all products)</option>
                     {data.products.map((p) => (
@@ -759,63 +777,43 @@ export default function KnowledgeAndAiPage() {
             </section>
 
             <section style={cardStyle}>
-              <div style={{ display: "flex", alignItems: "center", gap: "6px", marginBottom: "8px" }}>
+              <div className={styles.s52}>
                 <Star size={16} color="var(--p-color-text)" />
-                <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+                <h2 className={styles.s53}>
                   Judge.me Verified Reviews Sync
                 </h2>
               </div>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s54}>
                 Summarize verified customer reviews into fit, material, and quality consensus chunks.
               </p>
-              <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <fetcher.Form method="post" className={styles.s55}>
                 <input type="hidden" name="intent" value="syncJudgeMe" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label className={styles.s56}>
                   Store Domain (for Judge.me)
                   <input
                     type="text"
                     name="judgeMeShopDomain"
                     defaultValue={data.shopDomain}
                     required
-                    style={{
-                      width: "100%",
-                      marginTop: "4px",
-                      padding: "8px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--p-color-border-strong)",
-                      boxSizing: "border-box",
-                    }}
+                    className={styles.s57}
                   />
                 </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label className={styles.s58}>
                   Judge.me Private API Token
                   <input
                     type="password"
                     name="judgeMeToken"
                     placeholder="jm_api_..."
                     required
-                    style={{
-                      width: "100%",
-                      marginTop: "4px",
-                      padding: "8px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--p-color-border-strong)",
-                      boxSizing: "border-box",
-                    }}
+                    className={styles.s59}
                   />
                 </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
+                <label className={styles.s60}>
                   Product
                   <select
                     name="productId"
                     required
-                    style={{
-                      width: "100%",
-                      marginTop: "4px",
-                      padding: "8px",
-                      borderRadius: "6px",
-                      border: "1px solid var(--p-color-border-strong)",
-                    }}
+                    className={styles.s61}
                   >
                     {data.products.map((p) => (
                       <option key={p.id} value={p.id}>
@@ -851,107 +849,87 @@ export default function KnowledgeAndAiPage() {
 
             {/* Size Chart Ingestion */}
             <section style={cardStyle}>
-              <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
+              <h2 className={styles.s62}>
                 Size Chart &amp; Fit Table
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s63}>
                 Paste Markdown or plain-text size measurements for grounded sizing answers.
               </p>
-              <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <fetcher.Form method="post" className={styles.s64}>
                 <input type="hidden" name="intent" value="ingestSizeChart" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Chart Title
-                  <input
-                    type="text"
-                    name="sizeChartTitle"
-                    defaultValue="Storewide Size Guide"
-                    required
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Product (optional)
-                  <select name="productId" style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
-                    <option value="">Storewide (All Products)</option>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.title}</option>
-                    ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Measurements
-                  <textarea
-                    name="sizeChartContent"
-                    rows={3}
-                    required
-                    placeholder="S: Chest 36-38in | M: Chest 39-41in | L: Chest 42-44in"
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <AppTextField
+                  shell={shellMode}
+                  label="Chart Title"
+                  name="sizeChartTitle"
+                  defaultValue="Storewide Size Guide"
+                  required
+                />
+                <AppSelect
+                  shell={shellMode}
+                  label="Product (optional)"
+                  name="productId"
+                  options={[
+                    { label: "Storewide (All Products)", value: "" },
+                    ...data.products.map((p) => ({ label: p.title, value: p.id })),
+                  ]}
+                />
+                <AppTextArea
+                  shell={shellMode}
+                  label="Measurements"
+                  name="sizeChartContent"
+                  rows={3}
+                  placeholder="S: Chest 36-38in | M: Chest 39-41in | L: Chest 42-44in"
+                />
+                <AppButton shell={shellMode} type="submit" variant="primary">
                   Save Size Chart
-                </button>
+                </AppButton>
               </fetcher.Form>
             </section>
 
             {/* Loox Reviews Import */}
             <section style={cardStyle}>
-              <h2 style={{ margin: "0 0 8px", fontSize: "15px", fontWeight: 600 }}>
+              <h2 className={styles.s65}>
                 Loox Reviews Import
               </h2>
-              <p style={{ margin: "0 0 12px", fontSize: "12.5px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s66}>
                 Paste exported Loox reviews to generate a verified fit &amp; quality consensus chunk.
               </p>
-              <fetcher.Form method="post" style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+              <fetcher.Form method="post" className={styles.s67}>
                 <input type="hidden" name="intent" value="ingestLoox" />
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Product
-                  <select name="productId" required style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)" }}>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>{p.title}</option>
-                    ))}
-                  </select>
-                </label>
-                <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                  Loox Reviews Text / CSV
-                  <textarea
-                    name="looxReviewsText"
-                    rows={3}
-                    required
-                    placeholder="Paste customer review text or CSV rows..."
-                    style={{ width: "100%", marginTop: "4px", padding: "8px", borderRadius: "6px", border: "1px solid var(--p-color-border-strong)", boxSizing: "border-box" }}
-                  />
-                </label>
-                <button type="submit" style={{ padding: "9px 14px", borderRadius: "8px", border: "none", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", fontSize: "13px", fontWeight: 600, cursor: "pointer" }}>
+                <AppSelect
+                  shell={shellMode}
+                  label="Product"
+                  name="productId"
+                  options={data.products.map((p) => ({ label: p.title, value: p.id }))}
+                />
+                <AppTextArea
+                  shell={shellMode}
+                  label="Loox Reviews Text / CSV"
+                  name="looxReviewsText"
+                  rows={3}
+                  placeholder="Paste customer review text or CSV rows..."
+                />
+                <AppButton shell={shellMode} type="submit" variant="primary">
                   Import Loox Reviews
-                </button>
+                </AppButton>
               </fetcher.Form>
             </section>
           </div>
 
           {/* Indexed Chunks Viewer */}
           <section style={cardStyle}>
-            <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "12px" }}>
+            <div className={styles.s68}>
               <BookOpen size={16} />
-              <h2 style={{ margin: 0, fontSize: "15px", fontWeight: 600 }}>
+              <h2 className={styles.s69}>
                 Indexed Knowledge Chunks ({data.chunks.length})
               </h2>
             </div>
             {sourceGroups.length > 0 && (
-              <div style={{ display: "flex", gap: "8px", flexWrap: "wrap", marginBottom: "12px" }}>
+              <div className={styles.s70}>
                 {sourceGroups.map((g) => (
                   <div
                     key={`${g.source}-${g.sourceRef}`}
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "8px",
-                      padding: "5px 10px",
-                      borderRadius: "999px",
-                      background: "var(--p-color-bg-surface-secondary)",
-                      fontSize: "12px",
-                      fontWeight: 600,
-                    }}
+                    className={styles.s71}
                   >
                     <span>{g.sourceRef} ({g.count} chunks)</span>
                     <button
@@ -964,7 +942,7 @@ export default function KnowledgeAndAiPage() {
                           label: g.sourceRef,
                         })
                       }
-                      style={{ border: "none", background: "transparent", cursor: "pointer", padding: 0, color: "var(--p-color-text-critical)", fontSize: "12px" }}
+                      className={styles.s72}
                     >
                       Delete
                     </button>
@@ -973,30 +951,21 @@ export default function KnowledgeAndAiPage() {
               </div>
             )}
             {data.chunks.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
+              <p className={styles.s73}>
                 No PDF manuals or review digests indexed yet.
               </p>
             ) : (
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div className={styles.s74}>
                 {data.chunks.map((chunk) => (
                   <div
                     key={chunk.id}
-                    style={{
-                      padding: "10px 12px",
-                      borderRadius: "8px",
-                      background: "var(--p-color-bg-surface-secondary)",
-                      border: "1px solid var(--p-color-bg-surface-secondary)",
-                      display: "flex",
-                      justifyContent: "space-between",
-                      alignItems: "flex-start",
-                      gap: "12px",
-                    }}
+                    className={styles.s75}
                   >
-                    <div style={{ flex: 1 }}>
-                      <div style={{ fontSize: "12px", fontWeight: 600, color: "var(--p-color-text)" }}>
+                    <div className={styles.s76}>
+                      <div className={styles.s77}>
                         {chunk.source} · {chunk.sourceRef}
                       </div>
-                      <div style={{ fontSize: "12.5px", color: "var(--p-color-text-secondary)", marginTop: "4px" }}>
+                      <div className={styles.s78}>
                         {chunk.content.slice(0, 220)}
                         {chunk.content.length > 220 ? "..." : ""}
                       </div>
@@ -1012,13 +981,7 @@ export default function KnowledgeAndAiPage() {
                         })
                       }
                       aria-label="Delete chunk"
-                      style={{
-                        padding: "6px",
-                        borderRadius: "6px",
-                        border: "1px solid var(--p-color-border)",
-                        background: "var(--p-color-bg-surface)",
-                        cursor: "pointer",
-                      }}
+                      className={styles.s79}
                     >
                       <Trash2 size={14} color="var(--p-color-text-secondary)" />
                     </button>

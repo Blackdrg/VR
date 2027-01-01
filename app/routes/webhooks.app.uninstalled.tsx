@@ -3,13 +3,11 @@ import db from "../db.server";
 import { cancelExternalSubscriptionIfAny } from "../services/billing.server";
 import { authenticate } from "../shopify.server";
 import { recordAuditLog } from "../utils/audit.server";
-import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
+import { withWebhookClaim } from "../utils/webhook-dedup.server";
 
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic } = await authenticate.webhook(request);
-  if (await isDuplicateWebhook(request, topic, shop)) {
-    return new Response(null, { status: 200 });
-  }
+  return withWebhookClaim(request, topic, shop, async () => {
 
   const shopRecord = await db.shop.findUnique({
     where: { shopDomain: shop },
@@ -69,4 +67,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   return new Response(null, { status: 200 });
+  });
 };

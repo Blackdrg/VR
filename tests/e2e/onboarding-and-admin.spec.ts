@@ -275,7 +275,8 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     await page.goto("/app/settings");
     await page.getByRole("button", { name: /General & Tax/i }).click();
     const emailInput = page.locator('input[type="email"], input[placeholder*="@"]').first();
-    await emailInput.fill("persisted-support@gimik.local");
+    const uniqueEmail = `persisted-support-${Date.now()}@gimik.local`;
+    await emailInput.fill(uniqueEmail);
     await Promise.all([
       page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
@@ -283,7 +284,7 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
     await page.reload();
     await page.getByRole("button", { name: /General & Tax/i }).click();
-    await expect(page.locator('input[type="email"], input[placeholder*="@"]').first()).toHaveValue("persisted-support@gimik.local");
+    await expect(page.locator('input[type="email"], input[placeholder*="@"]').first()).toHaveValue(uniqueEmail);
 
     // 2. Channels: edit heading, save, reload, confirm untouched fields stay unchanged
     await page.goto("/app/channels");
@@ -291,14 +292,15 @@ test.describe("Omnichannel Onboarding, App Proxy & Admin Write Flows", () => {
     if (await headingInput.isVisible()) {
       const enabledCheckbox = page.locator('input[name="isEnabled"]').first();
       const wasEnabled = await enabledCheckbox.isChecked();
-      await headingInput.fill("Updated Widget Heading");
+      const uniqueHeading = `Updated Widget Heading ${Date.now()}`;
+      await headingInput.fill(uniqueHeading);
       await Promise.all([
       page.waitForResponse((r) => r.url().includes("/app/") && r.request().method() === "POST"),
       page.getByRole("button", { name: "Save", exact: true }).click(),
     ]);
       await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden({ timeout: 5000 });
       await page.reload();
-      await expect(page.locator('input[name="headingText"]').first()).toHaveValue("Updated Widget Heading");
+      await expect(page.locator('input[name="headingText"]').first()).toHaveValue(uniqueHeading);
       expect(await page.locator('input[name="isEnabled"]').first().isChecked()).toBe(wasEnabled);
     }
 

@@ -1,3 +1,4 @@
+import { safeFetchPublicUrl } from "../services/pdp-auditor.server";
 import { stripHtml } from "../utils/sanitize.server";
 import {
   lookupVariantInDb,
@@ -38,9 +39,11 @@ export class WooCommerceAdapter implements CommerceAdapter {
     let hasMore = true;
 
     while (hasMore) {
-      const res = await fetch(
-        `${baseUrl}/wp-json/wc/v3/products?per_page=50&page=${page}`,
-        { headers: { Authorization: `Basic ${auth}` } },
+      const res = await safeFetchPublicUrl(
+        new URL(`${baseUrl}/wp-json/wc/v3/products?per_page=50&page=${page}`),
+        { Authorization: `Basic ${auth}` },
+        10_000,
+        { httpsOnly: true },
       );
       if (!res.ok) {
         return { syncedCount, allPagesSucceeded: false, supportEmail: null };
@@ -75,6 +78,15 @@ export class WooCommerceAdapter implements CommerceAdapter {
           .join(", ")
       : null;
 
+    const variants = [
+      {
+        id: String(rawId),
+        title: "Default",
+        price: String(payload.price || "0.00"),
+        availableForSale: payload.stock_status !== "outofstock",
+      },
+    ];
+
     return {
       externalProductId: String(rawId),
       title: String(payload.name || "Product"),
@@ -82,14 +94,7 @@ export class WooCommerceAdapter implements CommerceAdapter {
         String(payload.description || payload.short_description || ""),
         3500,
       ),
-      variants: [
-        {
-          id: String(rawId),
-          title: "Default",
-          price: String(payload.price || "0.00"),
-          availableForSale: payload.stock_status !== "outofstock",
-        },
-      ],
+      variants,
       tags: tags || null,
       metafieldsSummary: null,
     };

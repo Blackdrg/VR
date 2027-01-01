@@ -13,6 +13,13 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../db.server", () => ({
   default: {
     tenant: { create: mocks.tenantCreate },
+    user: { upsert: vi.fn().mockResolvedValue({ id: "u-1" }) },
+    tenantMember: { upsert: vi.fn().mockResolvedValue({}) },
+    authSession: { create: vi.fn().mockResolvedValue({}) },
+    pendingSignup: {
+      create: vi.fn().mockResolvedValue({ id: "ps-1" }),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
     magicLinkToken: {
       create: vi.fn().mockResolvedValue({}),
       findUnique: mocks.magicFindUnique,
@@ -83,6 +90,7 @@ describe("connect route action", () => {
       storeName: "Acme",
       ownerEmail: "founder@acme.com",
       storeUrl: "not-a-valid-url",
+      acceptTerms: "on",
     });
     const res = await action({
       request: req,
@@ -103,6 +111,7 @@ describe("connect route action", () => {
       allowedOrigin: "https://outdoor.example.com",
       apiKeyOrToken: "ck_abc",
       apiSecret: "cs_xyz",
+      acceptTerms: "on",
     });
     const res = await action({
       request: req,
@@ -152,17 +161,19 @@ describe("connect route action", () => {
     });
 
     expect(mocks.tenantCreate).toHaveBeenCalledTimes(1);
-    expect(res).toMatchObject({
+    const rawRes = res as unknown as { data?: { embedSnippet: string }; embedSnippet?: string };
+    expect(rawRes?.data ?? res).toMatchObject({
       verified: true,
       created: true,
       publishableKey: "pk_live_test123",
     });
 
-    const snippet = (res as { embedSnippet: string }).embedSnippet;
+    const snippet = rawRes?.data?.embedSnippet ?? rawRes.embedSnippet ?? "";
     const match = snippet.match(/src="([^"]+)"/);
     expect(match).not.toBeNull();
     const scriptUrl = match![1];
-    expect(scriptUrl).toBe("https://app.gimik.ai/sdk/v1/gimik-sdk.js");
+    const expectedBase = (process.env.SHOPIFY_APP_URL || "http://localhost:3000").replace(/\/+$/, "");
+    expect(scriptUrl).toBe(`${expectedBase}/sdk/v1/gimik-sdk.js`);
 
     const { loader: sdkLoader } = await import("../sdk.v1.gimik-sdk[.]js");
     const sdkRes = await sdkLoader({
@@ -237,5 +248,22 @@ describe("connect route action", () => {
       verified: false,
       error: "Magic link has already been used.",
     });
+  });
+
+  it("returns a clear error on P2002 duplicate shopDomain without signing in", async () => {
+    const req = makeFormRequest({
+      intent: "verify",
+      pendingId: "pending-1",
+      signupToken: "valid-token",
+    });
+    const res = await action({
+      request: req,
+      params: {},
+      context: {},
+      url: new URL(req.url),
+      pattern: "/connect",
+    });
+    expect((res as { error?: string }).error).toBeTruthy();
+    expect(res).not.toHaveProperty("headers");
   });
 });

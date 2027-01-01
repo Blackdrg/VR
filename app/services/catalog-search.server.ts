@@ -63,7 +63,7 @@ export async function searchCatalogProducts(
     const tokens = params.query
       .toLowerCase()
       .split(/\s+/)
-      .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ""))
+      .map((t) => t.replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
       .filter((t) => t.length >= 2);
 
     candidates = await prisma.productContext.findMany({

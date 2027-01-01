@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const generateContentMock = vi.hoisted(() => vi.fn());
+const generateContentStreamMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@google/genai", () => ({
   GoogleGenAI: vi.fn().mockImplementation(function () {
     return {
       models: {
         generateContent: generateContentMock,
+        generateContentStream: generateContentStreamMock,
       },
     };
   }),
@@ -16,6 +18,7 @@ import {
   buildContextPrompt,
   extractBestContextSnippet,
   generateGroundedAnswer,
+  generateGroundedAnswerStream,
   resolveMaxOutputTokens,
 } from "../ai.server";
 
@@ -91,6 +94,7 @@ describe("ai.server", () => {
     expect(prompt).toContain("Always mention 30-day free returns.");
     expect(prompt).toContain("Returns accepted within 30 days unworn.");
     expect(prompt).toContain("Size guide: L fits chest 42 inches.");
+    expect(prompt).toContain("A".repeat(4000));
   });
 
   it("extracts best matching context snippet for graceful degradation", () => {
@@ -136,5 +140,55 @@ describe("ai.server", () => {
       expect.objectContaining({ model: "gemini-custom-fallback" }),
     );
     expect(result.model).toBe("gemini-custom-fallback");
+  });
+
+  it("returns support-contact fallback with wasFallback true when Gemini fails", async () => {
+    process.env.GEMINI_API_KEY = "real-test-key";
+    generateContentMock.mockRejectedValue(new Error("API timeout"));
+
+    const result = await generateGroundedAnswer({
+      question: "How long does shipping take?",
+      productTitle: "Canvas Backpack",
+      productDescription: "Durable everyday backpack.",
+      variantsSummary: "Black: USD 49.00 (In stock)",
+      shippingPolicy: "Shipping takes 2 business days.",
+      supportEmail: "help@example.com",
+    });
+
+    expect(result.wasFallback).toBe(true);
+    expect(result.answer).toContain("help@example.com");
+    expect(result.model).not.toBe("extractive-fallback");
+  });
+
+  it("validates streamed text before yielding chunks and falls back to backup model", async () => {
+    process.env.GEMINI_API_KEY = "real-test-key";
+    process.env.GEMINI_PRIMARY_MODEL = "gemini-primary";
+    process.env.GEMINI_FALLBACK_MODEL = "gemini-backup";
+
+    async function* fakeStream() {
+      yield { text: "Made in " };
+      yield { text: "India." };
+    }
+
+    generateContentStreamMock
+      .mockRejectedValueOnce(new Error("primary stream down"))
+      .mockResolvedValueOnce(fakeStream());
+
+    const events = [];
+    for await (const ev of generateGroundedAnswerStream({
+      question: "Where is this made?",
+      productTitle: "Canvas Backpack",
+      productDescription: "Made in India.",
+      variantsSummary: "Black: USD 49.00",
+      supportEmail: "help@example.com",
+    })) {
+      events.push(ev);
+    }
+
+    const chunkEvents = events.filter((e) => e.type === "chunk");
+    const done = events.find((e) => e.type === "done");
+    expect(chunkEvents).toHaveLength(1);
+    expect(chunkEvents[0].text).toBe(done?.answer);
+    expect(done?.model).toBe("gemini-backup");
   });
 });

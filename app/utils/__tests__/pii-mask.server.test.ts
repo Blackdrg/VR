@@ -38,6 +38,12 @@ describe("maskPii", () => {
     expect(maskPii(input)).toBe(input);
   });
 
+  it("masks card numbers while preserving barcodes", () => {
+    expect(maskPii("Pay with 4111 1111 1111 1111 or 4111-1111-1111-1111")).toBe(
+      "Pay with [REDACTED_CARD] or [REDACTED_CARD]",
+    );
+  });
+
   it("enforces shared write points for QuestionLog and FaqCache across app/ and scripts/", () => {
     const appDir = path.resolve(process.cwd(), "app");
     const scriptsDir = path.resolve(process.cwd(), "scripts");

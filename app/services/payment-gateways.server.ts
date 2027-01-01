@@ -1,5 +1,62 @@
 import crypto from "node:crypto";
+import prisma from "../db.server";
 import type { BillingPlanTier } from "./billing.server";
+
+const PENDING_CHECKOUT_TTL_MS = 15 * 60 * 1000;
+
+async function acquirePendingCheckout(
+  tenantId: string,
+  provider: "STRIPE" | "RAZORPAY",
+  planTier: string,
+): Promise<
+  | { acquired: true; idempotencyKey: string }
+  | { acquired: false; checkoutUrl: string; sessionId: string }
+> {
+  await prisma.pendingCheckout.deleteMany({
+    where: {
+      tenantId,
+      OR: [{ expiresAt: { lt: new Date() } }, { status: "failed" }],
+    },
+  });
+
+  try {
+    const created = await prisma.pendingCheckout.create({
+      data: {
+        tenantId,
+        provider,
+        planTier,
+        idempotencyKey: crypto.randomUUID(),
+        expiresAt: new Date(Date.now() + PENDING_CHECKOUT_TTL_MS),
+      },
+    });
+    return { acquired: true, idempotencyKey: created.idempotencyKey };
+  } catch (err: unknown) {
+    const code =
+      typeof err === "object" && err !== null && "code" in err
+        ? (err as { code?: string }).code
+        : undefined;
+    if (code !== "P2002") throw err;
+
+    for (let i = 0; i < 20; i++) {
+      const existing = await prisma.pendingCheckout.findUnique({
+        where: { tenantId },
+      });
+      if (existing?.checkoutUrl && existing?.sessionId) {
+        return {
+          acquired: false,
+          checkoutUrl: existing.checkoutUrl,
+          sessionId: existing.sessionId,
+        };
+      }
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    throw new Error("Checkout already in progress for this tenant. Please retry.");
+  }
+}
+
+export async function clearPendingCheckout(tenantId: string): Promise<void> {
+  await prisma.pendingCheckout.deleteMany({ where: { tenantId } }).catch(() => {});
+}
 
 export type PaymentGateway = "STRIPE" | "RAZORPAY";
 
@@ -44,6 +101,7 @@ export async function createStripeCheckoutSession(params: {
   successUrl: string;
   cancelUrl: string;
   customerEmail?: string | null;
+  existingSubscriptionId?: string | null;
 }): Promise<{ checkoutUrl: string; sessionId: string }> {
   const secretKey = process.env.STRIPE_SECRET_KEY || "";
   const priceId = getStripePriceId(params.planTier);
@@ -51,6 +109,54 @@ export async function createStripeCheckoutSession(params: {
     throw new Error(
       `Stripe is not configured for ${params.planTier} (set STRIPE_SECRET_KEY and STRIPE_PRICE_${params.planTier}).`,
     );
+  }
+
+  if (params.existingSubscriptionId) {
+    const subRes = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
+      },
+    );
+    const subData = (await subRes.json()) as {
+      id?: string;
+      items?: { data?: Array<{ id?: string }> };
+      error?: { message?: string };
+    };
+    const itemId = subData.items?.data?.[0]?.id;
+    if (!subRes.ok || !itemId) {
+      throw new Error(
+        subData.error?.message || `Failed to load Stripe subscription item (${subRes.status})`,
+      );
+    }
+
+    const updateForm = new URLSearchParams();
+    updateForm.set("items[0][id]", itemId);
+    updateForm.set("items[0][price]", priceId);
+    updateForm.set("metadata[tenantId]", params.tenantId);
+    updateForm.set("metadata[planTier]", params.planTier);
+    updateForm.set("proration_behavior", "create_prorations");
+    const updateRes = await fetch(
+      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: updateForm.toString(),
+      },
+    );
+    const updated = (await updateRes.json()) as { id?: string; error?: { message?: string } };
+    if (!updateRes.ok || !updated.id) {
+      throw new Error(
+        updated.error?.message || `Stripe subscription update failed (${updateRes.status})`,
+      );
+    }
+    return { checkoutUrl: params.successUrl, sessionId: updated.id };
   }
 
   const form = new URLSearchParams();
@@ -67,34 +173,50 @@ export async function createStripeCheckoutSession(params: {
     form.set("tax_id_collection[enabled]", "true");
     form.set("billing_address_collection", "required");
   }
-  form.set("subscription_data[trial_period_days]", "7");
+  form.set("subscription_data[trial_period_days]", "14");
   form.set("subscription_data[metadata][tenantId]", params.tenantId);
   form.set("subscription_data[metadata][planTier]", params.planTier);
   if (params.customerEmail) {
     form.set("customer_email", params.customerEmail);
   }
 
-  const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${secretKey}`,
-      "Content-Type": "application/x-www-form-urlencoded",
-    },
-    body: form.toString(),
-  });
-
-  const data = (await res.json()) as {
-    id?: string;
-    url?: string;
-    error?: { message?: string };
-  };
-  if (!res.ok || !data.url || !data.id) {
-    throw new Error(
-      data.error?.message || `Stripe Checkout failed (${res.status})`,
-    );
+  const lock = await acquirePendingCheckout(params.tenantId, "STRIPE", params.planTier);
+  if (!lock.acquired) {
+    return { checkoutUrl: lock.checkoutUrl, sessionId: lock.sessionId };
   }
 
-  return { checkoutUrl: data.url, sessionId: data.id };
+  try {
+    const res = await fetch("https://api.stripe.com/v1/checkout/sessions", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${secretKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+        "Idempotency-Key": lock.idempotencyKey,
+      },
+      body: form.toString(),
+    });
+
+    const data = (await res.json()) as {
+      id?: string;
+      url?: string;
+      error?: { message?: string };
+    };
+    if (!res.ok || !data.url || !data.id) {
+      throw new Error(
+        data.error?.message || `Stripe Checkout failed (${res.status})`,
+      );
+    }
+
+    await prisma.pendingCheckout.update({
+      where: { tenantId: params.tenantId },
+      data: { checkoutUrl: data.url, sessionId: data.id },
+    });
+
+    return { checkoutUrl: data.url, sessionId: data.id };
+  } catch (err) {
+    await clearPendingCheckout(params.tenantId);
+    throw err;
+  }
 }
 
 /**
@@ -180,6 +302,7 @@ export async function createRazorpaySubscription(params: {
   tenantId: string;
   planTier: BillingPlanTier;
   totalCount?: number;
+  existingSubscriptionId?: string | null;
 }): Promise<{ checkoutUrl: string; subscriptionId: string }> {
   const keyId = process.env.RAZORPAY_KEY_ID || "";
   const keySecret = process.env.RAZORPAY_KEY_SECRET || "";
@@ -191,35 +314,76 @@ export async function createRazorpaySubscription(params: {
   }
 
   const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
-  const res = await fetch("https://api.razorpay.com/v1/subscriptions", {
-    method: "POST",
-    headers: {
-      Authorization: `Basic ${auth}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      plan_id: planId,
-      total_count: params.totalCount ?? 120,
-      customer_notify: 1,
-      notes: {
-        tenantId: params.tenantId,
-        planTier: params.planTier,
+  if (params.existingSubscriptionId) {
+    const patchRes = await fetch(
+      `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(params.existingSubscriptionId)}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Basic ${auth}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          plan_id: planId,
+          schedule_change_at: "now",
+        }),
       },
-    }),
-  });
-
-  const data = (await res.json()) as {
-    id?: string;
-    short_url?: string;
-    error?: { description?: string };
-  };
-  if (!res.ok || !data.id || !data.short_url) {
-    throw new Error(
-      data.error?.description || `Razorpay subscription failed (${res.status})`,
     );
+    const updated = (await patchRes.json()) as {
+      id?: string;
+      error?: { description?: string };
+    };
+    if (!patchRes.ok || !updated.id) {
+      throw new Error(
+        updated.error?.description || `Razorpay subscription update failed (${patchRes.status})`,
+      );
+    }
+    return { checkoutUrl: "", subscriptionId: updated.id };
+  }
+  const lock = await acquirePendingCheckout(params.tenantId, "RAZORPAY", params.planTier);
+  if (!lock.acquired) {
+    return { checkoutUrl: lock.checkoutUrl, subscriptionId: lock.sessionId };
   }
 
-  return { checkoutUrl: data.short_url, subscriptionId: data.id };
+  try {
+    const res = await fetch("https://api.razorpay.com/v1/subscriptions", {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        plan_id: planId,
+        total_count: params.totalCount ?? 120,
+        customer_notify: 1,
+        notes: {
+          tenantId: params.tenantId,
+          planTier: params.planTier,
+        },
+      }),
+    });
+
+    const data = (await res.json()) as {
+      id?: string;
+      short_url?: string;
+      error?: { description?: string };
+    };
+    if (!res.ok || !data.id || !data.short_url) {
+      throw new Error(
+        data.error?.description || `Razorpay subscription failed (${res.status})`,
+      );
+    }
+
+    await prisma.pendingCheckout.update({
+      where: { tenantId: params.tenantId },
+      data: { checkoutUrl: data.short_url, sessionId: data.id },
+    });
+
+    return { checkoutUrl: data.short_url, subscriptionId: data.id };
+  } catch (err) {
+    await clearPendingCheckout(params.tenantId);
+    throw err;
+  }
 }
 
 /**

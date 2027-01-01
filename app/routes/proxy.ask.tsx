@@ -10,6 +10,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp, verifyAppProxyHmac } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { isWidgetDisabledForShop } from "../utils/widget-enabled.server";
 import { createQuestionLog } from "../utils/question-log.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 
@@ -93,6 +94,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       return jsonResponse({ error: "Shop not found" }, 404);
     }
 
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${shop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${shop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
+      return jsonResponse({ error: "Rate limit exceeded" }, 429);
+    }
+
     const updated = await prisma.questionLog.updateMany({
       where: { id: logId, shopId: shop.id, helpfulVote: null },
       data: { helpfulVote: vote },
@@ -100,6 +116,25 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
     if (updated.count === 0) {
       return jsonResponse({ error: "Question log not found or already rated" }, 404);
+    }
+
+    if (vote === -1) {
+      const log = await prisma.questionLog.findFirst({
+        where: { id: logId, shopId: shop.id },
+        select: { shopifyProductId: true, questionText: true },
+      });
+      if (log?.questionText) {
+        const { hashQuestion, normalizeQuestion } = await import("../services/cache.server");
+        const qHash = hashQuestion(normalizeQuestion(log.questionText));
+        await prisma.faqCache.updateMany({
+          where: { shopId: shop.id, shopifyProductId: log.shopifyProductId, questionHash: qHash, isMerchantEdited: true },
+          data: { needsReview: true },
+        });
+        await prisma.faqCache.updateMany({
+          where: { shopId: shop.id, shopifyProductId: log.shopifyProductId, questionHash: qHash, isMerchantEdited: false },
+          data: { needsReview: true, invalidatedAt: new Date() },
+        });
+      }
     }
 
     return jsonResponse({ ok: true });
@@ -118,6 +153,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     const shop = await prisma.shop.findUnique({ where: { shopDomain } });
     if (!shop) {
       return jsonResponse({ error: "Shop not found" }, 404);
+    }
+
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${shop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${shop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
+      return jsonResponse({ error: "Rate limit exceeded" }, 429);
     }
     if (shop.planTier !== "GROWTH") {
       return jsonResponse({ ok: true, skipped: true });
@@ -171,6 +221,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   }
 
   const shop = quota.shop;
+  if (await isWidgetDisabledForShop(shop)) {
+    return new Response(JSON.stringify({ error: "Widget is disabled for this store." }), {
+      status: 403,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   const shopifyProductId = normalizeProductGid(String(rawProductId));
   const selectedVariantId = normalizeVariantNumericId(body.variantId);
   const locale = typeof body.locale === "string" ? body.locale : null;

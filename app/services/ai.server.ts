@@ -1,4 +1,64 @@
 import { GoogleGenAI } from "@google/genai";
+
+export function detectFallbackAnswer(rawText: string): {
+  text: string;
+  wasFallback: boolean;
+} {
+  const hasMarker = rawText.includes("[NOT_ANSWERED]");
+  const cleaned = rawText.replace(/\[NOT_ANSWERED\]\s*/g, "").trim();
+  const lower = cleaned.toLowerCase();
+  const hasEnglishPhrase =
+    lower.includes("i don't have that exact detail listed here") ||
+    lower.includes("please reach out to us at");
+  return {
+    text: cleaned,
+    wasFallback: hasMarker || hasEnglishPhrase,
+  };
+}
+
+export function retrieveRelevantPolicyPassages(
+  policyText: string,
+  question: string,
+  maxChars = 1200,
+): string {
+  const cleaned = policyText.trim();
+  if (cleaned.length <= maxChars) return cleaned;
+
+  const keywords = question
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((w) => w.length >= 3);
+
+  const paragraphs = cleaned
+    .split(/\n{2,}|(?<=[.!?])\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  if (paragraphs.length === 0) return cleaned.slice(0, maxChars);
+
+  const scored = paragraphs.map((p, idx) => {
+    const lower = p.toLowerCase();
+    let score = 0;
+    for (const kw of keywords) {
+      if (lower.includes(kw)) score += 1;
+    }
+    return { p, idx, score };
+  });
+
+  scored.sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
+
+  const selected: Array<{ p: string; idx: number }> = [];
+  let total = 0;
+  for (const item of scored) {
+    if (total + item.p.length + 2 > maxChars && selected.length > 0) continue;
+    selected.push({ p: item.p, idx: item.idx });
+    total += item.p.length + 2;
+    if (total >= maxChars) break;
+  }
+
+  selected.sort((a, b) => a.idx - b.idx);
+  return selected.map((s) => s.p).join("\n\n").slice(0, maxChars);
+}
 import { logError } from "../utils/logger.server";
 import { isStressMockExternal } from "../utils/stress-mock.server";
 import {
@@ -31,8 +91,19 @@ export interface GroundedAnswerResult {
   model: string;
 }
 
-export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-2.5-flash-lite";
-export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-2.5-flash";
+export const DEFAULT_GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+export const DEFAULT_GEMINI_FALLBACK_MODEL = "gemini-3.8-flash";
+
+const RETIRED_GEMINI_MODEL_RE = /^gemini-(1\.0|1\.5|2\.0|2\.5)-/i;
+
+export function assertSupportedGeminiModel(model: string): string {
+  if (RETIRED_GEMINI_MODEL_RE.test(model.trim())) {
+    throw new Error(
+      `Gemini model "${model}" is retired/restricted for new projects. Use gemini-3.5-flash-lite or gemini-3.8-flash.`,
+    );
+  }
+  return model;
+}
 
 export function getGeminiPrimaryModel(): string {
   return (
@@ -50,7 +121,7 @@ export function getGeminiAgentModel(): string {
   return process.env.GEMINI_AGENT_MODEL || getGeminiPrimaryModel();
 }
 
-const PRODUCT_SPECS_BUDGET = 2500;
+const PRODUCT_SPECS_BUDGET = 10_000;
 const POLICIES_RULES_BUDGET = 1500;
 const KNOWLEDGE_CHUNKS_BUDGET = 2000;
 const GEMINI_TIMEOUT_MS = 5000;
@@ -86,7 +157,9 @@ async function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 }
 
 function buildFallbackText(supportEmail: string): string {
-  return `I don't have that exact detail listed here—please reach out to us at ${supportEmail} and our team will help you right away.`;
+  return supportEmail
+    ? `I don't have that exact detail listed here—please reach out to us at ${supportEmail} and our team will help you right away.`
+    : "I don't have that exact detail listed here—please reach out to our support team and we will help you right away.";
 }
 
 export function buildSystemPrompt(
@@ -140,12 +213,12 @@ export function buildContextPrompt(input: GroundedAnswerInput): string {
   }
   if (input.shippingPolicy) {
     policySections.push(
-      `SHIPPING POLICY:\n${input.shippingPolicy.slice(0, 600)}`,
+      `SHIPPING POLICY:\n${retrieveRelevantPolicyPassages(input.shippingPolicy, input.question, 1200)}`,
     );
   }
   if (input.refundPolicy) {
     policySections.push(
-      `RETURN & REFUND POLICY:\n${input.refundPolicy.slice(0, 600)}`,
+      `RETURN & REFUND POLICY:\n${retrieveRelevantPolicyPassages(input.refundPolicy, input.question, 1200)}`,
     );
   }
   const policyBlock = policySections
@@ -175,7 +248,7 @@ export function extractBestContextSnippet(
   const queryTokens = input.question
     .toLowerCase()
     .split(/\s+/)
-    .map((t) => t.replace(/[^\p{L}\p{N}]/gu, ""))
+    .map((t) => t.replace(/[^\p{L}\p{M}\p{N}]/gu, ""))
     .filter((t) => t.length >= 3);
 
   const candidates = [
@@ -322,13 +395,11 @@ export async function generateGroundedAnswer(
       };
     }
 
-    const wasFallback =
-      text.toLowerCase().includes("i don't have that exact detail listed here") ||
-      text.toLowerCase().includes("please reach out to us at");
+    const detected = detectFallbackAnswer(text);
 
     return {
-      answer: text,
-      wasFallback,
+      answer: detected.text,
+      wasFallback: detected.wasFallback,
       inputTokens,
       outputTokens,
       model: usedModel,
@@ -337,16 +408,6 @@ export async function generateGroundedAnswer(
     logError("gemini_generate_failed", err, {
       productTitle: input.productTitle,
     });
-    const snippet = extractBestContextSnippet(input);
-    if (snippet) {
-      return {
-        answer: `From our product & store info: ${snippet}`,
-        wasFallback: false,
-        inputTokens: null,
-        outputTokens: null,
-        model: "extractive-fallback",
-      };
-    }
     return {
       answer: fallback,
       wasFallback: true,
@@ -375,6 +436,7 @@ export async function* generateGroundedAnswerStream(
   const fallback = buildFallbackText(input.supportEmail);
 
   const primaryModel = getGeminiPrimaryModel();
+  const secondaryModel = getGeminiFallbackModel();
   const check = sanitizeShopperInput(input.question);
   if (!check.ok || !apiKey || apiKey === "your_gemini_api_key_here") {
     yield { type: "chunk", text: fallback };
@@ -390,28 +452,112 @@ export async function* generateGroundedAnswerStream(
   );
   const maxOutputTokens = resolveMaxOutputTokens(input.locale, check.text);
 
-  try {
-    const stream = await ai.models.generateContentStream({
-      model: primaryModel,
-      contents: prompt,
-      config: {
-        systemInstruction,
-        temperature: 0.1,
-        maxOutputTokens,
+  async function* runStreamWithTimeout(modelName: string): AsyncGenerator<
+    | { kind: "token"; text: string }
+    | {
+        kind: "end";
+        fullText: string;
+        inputTokens?: number;
+        outputTokens?: number;
+        ttftMs?: number;
+        totalLatencyMs: number;
       },
-    });
+    void,
+    unknown
+  > {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(new Error("Gemini stream timeout")), 12_000);
+    const startMs = Date.now();
+    let ttftMs: number | undefined;
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+    try {
+      const stream = await ai.models.generateContentStream({
+        model: modelName,
+        contents: prompt,
+        config: {
+          systemInstruction,
+          temperature: 0.1,
+          maxOutputTokens,
+          abortSignal: controller.signal,
+        },
+      });
+      let fullText = "";
+      for await (const chunk of stream) {
+        if (controller.signal.aborted) {
+          throw new Error("Gemini stream timeout");
+        }
+        const piece = chunk.text ?? "";
+        if (piece) {
+          if (ttftMs === undefined) ttftMs = Date.now() - startMs;
+          fullText += piece;
+          yield { kind: "token", text: piece };
+        }
+        const u = (chunk as { usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number } }).usageMetadata;
+        if (u) {
+          if (typeof u.promptTokenCount === "number") inputTokens = u.promptTokenCount;
+          if (typeof u.candidatesTokenCount === "number") outputTokens = u.candidatesTokenCount;
+        }
+      }
+      yield {
+        kind: "end",
+        fullText,
+        inputTokens,
+        outputTokens,
+        ttftMs,
+        totalLatencyMs: Date.now() - startMs,
+      };
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
 
-    let fullText = "";
-    for await (const chunk of stream) {
-      const piece = chunk.text ?? "";
-      if (piece) {
-        fullText += piece;
-        yield { type: "chunk", text: piece };
+  try {
+    let usedModel = primaryModel;
+    let rawText = "";
+    let inputTokens: number | undefined;
+    let outputTokens: number | undefined;
+    let ttftMs: number | undefined;
+    let totalLatencyMs: number | undefined;
+
+    try {
+      for await (const ev of runStreamWithTimeout(primaryModel)) {
+        if (ev.kind === "token") {
+          yield { type: "chunk", text: ev.text };
+        } else {
+          rawText = ev.fullText;
+          inputTokens = ev.inputTokens;
+          outputTokens = ev.outputTokens;
+          ttftMs = ev.ttftMs;
+          totalLatencyMs = ev.totalLatencyMs;
+        }
+      }
+    } catch (primaryErr) {
+      if (secondaryModel === primaryModel) {
+        throw primaryErr;
+      }
+      logError("gemini_stream_primary_failed_retrying_secondary", primaryErr, {
+        primaryModel,
+        secondaryModel,
+        productTitle: input.productTitle,
+      });
+      usedModel = secondaryModel;
+      rawText = "";
+      for await (const ev of runStreamWithTimeout(secondaryModel)) {
+        if (ev.kind === "token") {
+          yield { type: "chunk", text: ev.text };
+        } else {
+          rawText = ev.fullText;
+          inputTokens = ev.inputTokens;
+          outputTokens = ev.outputTokens;
+          ttftMs = ev.ttftMs;
+          totalLatencyMs = ev.totalLatencyMs;
+        }
       }
     }
 
     const validated = validateModelOutput(
-      fullText.trim(),
+      rawText.trim(),
       [],
       input.supportEmail,
     );
@@ -421,22 +567,21 @@ export async function* generateGroundedAnswerStream(
       finalAnswer.toLowerCase().includes("i don't have that exact detail listed here") ||
       finalAnswer.toLowerCase().includes("please reach out to us at");
 
+    yield { type: "chunk", text: finalAnswer };
     yield {
       type: "done",
       answer: finalAnswer,
       wasFallback,
-      model: primaryModel,
+      model: usedModel,
     };
   } catch (err) {
     logError("gemini_stream_failed", err, { productTitle: input.productTitle });
-    const snippet = extractBestContextSnippet(input);
-    const answer = snippet ? `From our product & store info: ${snippet}` : fallback;
-    yield { type: "chunk", text: answer };
+    yield { type: "chunk", text: fallback };
     yield {
       type: "done",
-      answer,
-      wasFallback: !snippet,
-      model: snippet ? "extractive-fallback" : primaryModel,
+      answer: fallback,
+      wasFallback: true,
+      model: primaryModel,
     };
   }
 }

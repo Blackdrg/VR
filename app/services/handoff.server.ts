@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { safeFetchPublicUrl } from "./pdp-auditor.server";
 import { decryptCredentials } from "../utils/crypto.server";
 
 export type HelpdeskProvider = "GORGIAS" | "ZENDESK" | "FRESHDESK";
@@ -74,12 +75,16 @@ export async function escalateConversation(params: HandoffParams) {
       const auth = Buffer.from(`${creds.email || ""}:${creds.apiKey}`).toString(
         "base64",
       );
-      const res = await fetch(`${baseUrl}/api/tickets`, {
-        method: "POST",
-        headers: {
+      const res = await safeFetchPublicUrl(
+        new URL(`${baseUrl}/api/tickets`),
+        {
           Authorization: `Basic ${auth}`,
           "Content-Type": "application/json",
         },
+        10_000,
+        {
+          httpsOnly: true,
+          method: "POST",
         body: JSON.stringify({
           channel: "api",
           via: "api",
@@ -107,12 +112,16 @@ export async function escalateConversation(params: HandoffParams) {
       const auth = Buffer.from(
         `${creds.email || ""}/token:${creds.apiKey}`,
       ).toString("base64");
-      const res = await fetch(`${baseUrl}/api/v2/tickets.json`, {
-        method: "POST",
-        headers: {
+      const res = await safeFetchPublicUrl(
+        new URL(`${baseUrl}/api/v2/tickets.json`),
+        {
           Authorization: `Basic ${auth}`,
           "Content-Type": "application/json",
         },
+        10_000,
+        {
+          httpsOnly: true,
+          method: "POST",
         body: JSON.stringify({
           ticket: {
             subject,
@@ -133,12 +142,16 @@ export async function escalateConversation(params: HandoffParams) {
 
     case "FRESHDESK": {
       const auth = Buffer.from(`${creds.apiKey}:X`).toString("base64");
-      const res = await fetch(`${baseUrl}/api/v2/tickets`, {
-        method: "POST",
-        headers: {
+      const res = await safeFetchPublicUrl(
+        new URL(`${baseUrl}/api/v2/tickets`),
+        {
           Authorization: `Basic ${auth}`,
           "Content-Type": "application/json",
         },
+        10_000,
+        {
+          httpsOnly: true,
+          method: "POST",
         body: JSON.stringify({
           subject,
           description: `<pre>${body.replace(/</g, "&lt;")}</pre>`,

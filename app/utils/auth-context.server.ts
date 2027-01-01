@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import prisma from "../db.server";
+import { sendEmail } from "../services/email.server";
 
 export const SESSION_COOKIE_NAME = "gimik_session";
 const MAGIC_LINK_TTL_MS = 15 * 60 * 1000;
@@ -32,14 +33,16 @@ function parseCookies(cookieHeader: string | null): Record<string, string> {
 }
 
 export function getTrustedOrigin(request: Request): string {
-  const url = new URL(request.url);
-  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  if (forwardedHost) {
-    const proto = forwardedProto === "http" || forwardedProto === "https" ? forwardedProto : url.protocol.replace(":", "");
-    return `${proto}://${forwardedHost}`;
+  const configured =
+    process.env.SHOPIFY_APP_URL?.trim() || process.env.APP_URL?.trim();
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      // Fall through to request.url origin if configured URL is malformed
+    }
   }
-  return url.origin;
+  return new URL(request.url).origin;
 }
 
 export function buildSessionCookieHeader(
@@ -63,6 +66,7 @@ export async function createMagicLink(params: {
   email: string;
   origin: string;
   tenantId?: string | null;
+  pendingId?: string;
 }): Promise<{ sent: boolean; devMagicUrl?: string }> {
   const email = params.email.trim().toLowerCase();
   const rawToken = crypto.randomBytes(32).toString("hex");
@@ -77,25 +81,23 @@ export async function createMagicLink(params: {
     },
   });
 
-  const magicUrl = `${params.origin}/auth/magic?token=${encodeURIComponent(rawToken)}`;
-  const resendKey = process.env.RESEND_API_KEY;
-  if (resendKey) {
+  const pendingSuffix = params.pendingId
+    ? `&pending=${encodeURIComponent(params.pendingId)}`
+    : "";
+  const magicUrl = `${params.origin}/auth/magic?token=${encodeURIComponent(rawToken)}${pendingSuffix}`;
+  const emailConfigured =
+    (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
+    Boolean(process.env.RESEND_API_KEY?.trim());
+  if (emailConfigured) {
     const fromEmail =
       process.env.DIGEST_FROM_EMAIL || "auth@faq-objection-buster.app";
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        from: fromEmail,
-        to: [email],
-        subject: "Your Gimik AI sign-in link (valid for 15 minutes)",
-        text: `Click to sign in to your Gimik AI workspace:\n\n${magicUrl}\n\nThis link expires in 15 minutes and can only be used once.`,
-      }),
+    const result = await sendEmail({
+      from: fromEmail,
+      to: [email],
+      subject: "Your Gimik AI sign-in link (valid for 15 minutes)",
+      text: `Click to sign in to your Gimik AI workspace:\n\n${magicUrl}\n\nThis link expires in 15 minutes and can only be used once.`,
     });
-    return { sent: res.ok };
+    return { sent: result.sent };
   }
 
   return {

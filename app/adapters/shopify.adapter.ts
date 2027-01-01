@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { safeFetchPublicUrl } from "../services/pdp-auditor.server";
 import { syncShopAndCatalog } from "../services/sync.server";
 import { normalizeProductGid, stripHtml } from "../utils/sanitize.server";
 import type {
@@ -145,28 +146,32 @@ export class ShopifyAdapter implements CommerceAdapter {
         : null;
     if (storefrontToken && items.length > 0) {
       try {
-        const res = await fetch(`${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`, {
-          method: "POST",
-          headers: {
+        const res = await safeFetchPublicUrl(
+          new URL(`${baseUrl}/api/${SHOPIFY_STOREFRONT_API_VERSION}/graphql.json`),
+          {
             "Content-Type": "application/json",
             "X-Shopify-Storefront-Access-Token": storefrontToken,
           },
-          body: JSON.stringify({
-            query: `mutation cartCreate($input: CartInput!) {
-              cartCreate(input: $input) {
-                cart { checkoutUrl }
-              }
-            }`,
-            variables: {
-              input: {
-                lines: items.map((i) => ({
-                  merchandiseId: `gid://shopify/ProductVariant/${i.id}`,
-                  quantity: i.quantity,
-                })),
+          10_000,
+          {
+            httpsOnly: true,
+            method: "POST",
+            body: JSON.stringify({
+              query: `mutation cartCreate($input: CartInput!) {
+                cartCreate(input: $input) {
+                  cart { checkoutUrl }
+                }
+              }`,
+              variables: {
+                input: {
+                  lines: items.map((i) => ({
+                    merchandiseId: `gid://shopify/ProductVariant/${i.id}`,
+                    quantity: i.quantity,
+                  })),
+                },
               },
-            },
-          }),
-        });
+            }),
+          },);
         if (res.ok) {
           const data = (await res.json()) as {
             data?: { cartCreate?: { cart?: { checkoutUrl?: string } } };

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   webhook: vi.fn(),
-  isDuplicateWebhook: vi.fn(),
+  withWebhookClaim: vi.fn((_req: Request, _topic: string, _shop: string, fn: () => Promise<Response>) => fn()),
   ensureShopRecord: vi.fn(),
   updateShopPlanTier: vi.fn(),
 }));
@@ -18,7 +18,7 @@ vi.mock("../../shopify.server", () => ({
 }));
 
 vi.mock("../../utils/webhook-dedup.server", () => ({
-  isDuplicateWebhook: mocks.isDuplicateWebhook,
+  withWebhookClaim: mocks.withWebhookClaim,
 }));
 
 vi.mock("../../services/billing.server", async (importOriginal) => {
@@ -48,7 +48,7 @@ describe("T11 resolvePlanFromName", () => {
 describe("T10 webhooks.app_subscriptions.update", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.isDuplicateWebhook.mockResolvedValue(false);
+    mocks.withWebhookClaim.mockImplementation((_req: Request, _topic: string, _shop: string, fn: () => Promise<Response>) => fn());
   });
 
   const makeReq = () =>

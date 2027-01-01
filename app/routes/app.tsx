@@ -573,7 +573,7 @@ export default function App() {
               billingUrl={billingUrl}
               isShopify={false}
             />
-            <Outlet />
+            <Outlet context={{ shellMode: "STANDALONE" as const }} />
           </main>
         </div>
         <TestAiDrawer open={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
@@ -601,7 +601,7 @@ export default function App() {
           isShopify={true}
         />
       </div>
-      <Outlet />
+      <Outlet context={{ shellMode: "SHOPIFY" as const }} />
     </AppProvider>
   );
 }

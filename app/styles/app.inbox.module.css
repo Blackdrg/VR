@@ -1,0 +1,22 @@
+.mobileBackBtn {
+  display: none;
+  margin-bottom: 10px;
+  padding: 6px 12px;
+  border-radius: var(--gimik-radius-sm, 6px);
+  border: 1px solid var(--gimik-border, rgba(15, 23, 42, 0.1));
+  background: var(--gimik-surface, #ffffff);
+  color: var(--gimik-text-primary, #0f172a);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .mobileBackBtn {
+    display: inline-flex;
+    align-items: center;
+    position: sticky;
+    top: 8px;
+    z-index: 10;
+  }
+}

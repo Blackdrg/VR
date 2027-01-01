@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  clearPendingCheckout,
   createRazorpaySubscription,
   createStripeCheckoutSession,
   getGatewayCapabilities,
@@ -88,6 +89,8 @@ describe("payment-gateways.server", () => {
         }),
       }) as unknown as typeof fetch;
 
+    await clearPendingCheckout("t1");
+    await clearPendingCheckout("t1_rzp");
     const stripe = await createStripeCheckoutSession({
       tenantId: "t1",
       publishableKey: "pk_live_1",
@@ -98,7 +101,7 @@ describe("payment-gateways.server", () => {
     expect(stripe.checkoutUrl).toContain("checkout.stripe.com");
 
     const rzp = await createRazorpaySubscription({
-      tenantId: "t1",
+      tenantId: "t1_rzp",
       planTier: "GROWTH",
     });
     expect(rzp.checkoutUrl).toContain("rzp.io");

@@ -4,7 +4,10 @@ import {
   type BillingPlanTier,
   updateTenantSubscription,
 } from "../services/billing.server";
-import { verifyStripeWebhookSignature } from "../services/payment-gateways.server";
+import {
+  clearPendingCheckout,
+  verifyStripeWebhookSignature,
+} from "../services/payment-gateways.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 function normalizePlanTier(raw?: string | null): BillingPlanTier {
@@ -13,6 +16,32 @@ function normalizePlanTier(raw?: string | null): BillingPlanTier {
   if (upper === "GROWTH") return "GROWTH";
   if (upper === "PRO") return "PRO";
   return "PRO";
+}
+
+export function mapStripeSubscriptionStatus(
+  status: string | undefined,
+  eventType: string,
+): "ACTIVE" | "TRIALING" | "PAST_DUE" | "CACHE_ONLY" | "PAUSED" | "CANCELED" {
+  if (eventType === "customer.subscription.deleted") {
+    return "CANCELED";
+  }
+  switch (status) {
+    case "active":
+      return "ACTIVE";
+    case "trialing":
+      return "TRIALING";
+    case "past_due":
+      return "PAST_DUE";
+    case "unpaid":
+      return "CACHE_ONLY";
+    case "canceled":
+    case "incomplete_expired":
+      return "CANCELED";
+    case "paused":
+    case "incomplete":
+    default:
+      return "PAUSED";
+  }
 }
 
 export const action = async ({ request }: ActionFunctionArgs) => {
@@ -60,6 +89,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         externalSubscriptionId: obj.subscription ?? null,
         subscriptionStatus: "ACTIVE",
       });
+      await clearPendingCheckout(tenantId);
       await recordAuditLog({
         tenantId,
         actor: "stripe_webhook",
@@ -81,24 +111,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       : null;
 
     if (tenant) {
-      const isDeleted =
-        eventType === "customer.subscription.deleted" ||
-        obj.status === "canceled";
-      const isHalted = obj.status === "unpaid";
-      const isPastDue = obj.status === "past_due";
+      const mappedStatus = mapStripeSubscriptionStatus(obj.status, eventType);
+      const isDeleted = mappedStatus === "CANCELED";
+      const isPastDue = mappedStatus === "PAST_DUE";
 
       await updateTenantSubscription({
         tenantId: tenant.id,
         planTier: isDeleted
           ? "PAUSED"
           : normalizePlanTier(obj.metadata?.planTier || tenant.planTier),
-        subscriptionStatus: isDeleted
-          ? "CANCELED"
-          : isHalted
-            ? "CACHE_ONLY"
-            : isPastDue
-              ? "PAST_DUE"
-              : "ACTIVE",
+        subscriptionStatus: mappedStatus,
         graceEndsAt: isPastDue
           ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
           : null,
@@ -137,6 +159,15 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         subscriptionStatus: "PAST_DUE",
         graceEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
       });
+      await clearPendingCheckout(tenant.id);
+    }
+  } else if (
+    eventType === "checkout.session.expired" ||
+    eventType === "checkout.session.async_payment_failed"
+  ) {
+    const tenantId = obj.metadata?.tenantId || obj.client_reference_id;
+    if (tenantId) {
+      await clearPendingCheckout(tenantId);
     }
   }
 

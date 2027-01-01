@@ -2,13 +2,13 @@
 
 > **Prerequisites:** `gcloud`, `terraform`, `docker` (or Cloud Build), and `@shopify/cli` authenticated on your workstation, with your GCP project set (`gcloud config set project <YOUR_GCP_PROJECT_ID>`).
 
-## 1. Provision Supabase PostgreSQL, `pgvector`, and `pg_trgm`
+## 1. Provision Supabase PostgreSQL and `pgvector`
 
 1. In Supabase Dashboard, create a project in **South Asia (Mumbai — `ap-south-1`)** to keep latency under 10 ms to GCP `asia-south1`.
 2. Open **SQL Editor → New Query** and enable both extensions required by Prisma HNSW and trigram indexes:
    ```sql
    CREATE EXTENSION IF NOT EXISTS vector;
-   CREATE EXTENSION IF NOT EXISTS pg_trgm;
+   -- Enable pgvector extension
    ```
 3. Click **Connect** and copy both IPv4-compatible Shared Pooler (Supavisor) URLs (`aws-0-ap-south-1.pooler.supabase.com`), percent-encoding any special characters in the password (`@` → `%40`, `#` → `%23`):
    - `DATABASE_URL` (Transaction pooler, port `6543`, with `?pgbouncer=true&connection_limit=5&sslmode=require`):
@@ -202,7 +202,7 @@ gcloud run services update gimik-api \
    - **Cloudflare Cache Rule:** Cache `/sdk/v1/gimik-sdk.js` (`Cache-Control: public, max-age=3600, stale-while-revalidate=86400`) at the edge. Do **not** edge-cache `/api/v1/widget/config` without a custom cache key on `x-gimik-key` + `Origin`; the app already serves it with `Cache-Control: private, max-age=15` + `Vary: Origin, X-Gimik-Key` and a 20s Upstash Redis read-through cache.
 2. **Supabase `ap-south-1` Sizing & PITR:**
    - Use **Supabase Pro + PITR add-on** and at least **Small compute (2 GB RAM)** so 768-dim `pgvector` HNSW indexes stay resident in RAM at 150 req/s.
-   - Verify Supavisor `default_pool_size = 30` and active `vector` + `pg_trgm` extensions.
+   - Verify Supavisor `default_pool_size = 30` and active `vector` extension.
 3. **GCP `asia-south1` Provisioning:**
    - Run `scripts/upload-secrets.ps1` → `terraform apply` in `infra/` → `gimik-db-migrate` → `gimik-api` → verify `GET /health` returns `200`.
 4. **Shopify Cutover:**

@@ -23,4 +23,6 @@
 - [ ] **C3**: Test all migrations on empty DB; dry-run both data scripts — `todo`
 - [x] **C4**: Check Dockerfile builds and container answers `/health` locally — `done` (PR #28 CI `docker-health` `/health` 200)
 - [x] **C5**: Write `docs/LAUNCH_RUNBOOK.md` — `done` (`docs/LAUNCH_RUNBOOK.md` updated with owner pre-launch steps)
-- [ ] **A4 (Follow-up / Deferred — NOT Done)**: Full Polaris web component conversion (buttons, banners, form fields) + 375px/1280px screenshots for `app._index.tsx`, `app.ai.tsx`, `app.channels.tsx`, `app.inbox.tsx`, `app.insights.tsx`, `app.knowledge.tsx`, `app.settings.tsx` (`node scripts/check-no-inline-hex.mjs` = 0).
+- [ ] **T19 / A4 (NOT DONE — Partial on Draft PR #32)**:
+  - **Converted:** `app/components/ui/index.tsx` (`AppTextField`, `AppSelect`, `AppTextArea`, `AppCheckbox`, `AppChoiceList`, `AppButton`, `AppBanner`), `app._index.tsx` (Sync + Quick Ask), `app.insights.tsx` (Target Product select + 3 action buttons), `app.ai.tsx` (Tone `s-choice-list`, Instructions `s-text-area`, template/save buttons, Sandbox `s-select`s, `s-text-field`, `s-checkbox` `bypassCache`, Run Test, Pin Answer Live, sample buttons), `app.inbox.tsx` (`pinFaq` form), `app.knowledge.tsx` (`ingestSizeChart`, `ingestLoox` forms).
+  - **Remaining:** `app.inbox.tsx` (filter/search inputs, header/row buttons), `app.knowledge.tsx` (`uploadPdf` select/file/button, `syncJudgeMe` inputs/select/button, header/chunk buttons), `app.channels.tsx` (all `<button>`, `<input>`, `<select>`), `app.settings.tsx` (all `<button>`, `<input>`, `<select>`).

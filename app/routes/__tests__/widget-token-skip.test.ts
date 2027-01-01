@@ -32,6 +32,7 @@ describe("REQUIRE_WIDGET_SESSION_TOKEN=true skipWidgetTokenCheck routes", () => 
     process.env.REQUIRE_WIDGET_SESSION_TOKEN = "true";
     mocks.tenantFindUnique.mockResolvedValue({
       id: "t1",
+      planTier: "GROWTH",
       allowedOrigins: JSON.stringify(["https://store.example.com"]),
       shop: {
         id: "s1",

@@ -5,18 +5,16 @@ import type {
   LoaderFunctionArgs,
 } from "react-router";
 import { useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "AI Studio — Gimik AI" }];
 import { SaveBar } from "../components/SaveBar";
-import { PageHeader } from "../components/ui";
+import { AppButton, AppCheckbox, AppChoiceList, AppSelect, AppTextArea, AppTextField, PageHeader, useShellMode } from "../components/ui";
 import { FieldError } from "../components/FieldError";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Bot,
-  Check,
   CheckCircle2,
-  Loader2,
   Pin,
-  Play,
-  Save,
   Sparkles,
   Zap,
 } from "lucide-react";
@@ -281,6 +279,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 };
 
 export default function AiStudioPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const saveFetcher = useFetcher<typeof action>();
   const simFetcher = useFetcher<typeof action>();
@@ -318,7 +317,7 @@ export default function AiStudioPage() {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
         <div>
           <PageHeader
-            shell={data.shopDomain.endsWith(".myshopify.com") ? "SHOPIFY" : "STANDALONE"}
+            shell={shellMode}
             title="AI Studio"
             subtitle="Shape your assistant's tone, store rules, and test grounded answers across products and locales."
           />
@@ -370,47 +369,17 @@ export default function AiStudioPage() {
             <input type="hidden" name="tone" value={tone} />
 
             <div>
-              <div style={{ fontSize: "12.5px", fontWeight: 600, marginBottom: "8px", color: "var(--p-color-text)" }}>
-                Assistant Tone
-              </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                {TONE_OPTIONS.map((opt) => {
-                  const active = tone === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setTone(opt.id)}
-                      style={{
-                        textAlign: "left",
-                        padding: "10px 12px",
-                        borderRadius: "10px",
-                        border: active ? "1.5px solid var(--p-color-bg-fill-brand)" : "1px solid var(--g-border)",
-                        background: active ? "var(--p-color-bg-surface-info)" : "var(--p-color-bg-surface)",
-                        cursor: "pointer",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: "10px",
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: "13px", fontWeight: 700, color: active ? "var(--p-color-text)" : "var(--p-color-text)" }}>
-                          {opt.title}
-                        </div>
-                        <div style={{ fontSize: "12px", color: "var(--p-color-text-secondary)", marginTop: "2px" }}>
-                          {opt.desc}
-                        </div>
-                      </div>
-                      {active && (
-                        <span style={{ width: "20px", height: "20px", borderRadius: "999px", background: "var(--p-color-bg-fill-brand)", color: "var(--p-color-bg-surface)", display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-                          <Check size={12} />
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+              <AppChoiceList
+                shell={shellMode}
+                label="Assistant Tone"
+                value={tone}
+                onChange={(val) => setTone(val)}
+                options={TONE_OPTIONS.map((opt) => ({
+                  label: opt.title,
+                  value: opt.id,
+                  description: opt.desc,
+                }))}
+              />
             </div>
 
             <div>
@@ -422,44 +391,40 @@ export default function AiStudioPage() {
                   {instructions.length} / 480
                 </span>
               </div>
-              <textarea
-                id="ai-instructions"
-                className="gimik-textarea"
+              <AppTextArea
+                shell={shellMode}
                 name="customInstructions"
                 rows={4}
-                maxLength={480}
                 value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
+                onChange={(val) => setInstructions(val.slice(0, 480))}
                 placeholder="e.g. Always mention our 30-day trail-tested return guarantee..."
-                style={{ resize: "vertical" }}
               />
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "8px" }}>
                 {INSTRUCTION_TEMPLATES.map((tpl) => (
-                  <button
+                  <AppButton
                     key={tpl.label}
-                    type="button"
+                    shell={shellMode}
+                    variant="secondary"
                     onClick={() =>
                       setInstructions((prev) =>
                         prev ? `${prev} ${tpl.text}`.slice(0, 480) : tpl.text,
                       )
                     }
-                    className="gimik-btn-secondary"
-                    style={{ padding: "4px 9px", borderRadius: "999px", fontSize: "11.5px" }}
                   >
                     + {tpl.label}
-                  </button>
+                  </AppButton>
                 ))}
               </div>
             </div>
 
-            <button
+            <AppButton
+              shell={shellMode}
               type="submit"
+              variant="primary"
               disabled={isSaving}
-              className="gimik-btn-primary"
             >
-              {isSaving ? <Loader2 size={14} className="gimik-spin" /> : <Save size={14} />}
               {isSaving ? "Saving & Refreshing Cache..." : "Save AI Rules"}
-            </button>
+            </AppButton>
           </saveFetcher.Form>
         </section>
 
@@ -487,43 +452,27 @@ export default function AiStudioPage() {
             <input type="hidden" name="customInstructions" value={instructions} />
 
             <div className="gimik-2col-fields">
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Product
-                <select
-                  className="gimik-select"
-                  name="productId"
-                  value={selectedProductId}
-                  onChange={(e) => setSelectedProductId(e.target.value)}
-                  style={{ marginTop: "4px" }}
-                >
-                  {data.products.length === 0 ? (
-                    <option value="">Storewide Policies</option>
-                  ) : (
-                    data.products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.title}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </label>
+              <AppSelect
+                shell={shellMode}
+                label="Product"
+                name="productId"
+                value={selectedProductId}
+                onChange={(val) => setSelectedProductId(val)}
+                options={
+                  data.products.length === 0
+                    ? [{ label: "Storewide Policies", value: "" }]
+                    : data.products.map((p) => ({ label: p.title, value: p.id }))
+                }
+              />
 
-              <label style={{ fontSize: "12.5px", fontWeight: 600 }}>
-                Shopper Locale
-                <select
-                  className="gimik-select"
-                  name="locale"
-                  value={locale}
-                  onChange={(e) => setLocale(e.target.value)}
-                  style={{ marginTop: "4px" }}
-                >
-                  {LOCALES.map((loc) => (
-                    <option key={loc.code} value={loc.code}>
-                      {loc.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <AppSelect
+                shell={shellMode}
+                label="Shopper Locale"
+                name="locale"
+                value={locale}
+                onChange={(val) => setLocale(val)}
+                options={LOCALES.map((loc) => ({ label: loc.label, value: loc.code }))}
+              />
             </div>
 
             {/* Conversation Stage */}
@@ -579,8 +528,9 @@ export default function AiStudioPage() {
                           {data.hasShippingPolicy && <span className="gimik-pill-badge is-neutral">Shipping Policy</span>}
                           {data.hasRefundPolicy && <span className="gimik-pill-badge is-neutral">Return Policy</span>}
                         </div>
-                        <button
-                          type="button"
+                        <AppButton
+                          shell={shellMode}
+                          variant="secondary"
                           disabled={isPinning || Boolean(pinData?.pinned)}
                           onClick={() =>
                             pinFetcher.submit(
@@ -593,18 +543,10 @@ export default function AiStudioPage() {
                               { method: "POST" },
                             )
                           }
-                          className="gimik-btn-secondary"
-                          style={{
-                            padding: "5px 10px",
-                            fontSize: "12px",
-                            borderColor: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                            background: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                            color: pinData?.pinned ? "var(--p-color-text)" : undefined,
-                          }}
                         >
                           {pinData?.pinned ? <CheckCircle2 size={13} /> : <Pin size={13} />}
                           {pinData?.pinned ? "Pinned ✓" : "Pin Answer Live"}
-                        </button>
+                        </AppButton>
                       </div>
                     </div>
                   </div>
@@ -628,62 +570,53 @@ export default function AiStudioPage() {
                       "What is the return policy?",
                       "How long does shipping take?",
                     ].map((sample) => (
-                      <button
+                      <AppButton
                         key={sample}
-                        type="button"
+                        shell={shellMode}
+                        variant="secondary"
                         onClick={() => setQuestion(sample)}
-                        className="gimik-btn-secondary"
-                        style={{ padding: "5px 11px", borderRadius: "999px", fontSize: "12px" }}
                       >
                         {sample}
-                      </button>
+                      </AppButton>
                     ))}
                   </div>
                 </div>
               )}
             </div>
 
-            <div style={{ display: "flex", gap: "8px" }}>
-              <input
-                type="text"
-                className="gimik-input"
-                name="question"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask a shopper question to simulate live output..."
-                maxLength={500}
-                style={{ flex: 1, minWidth: 0 }}
-              />
-              <button
+            <div style={{ display: "flex", gap: "8px", alignItems: "flex-end" }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <AppTextField
+                  shell={shellMode}
+                  name="question"
+                  value={question}
+                  onChange={(val) => setQuestion(val.slice(0, 500))}
+                  placeholder="Ask a shopper question to simulate live output..."
+                />
+              </div>
+              <AppButton
+                shell={shellMode}
                 type="submit"
+                variant="primary"
                 disabled={isSimulating || !question.trim()}
-                className="gimik-btn-primary"
               >
-                {isSimulating ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
                 {isSimulating ? "Running..." : "Run Test"}
-              </button>
+              </AppButton>
             </div>
 
-            <label className="gimik-switch-row" style={{ fontSize: "12px", fontWeight: 500, color: "var(--p-color-text-secondary)", justifyContent: "flex-start" }}>
-              <span className="gimik-switch">
-                <input
-                  type="checkbox"
-                  name="bypassCache"
-                  checked={bypassCache}
-                  onChange={(e) => setBypassCache(e.target.checked)}
-                />
-                <span className="gimik-switch-track">
-                  <span className="gimik-switch-thumb" />
-                </span>
-              </span>
-              Bypass L1/L2 cache to force fresh Gemini generation
-            </label>
+            <AppCheckbox
+              shell={shellMode}
+              label="Bypass L1/L2 cache to force fresh Gemini generation"
+              name="bypassCache"
+              checked={bypassCache}
+              onChange={(checked) => setBypassCache(checked)}
+            />
           </simFetcher.Form>
         </section>
       </div>
       <FieldError message={saveData && !saveData.ok ? saveData.message : null} />
       <SaveBar
-        shell={data.shopDomain.startsWith("standalone-") ? "STANDALONE" : "SHOPIFY"}
+        shell={shellMode}
         dirty={aiDirty}
         saving={isSaving}
         onSave={() => {

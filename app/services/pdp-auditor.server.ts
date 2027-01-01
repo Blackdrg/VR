@@ -383,7 +383,7 @@ export async function safeFetchPublicUrl(
   initialUrl: URL,
   headers: Record<string, string> = {},
   timeoutMs = 10_000,
-  options: { httpsOnly?: boolean } = {},
+  options: { httpsOnly?: boolean; method?: string; body?: string } = {},
 ): Promise<Response> {
   if (options.httpsOnly && initialUrl.protocol !== "https:") {
     throw new Error("Only https:// URLs are allowed.");
@@ -394,9 +394,10 @@ export async function safeFetchPublicUrl(
       throw new Error("Only https:// URLs are allowed.");
     }
     const res = await fetchWithPinnedDns(currentUrl.toString(), {
-      method: "GET",
+      method: options.method || "GET",
       redirect: "manual",
       headers,
+      ...(options.body !== undefined ? { body: options.body } : {}),
       signal: AbortSignal.timeout(timeoutMs),
     });
 
@@ -788,7 +789,7 @@ export async function answerAuditPreviewQuestion(
       ? `Listed price: ${product.currency ?? ""} ${product.price}`.trim()
       : "",
     storePagesContext: product.rawText.slice(0, 2000),
-    supportEmail: "support@store.com",
+    supportEmail: "",
   });
 
   if (result.wasFallback) {
@@ -810,6 +811,26 @@ export async function verifyDomainControl(
   host: string,
   expectedToken: string,
 ): Promise<boolean> {
+  if (process.env.ALLOW_LOCAL_STAGING_OVERRIDES === "true") {
+    const allowedHosts = (process.env.ALLOW_LOCAL_MERCHANT_HOSTS || "")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    const hostnameOnly = host.split(":")[0]?.toLowerCase() || "";
+    if (allowedHosts.includes(hostnameOnly)) {
+      try {
+        const res = await fetch(`http://${host}/.well-known/gimik-verify.txt`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (res.ok) {
+          const text = await res.text();
+          if (text.includes(expectedToken)) return true;
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
   const validated = validatePublicProductUrl(`https://${host}/.well-known/gimik-verify.txt`);
   if (!validated.ok) {
     return false;

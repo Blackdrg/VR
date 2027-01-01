@@ -330,10 +330,37 @@ model AuditLog {
   @@index([tenantId, createdAt])
 }
 
+model PendingSignup {
+  id          String   @id
+  signupToken String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@index([expiresAt])
+}
+
+model PendingCheckout {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  provider       String
+  planTier       String
+  idempotencyKey String
+  checkoutUrl    String?
+  sessionId      String?
+  status         String   @default("pending")
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([expiresAt])
+}
+
 model ProcessedWebhook {
   id         String   @id
   topic      String
   shopDomain String
+  status     String   @default("done")
+  updatedAt  DateTime @default(now()) @updatedAt
   createdAt  DateTime @default(now())
 
   @@index([createdAt])
@@ -382,11 +409,46 @@ model KnowledgeChunk {
   tenantId  String
   tenant    Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   productId String?
-  source    String                       // "JUDGEME_REVIEW" | "LOOX_REVIEW" | "PDF_MANUAL" | "SIZE_CHART"
+  source    String                       // "JUDGEME_REVIEW" | "LOOX_REVIEW" | "PDF_MANUAL" | "SIZE_CHART" | "VERIFIED_QA"
   sourceRef String
   content   String
   embedding Unsupported("vector(768)")?
   createdAt DateTime                     @default(now())
 
   @@index([tenantId, productId, source])
+}
+
+model BackgroundJob {
+  id              String    @id @default(cuid())
+  tenantId        String
+  type            String
+  payload         Json
+  status          String    @default("PENDING") // PENDING | PROCESSING | COMPLETED | FAILED | DEAD_LETTER
+  attempts        Int       @default(0)
+  maxAttempts     Int       @default(3)
+  progressCurrent Int       @default(0)
+  progressTotal   Int       @default(0)
+  lastError       String?
+  lockedAt        DateTime?
+  runAfter        DateTime  @default(now())
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([tenantId, status])
+  @@index([status, runAfter])
+}
+
+model ShoppingSession {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  sessionToken       String
+  visitorId          String?
+  preferences        Json
+  detectedObjections Json
+  viewedProductIds   Json
+  lastActiveAt       DateTime @default(now())
+  expiresAt          DateTime
+
+  @@unique([tenantId, sessionToken])
+  @@index([expiresAt])
 }

@@ -8,20 +8,30 @@ import {
   toPgVectorLiteral,
 } from "./embeddings.server";
 
-export const FUZZY_SIMILARITY_THRESHOLD = 0.82;
 export const SEMANTIC_PRODUCT_THRESHOLD = 0.94;
 export const SEMANTIC_POLICY_THRESHOLD = 0.96;
 
 /**
- * Returns true if the question contains numbers, dimensions, or standalone
- * apparel/product size tokens (e.g., 5'10, 220V, XL, M), where fuzzy cache
- * matching could dangerously serve an answer for the wrong spec/size.
+ * Returns true if the question contains numbers, dimensions, standalone
+ * apparel/product size tokens (e.g., 5'10, 220V, XL, M), or negation/opposite
+ * terms where fuzzy or semantic cache matching could dangerously serve an
+ * answer for the wrong spec/size or opposite polarity.
  */
 export function shouldSkipFuzzyMatch(question: string): boolean {
   if (/\d/.test(question)) {
     return true;
   }
-  return /\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question);
+  if (/\b(xxs|xs|s|m|l|xl|xxl|xxxl)\b/i.test(question)) {
+    return true;
+  }
+  if (
+    /\b(not|no|never|without|unsafe|unsuitable|ineligible|contraindicated|avoid|cannot|nahi|nahin|mat|bina)\b|\w+n't\b/i.test(
+      question,
+    )
+  ) {
+    return true;
+  }
+  return /(नहीं|मत|बिना)/.test(question);
 }
 
 /**
@@ -32,7 +42,7 @@ export function normalizeQuestion(question: string): string {
   return question
     .toLowerCase()
     .trim()
-    .replace(/[^\p{L}\p{N}\s]/gu, "")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
     .replace(/\s+/g, " ");
 }
 
@@ -58,14 +68,18 @@ const DYNAMIC_QUERY_PATTERNS: RegExp[] = [
   /\b(en\s+stock|agotado|disponible|disponibilidad|cu[áa]ntos\s+quedan|precio|cuesta|cu[áa]nto\s+cuesta|en\s+oferta|descuento|c[óo]digo\s+promocional|cup[óo]n|fecha\s+de\s+entrega|tiempo\s+de\s+env[íi]o)\b/i,
   // Hindi (no \b for Devanagari)
   /(कीमत|दाम|मूल्य|कितने का|कितना का|स्टॉक|उपलब्ध|उपलब्धता|बचा है|छूट|डिस्काउंट|ऑफर|कूपन|डिलीवरी|कब तक मिलेगा)/,
+  // Hinglish
+  /\b(kimat|keemat|daam|kitne\s+ka|kitna\s+ka|rupaye|rupaya|stock\s+mein|available\s+hai|mil\s+jayega)\b/i,
+  // German / French / Spanish price & stock
+  /\b(preis|kostet|kosten|auf\s+lager|vorrätig|ausverkauft|prix|coûte|rupture\s+de\s+stock|épuisé|precio|cuesta|agotado|sin\s+stock|disponible)\b/i,
   // Arabic (no \b for Arabic script)
   /(السعر|سعر|التكلفة|بكم|كم سعر|متوفر|المخزون|نفذ|نفد|خصم|تخفيض|كوبون|كود خصم|تاريخ التوصيل|موعد التوصيل|متى يصل)/,
 ];
 
 const DYNAMIC_ANSWER_PATTERNS: RegExp[] = [
-  /[$€£₹¥]\s*\d+|\b(USD|EUR|GBP|INR|AED|SAR)\s*\d+/i,
-  /\b(\d+\s+(in\s+stock|left|available|remaining|units?)|currently\s+(in|out\s+of)\s+stock)\b/i,
-  /(स्टॉक में|उपलब्ध है|متوفر في المخزون)/,
+  /[$€£₹¥]\s*\d+|\b(USD|EUR|GBP|INR|AED|SAR|Rs\.?)\s*\d+|\d+\s*(rupees?|rs\.?)\b/i,
+  /\b(\d+\s+(in\s+stock|left|available|remaining|units?)|currently\s+(in|out\s+of)\s+stock|sold\s+out|out\s+of\s+stock)\b/i,
+  /(स्टॉक में|उपलब्ध है|متوفر في المخزون|ausverkauft|rupture de stock|agotado)/i,
 ];
 
 /**
@@ -77,8 +91,11 @@ export function isDynamicQuery(question: string): boolean {
   return DYNAMIC_QUERY_PATTERNS.some((re) => re.test(question));
 }
 
-export function isDynamicAnswer(answer: string): boolean {
-  if (!answer) return false;
+export function isDynamicAnswer(
+  answer: string,
+  options?: { isMerchantApproved?: boolean },
+): boolean {
+  if (!answer || options?.isMerchantApproved) return false;
   return DYNAMIC_ANSWER_PATTERNS.some((re) => re.test(answer));
 }
 
@@ -109,6 +126,7 @@ export async function lookupCachedAnswer(
   if (
     cached &&
     !cached.invalidatedAt &&
+    !cached.needsReview &&
     (!cached.expiresAt || cached.expiresAt > now)
   ) {
     prisma.faqCache
@@ -127,7 +145,7 @@ export async function lookupCachedAnswer(
     };
   }
 
-  // L2: pgvector semantic lookup (cosine >= 0.94 PRODUCT, >= 0.96 POLICY) + pg_trgm fallback
+  // L2: pgvector semantic lookup (cosine >= 0.94 PRODUCT, >= 0.96 POLICY)
   if (!variantId && !shouldSkipFuzzyMatch(rawQuestion)) {
     try {
       const vec = await generateEmbedding(normalized);
@@ -150,6 +168,7 @@ export async function lookupCachedAnswer(
             WHERE "shopId" = ${shopId}
               AND "shopifyProductId" = ${shopifyProductId}
               AND "invalidatedAt" IS NULL
+              AND "needsReview" = false
               AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
               AND embedding IS NOT NULL
             ORDER BY embedding <=> ${literal}::vector
@@ -179,42 +198,7 @@ export async function lookupCachedAnswer(
         }
       }
     } catch {
-      // pgvector unavailable locally or query skipped; fall back to pg_trgm
-    }
-
-    try {
-      const fuzzyMatches = await prisma.$queryRaw<
-        Array<{ id: string; answerText: string; isMerchantEdited: boolean }>
-      >`
-        SELECT id, "answerText", "isMerchantEdited"
-        FROM "FaqCache"
-        WHERE "shopId" = ${shopId}
-          AND "shopifyProductId" = ${shopifyProductId}
-          AND "invalidatedAt" IS NULL
-          AND ("expiresAt" IS NULL OR "expiresAt" > NOW())
-          AND similarity(lower("originalQuestion"), ${normalized}) >= ${FUZZY_SIMILARITY_THRESHOLD}
-        ORDER BY similarity(lower("originalQuestion"), ${normalized}) DESC
-        LIMIT 1
-      `;
-      const match = fuzzyMatches[0];
-      if (match) {
-        prisma.faqCache
-          .update({
-            where: { id: match.id },
-            data: { hitCount: { increment: 1 } },
-          })
-          .catch(() => {});
-        return {
-          hit: true as const,
-          questionHash,
-          answerText: match.answerText,
-          isMerchantEdited: match.isMerchantEdited,
-          isMerchantApproved: Boolean(match.isMerchantEdited),
-          cacheId: match.id,
-        };
-      }
-    } catch {
-      // pg_trgm extension may not be enabled yet; fall through to cache miss
+      // pgvector unavailable locally or query skipped; fall through to cache miss
     }
   }
 
@@ -232,8 +216,16 @@ export async function saveCachedAnswer(params: {
   originalQuestion: string;
   answerText: string;
   scope?: "PRODUCT" | "POLICY" | "GLOBAL";
+  usedLivePriceOrStock?: boolean;
+  isMerchantApproved?: boolean;
 }) {
-  if (isDynamicQuery(params.originalQuestion) || isDynamicAnswer(params.answerText)) {
+  if (params.usedLivePriceOrStock) {
+    return null;
+  }
+  if (
+    !params.isMerchantApproved &&
+    (isDynamicQuery(params.originalQuestion) || isDynamicAnswer(params.answerText))
+  ) {
     return null;
   }
 

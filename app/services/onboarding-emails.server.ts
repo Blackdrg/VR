@@ -1,4 +1,5 @@
 import prisma from "../db.server";
+import { sendEmail } from "./email.server";
 
 export type OnboardingEmailDay = 0 | 2 | 5 | 10;
 
@@ -135,23 +136,18 @@ export async function runOnboardingEmailSequence(
   }
 
   let sent = 0;
-  if (resendKey) {
+  const emailConfigured =
+    (process.env.EMAIL_TRANSPORT || "resend").toLowerCase() === "smtp" ||
+    Boolean(resendKey);
+  if (emailConfigured) {
     for (const email of emails) {
-      const res = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: [email.to],
-          subject: email.subject,
-          text: email.text,
-        }),
-        signal: AbortSignal.timeout(5000),
+      const res = await sendEmail({
+        from: fromEmail,
+        to: [email.to],
+        subject: email.subject,
+        text: email.text,
       }).catch(() => null);
-      if (res?.ok) {
+      if (res?.sent) {
         sent += 1;
         await prisma.auditLog.create({
           data: {

@@ -1,12 +1,23 @@
 import { useState } from "react";
 import { WidgetStatusCard } from "../components/WidgetStatusCard";
-import { SetupGuide } from "../components/SetupGuide";
+import { AppButton, AppSelect, AppTextField, useShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Overview — Gimik AI" }];
+
+export function HydrateFallback() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
+      <div className="gimik-skeleton" style={{ height: "28px", width: "220px" }} />
+      <div className="gimik-skeleton" style={{ height: "120px", width: "100%" }} />
+    </div>
+  );
+}
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   AlertTriangle,
@@ -15,10 +26,7 @@ import {
   DollarSign,
   HelpCircle,
   IndianRupee,
-  Loader2,
   MessageSquare,
-  Play,
-  RefreshCw,
   Sparkles,
   ThumbsUp,
   Zap,
@@ -97,10 +105,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
       orderBy: { createdAt: "desc" },
       take: 5000,
     }),
-    prisma.orderAttribution.aggregate({
-      where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
-      _sum: { totalPrice: true },
-    }),
+    typeof prisma.orderAttribution?.groupBy === "function"
+      ? prisma.orderAttribution.groupBy({
+          by: ["currencyCode"],
+          where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+          _sum: { totalPrice: true },
+        })
+      : prisma.orderAttribution.aggregate({
+          where: { shopId: shop.id, createdAt: { gte: thirtyDaysAgo } },
+          _sum: { totalPrice: true },
+        }),
     typeof prisma.orderAttribution?.count === "function"
       ? prisma.orderAttribution.count({ where: { shopId: shop.id } })
       : Promise.resolve(0),
@@ -176,8 +190,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     }),
   );
 
-  const attributedGmv = Number(orderAgg._sum?.totalPrice ?? 0);
   const currency = latestOrder?.currencyCode || "USD";
+  const attributedGmv = Array.isArray(orderAgg)
+    ? Number(
+        orderAgg.find((g) => g.currencyCode === currency)?._sum?.totalPrice ?? 0,
+      )
+    : Number(orderAgg._sum?.totalPrice ?? 0);
   const apiKey = process.env.SHOPIFY_API_KEY || "";
   const themeEditorUrl =
     platform === "SHOPIFY"
@@ -258,6 +276,7 @@ const cardStyle: React.CSSProperties = {
 };
 
 export default function OverviewPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const syncFetcher = useFetcher<typeof action>();
   const reviewFetcher = useFetcher<typeof action>();
@@ -321,9 +340,25 @@ export default function OverviewPage() {
             <h1 style={{ margin: 0, fontSize: "22px", fontWeight: 700, color: "var(--p-color-text)", letterSpacing: "-0.015em" }}>
               Overview
             </h1>
-            <span className={`gimik-pill-badge ${data.widgetLive ? "is-success" : "is-warn"}`}>
-              {data.widgetLive && <span className="gimik-live-dot" />}
-              {data.widgetLive ? "Storefront AI Live" : "Widget Paused"}
+            <span className={`gimik-pill-badge ${
+              !data.onboarding.storeConnected || !data.onboarding.catalogSynced
+                ? "is-warn"
+                : !data.widgetLive
+                  ? "is-warn"
+                  : !data.onboarding.storefrontPingVerified
+                    ? "is-warn"
+                    : "is-success"
+            }`}>
+              {data.widgetLive && data.onboarding.storeConnected && data.onboarding.catalogSynced && data.onboarding.storefrontPingVerified && (
+                <span className="gimik-live-dot" />
+              )}
+              {!data.onboarding.storeConnected || !data.onboarding.catalogSynced
+                ? "Setup needed"
+                : !data.widgetLive
+                  ? "Paused"
+                  : !data.onboarding.storefrontPingVerified
+                    ? "Ready to install"
+                    : "Live"}
             </span>
           </div>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
@@ -331,27 +366,19 @@ export default function OverviewPage() {
           </p>
         </div>
         <WidgetStatusCard
-          shell={data.platform === "SHOPIFY" ? "SHOPIFY" : "STANDALONE"}
+          shell={shellMode}
           isShopify={data.platform === "SHOPIFY"}
-        />
-        <SetupGuide
-          steps={[
-            { id: "sync", label: "Sync catalog & policies", done: data.products.length > 0, href: "/app" },
-            { id: "widget", label: "Enable widget on your storefront", done: Boolean(data.widgetLive), href: "/app/channels" },
-            { id: "test", label: "Test a product question", done: data.total30d > 0, href: "/app/ai" },
-          ]}
         />
         <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
           {data.platform === "SHOPIFY" && (
-            <button
-              type="button"
+            <AppButton
+              shell={shellMode}
+              variant="secondary"
               disabled={isSyncing}
               onClick={() => syncFetcher.submit({}, { method: "POST" })}
-              className="gimik-btn-dark"
             >
-              <RefreshCw size={14} className={isSyncing ? "gimik-spin" : undefined} />
               {isSyncing ? "Syncing..." : "Sync Catalog & Policies"}
-            </button>
+            </AppButton>
           )}
           <Link to="/app/ai" className="gimik-btn-primary">
             <Sparkles size={14} />
@@ -461,22 +488,23 @@ export default function OverviewPage() {
           </div>
         </div>
 
+        {data.platform === "SHOPIFY" && (
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
             {data.currency === "INR" ? <IndianRupee size={14} color="var(--p-color-bg-fill-brand)" /> : <DollarSign size={14} color="var(--p-color-bg-fill-brand)" />}
-            <span>Attributed GMV (30d)</span>
+            <span>Estimated Attributed GMV (30d)</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: "8px" }}>
             <div>
               <div className="gimik-kpi-value">
-                {data.currency === "INR" ? "₹" : "$"}
-                {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                {data.currency} {data.attributedGmv.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
-              <div className="gimik-kpi-sub">Revenue from Q&amp;A-assisted orders</div>
+              <div className="gimik-kpi-sub">Estimate from session-matched Q&amp;A orders ({data.currency}). Support savings assume $4.50/deflected ticket.</div>
             </div>
             <KpiSparkline id="kpi-gmv" color="var(--p-color-bg-fill-brand)" data={[0, 0, 1, 1, 2, data.atcCount30d]} />
           </div>
         </div>
+        )}
 
         <div className="gimik-card-elevated gimik-card-hover">
           <div className="gimik-kpi-label">
@@ -514,53 +542,48 @@ export default function OverviewPage() {
             Open Full AI Studio <ArrowUpRight size={14} />
           </Link>
         </div>
-        <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-          <select
-            className="gimik-select"
-            value={quickProductId}
-            onChange={(e) => setQuickProductId(e.target.value)}
-            aria-label="Select product for quick ask"
-            style={{ width: "auto", minWidth: "200px" }}
-          >
-            {data.products.length === 0 ? (
-              <option value="">Storewide Context</option>
-            ) : (
-              data.products.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))
-            )}
-          </select>
-          <input
-            type="text"
-            className="gimik-input"
-            value={quickQuestion}
-            onChange={(e) => setQuickQuestion(e.target.value)}
-            placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
-            maxLength={500}
-            style={{ flex: 1, minWidth: "220px" }}
-          />
-          <button
+        <form onSubmit={runQuickAsk} style={{ display: "flex", gap: "8px", flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div style={{ minWidth: "200px" }}>
+            <AppSelect
+              shell={shellMode}
+              label="Product context"
+              value={quickProductId}
+              onChange={(val) => setQuickProductId(val)}
+              options={
+                data.products.length === 0
+                  ? [{ label: "Storewide Context", value: "" }]
+                  : data.products.map((p) => ({ label: p.title, value: p.id }))
+              }
+            />
+          </div>
+          <div style={{ flex: 1, minWidth: "220px" }}>
+            <AppTextField
+              shell={shellMode}
+              label="Shopper question"
+              value={quickQuestion}
+              onChange={(val) => setQuickQuestion(val)}
+              placeholder="Ask a shopper question (e.g. Is this jacket waterproof?)..."
+            />
+          </div>
+          <AppButton
+            shell={shellMode}
             type="submit"
+            variant="primary"
             disabled={quickLoading || !quickQuestion.trim()}
-            className="gimik-btn-primary"
           >
-            {quickLoading ? <Loader2 size={14} className="gimik-spin" /> : <Play size={14} />}
             {quickLoading ? "Testing..." : "Ask AI"}
-          </button>
+          </AppButton>
         </form>
         <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
           {["Is this jacket waterproof?", "What is the return policy?", "Does it run true to size?"].map((sample) => (
-            <button
+            <AppButton
               key={sample}
-              type="button"
+              shell={shellMode}
+              variant="secondary"
               onClick={() => setQuickQuestion(sample)}
-              className="gimik-btn-secondary"
-              style={{ padding: "4px 10px", borderRadius: "999px", fontSize: "11.5px" }}
             >
               {sample}
-            </button>
+            </AppButton>
           ))}
         </div>
         {quickResult && (

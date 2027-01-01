@@ -4,10 +4,10 @@ import { expect, test, type Page } from "@playwright/test";
 const BASE = process.env.PLAYWRIGHT_BASE_URL || `http://localhost:${process.env.PLAYWRIGHT_PORT || 4173}`;
 
 async function setHtml(page: Page, html: string) {
-  await page.route(`http://localhost:4173/e2e-widget.html`, (route) =>
+  await page.route(`${BASE}/e2e-widget.html`, (route) =>
     route.fulfill({ status: 200, contentType: "text/html", body: html }),
   );
-  await page.goto(`http://localhost:4173/e2e-widget.html`);
+  await page.goto(`${BASE}/e2e-widget.html`);
 }
 
 const MOCK_CONFIG = {

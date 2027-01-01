@@ -1,5 +1,8 @@
+import styles from "../styles/pricing.module.css";
 import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import { Form, redirect, useActionData, useLoaderData } from "react-router";
+
+export const meta = () => [{ title: "Pricing & Plans — Gimik AI" }];
 import prisma from "../db.server";
 import { requireDashboardAuth } from "../services/auth.server";
 import {
@@ -40,6 +43,7 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
           monthlyQuestionCap: true,
           paymentProvider: true,
           externalCustomerId: true,
+          externalSubscriptionId: true,
           subscriptionStatus: true,
           shop: { select: { shopDomain: true } },
           storeConnections: { select: { platform: true } },
@@ -79,6 +83,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       publishableKey: true,
       supportEmail: true,
       externalCustomerId: true,
+      externalSubscriptionId: true,
       paymentProvider: true,
       shop: { select: { shopDomain: true } },
       storeConnections: { select: { platform: true } },
@@ -94,6 +99,22 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   );
   if (isShopifyOnlyTenant && tenant.shop) {
     return redirect(getManagedPricingUrl(tenant.shop.shopDomain));
+  }
+
+  if (intent === "cancelRazorpay") {
+    if (tenant.paymentProvider !== "RAZORPAY" || !tenant.externalSubscriptionId) {
+      return { error: "No active Razorpay subscription found to cancel." };
+    }
+    const { cancelExternalSubscriptionIfAny } = await import("../services/billing.server");
+    const result = await cancelExternalSubscriptionIfAny(tenant.id);
+    if (!result.canceled) {
+      return { error: result.error ?? "Failed to cancel Razorpay subscription." };
+    }
+    await prisma.tenant.update({
+      where: { id: tenant.id },
+      data: { planTier: "PAUSED", externalSubscriptionId: null },
+    });
+    return { ok: true, message: "Your Razorpay subscription has been cancelled." };
   }
 
   if (intent === "portal") {
@@ -159,31 +180,15 @@ export default function PricingPage() {
   if (isShopifyOnlyTenant && shopifyManagedPricingUrl) {
     return (
       <main
-        style={{
-          maxWidth: "720px",
-          margin: "48px auto",
-          padding: "24px",
-          fontFamily: "system-ui, -apple-system, sans-serif",
-          color: "var(--p-color-text)",
-          border: "1px solid var(--p-color-border)",
-          borderRadius: "12px",
-        }}
+        className={styles.s1}
       >
-        <h1 style={{ margin: "0 0 8px" }}>Shopify Managed Pricing</h1>
-        <p style={{ color: "var(--p-color-text-secondary)", margin: "0 0 16px" }}>
+        <h1 className={styles.s2}>Shopify Managed Pricing</h1>
+        <p className={styles.s3}>
           Shopify stores manage their subscription exclusively inside Shopify Admin.
         </p>
         <a
           href={shopifyManagedPricingUrl}
-          style={{
-            display: "inline-block",
-            padding: "10px 16px",
-            background: "var(--p-color-bg-fill-brand)",
-            color: "var(--p-color-bg-surface)",
-            borderRadius: "8px",
-            textDecoration: "none",
-            fontWeight: 600,
-          }}
+          className={styles.s4}
         >
           Manage Plan in Shopify Admin →
         </a>
@@ -192,68 +197,51 @@ export default function PricingPage() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--p-color-bg)", padding: "40px 20px", boxSizing: "border-box" }}>
+    <div className={styles.s5}>
     <main
-      style={{
-        maxWidth: "1020px",
-        margin: "0 auto",
-        padding: "28px",
-        background: "var(--p-color-bg-surface)",
-        border: "1px solid rgba(15, 23, 42, 0.08)",
-        borderRadius: "12px",
-        fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-        color: "var(--p-color-text)",
-      }}
+      className={styles.s6}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px" }}>
+      <div className={styles.s7}>
         <div>
-          <h1 style={{ margin: "0 0 6px" }}>Gimik AI Plans &amp; Subscriptions</h1>
-          <p style={{ margin: 0, color: "var(--p-color-text-secondary)" }}>
+          <h1 className={styles.s8}>Gimik AI Plans &amp; Subscriptions</h1>
+          <p className={styles.s9}>
             Start with a <strong>14-day free trial</strong> on Pro ($29/mo) or Growth ($49/mo). Shopify stores use Shopify Managed Pricing in Admin; WooCommerce, BigCommerce &amp; Custom stores subscribe via Stripe or Razorpay.
           </p>
         </div>
-        <a href="/connect" style={{ color: "var(--p-color-text)", fontWeight: 600 }}>
+        <a href="/connect" className={styles.s10}>
           + Connect a Store
         </a>
       </div>
 
       {status === "success" && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-success)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text-success)" }}>
+        <p className={styles.s11}>
           Payment received! Your plan will activate as soon as the payment webhook arrives.
         </p>
       )}
       {status === "canceled" && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-warning)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text)" }}>
+        <p className={styles.s12}>
           Checkout was canceled. No charges were made.
         </p>
       )}
       {actionData?.error && (
-        <p style={{ marginTop: "16px", padding: "12px", background: "var(--p-color-bg-surface-critical)", border: "1px solid var(--p-color-text)", borderRadius: "8px", color: "var(--p-color-text)" }}>
+        <p className={styles.s13}>
           {actionData.error}
         </p>
       )}
 
       <Form
         method="get"
-        style={{
-          marginTop: "20px",
-          display: "flex",
-          gap: "8px",
-          padding: "14px",
-          background: "var(--p-color-bg-surface-secondary)",
-          border: "1px solid var(--p-color-border)",
-          borderRadius: "8px",
-        }}
+        className={styles.s14}
       >
         <input
           name="key"
           defaultValue={key}
           placeholder="Paste your pk_live_... publishable key"
-          style={{ flex: 1, padding: "8px 10px", border: "1px solid var(--p-color-border-strong)", borderRadius: "6px" }}
+          className={styles.s15}
         />
         <button
           type="submit"
-          style={{ padding: "8px 16px", background: "var(--p-color-text)", color: "var(--p-color-bg-surface)", border: 0, borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
+          className={styles.s16}
         >
           Load Account
         </button>
@@ -261,17 +249,7 @@ export default function PricingPage() {
 
       {tenant && (
         <div
-          style={{
-            marginTop: "16px",
-            padding: "14px",
-            background: "var(--p-color-bg-surface-secondary)",
-            borderRadius: "8px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            flexWrap: "wrap",
-            gap: "10px",
-          }}
+          className={styles.s17}
         >
           <div>
             <strong>{tenant.name}</strong> — Plan: <strong>{tenant.planTier}</strong> ({tenant.subscriptionStatus}) ·{" "}
@@ -283,9 +261,21 @@ export default function PricingPage() {
               <input type="hidden" name="publishableKey" value={tenant.publishableKey} />
               <button
                 type="submit"
-                style={{ padding: "6px 12px", background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border-strong)", borderRadius: "6px", fontWeight: 600, cursor: "pointer" }}
+                className={styles.s18}
               >
                 Manage Stripe Billing
+              </button>
+            </Form>
+          )}
+          {tenant.paymentProvider === "RAZORPAY" && tenant.externalSubscriptionId && (
+            <Form method="post">
+              <input type="hidden" name="intent" value="cancelRazorpay" />
+              <input type="hidden" name="publishableKey" value={tenant.publishableKey} />
+              <button
+                type="submit"
+                className={styles.s19}
+              >
+                Cancel Razorpay Subscription
               </button>
             </Form>
           )}
@@ -293,12 +283,7 @@ export default function PricingPage() {
       )}
 
       <div
-        style={{
-          marginTop: "24px",
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-          gap: "16px",
-        }}
+        className={styles.s20}
       >
         {(["PRO", "GROWTH"] as const).map((tier) => {
           const plan = plans[tier];
@@ -317,18 +302,18 @@ export default function PricingPage() {
               }}
             >
               <div>
-                <h2 style={{ margin: "0 0 4px", fontSize: "18px" }}>{plan.name}</h2>
-                <p style={{ margin: "0 0 12px", fontWeight: 700, fontSize: "16px" }}>
+                <h2 className={styles.s21}>{plan.name}</h2>
+                <p className={styles.s22}>
                   {plan.priceLabel}
                 </p>
-                <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--p-color-text)", lineHeight: 1.5 }}>
+                <ul className={styles.s23}>
                   {plan.features.map((f) => (
                     <li key={f}>{f}</li>
                   ))}
                 </ul>
               </div>
 
-              <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+              <div className={styles.s24}>
                 <Form method="post">
                   <input type="hidden" name="intent" value="checkout" />
                   <input type="hidden" name="gateway" value="STRIPE" />

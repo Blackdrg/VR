@@ -386,12 +386,16 @@ export default function LandingPage() {
       </main>
 
       <footer className={styles.footer}>
-        <span>Gimik AI Product FAQ</span>
+        <span>Gimik</span>
         <div className={styles.footerLinks}>
           <a href="/pricing">Pricing</a>
           <a href="/support">Support</a>
           <a href="/privacy">Privacy</a>
           <a href="/terms">Terms</a>
+          <a href="/cookies">Cookies</a>
+          <a href="/dpa">DPA</a>
+          <a href="/subprocessors">Subprocessors</a>
+          <a href="/security">Security</a>
         </div>
       </footer>
     </div>

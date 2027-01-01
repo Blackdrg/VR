@@ -4,7 +4,10 @@ import {
   type BillingPlanTier,
   updateTenantSubscription,
 } from "../services/billing.server";
-import { verifyRazorpayWebhookSignature } from "../services/payment-gateways.server";
+import {
+  clearPendingCheckout,
+  verifyRazorpayWebhookSignature,
+} from "../services/payment-gateways.server";
 import { recordAuditLog } from "../utils/audit.server";
 
 function normalizePlanTier(raw?: string | null): BillingPlanTier {
@@ -79,6 +82,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         externalSubscriptionId: sub.id,
         subscriptionStatus: "ACTIVE",
       });
+      await clearPendingCheckout(tenant.id);
       await recordAuditLog({
         tenantId: tenant.id,
         actor: "razorpay_webhook",
@@ -106,6 +110,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
             ? new Date(Date.now() + 4 * 24 * 60 * 60 * 1000)
             : null,
       });
+      await clearPendingCheckout(tenant.id);
       await recordAuditLog({
         tenantId: tenant.id,
         actor: "razorpay_webhook",

@@ -50,6 +50,7 @@ describe("api.ucp.mcp", () => {
       origin: null,
       tenant: {
         id: "t1",
+        planTier: "GROWTH",
         shop: {
           id: "s1",
           shopDomain: "demo.myshopify.com",

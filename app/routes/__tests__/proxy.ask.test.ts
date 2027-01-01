@@ -29,6 +29,7 @@ vi.mock("../../utils/proxy-hmac.server", () => ({
 }));
 vi.mock("../../services/ratelimit.server", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
+  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   checkDailyTenantLlmCircuitBreaker: vi
     .fn()
     .mockResolvedValue({ allowed: true, count: 1, limit: 1000 }),
@@ -52,6 +53,7 @@ vi.mock("../../services/cache.server", () => ({
 }));
 vi.mock("../../services/ai.server", () => ({
   generateGroundedAnswer: mocks.generateGroundedAnswer,
+  deriveAnswerSource: () => "Product Details",
 }));
 vi.mock("../../db.server", () => ({ default: mocks.prisma }));
 

@@ -2,7 +2,7 @@ import type { ActionFunctionArgs } from "react-router";
 import prisma from "../db.server";
 import { authenticate } from "../shopify.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
-import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
+import { withWebhookClaim } from "../utils/webhook-dedup.server";
 
 /**
  * Handles `orders/create` webhooks (when `read_orders` scope is enabled) to
@@ -10,9 +10,7 @@ import { isDuplicateWebhook } from "../utils/webhook-dedup.server";
  */
 export const action = async ({ request }: ActionFunctionArgs) => {
   const { shop, topic, payload } = await authenticate.webhook(request);
-  if (await isDuplicateWebhook(request, topic, shop)) {
-    return new Response(null, { status: 200 });
-  }
+  return withWebhookClaim(request, topic, shop, async () => {
 
   const shopRecord = await prisma.shop.findUnique({
     where: { shopDomain: shop },
@@ -28,10 +26,21 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     order_number?: string | number;
     total_price?: string;
     currency?: string;
+    cart_token?: string;
+    note_attributes?: Array<{ name?: string; value?: string }>;
     line_items?: Array<{ product_id?: string | number }>;
   };
 
   if (!order.id) {
+    return new Response(null, { status: 200 });
+  }
+
+  const sessionAttr = order.note_attributes?.find(
+    (a) => a.name === "gimik_session_id" || a.name === "session_id",
+  )?.value;
+  const shopperSessionId = (sessionAttr || order.cart_token || "").trim();
+  if (!shopperSessionId) {
+    // Only attribute orders to the specific shopper session that asked about the product.
     return new Response(null, { status: 200 });
   }
 
@@ -81,4 +90,5 @@ export const action = async ({ request }: ActionFunctionArgs) => {
   });
 
   return new Response(null, { status: 200 });
+  });
 };

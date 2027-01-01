@@ -2,6 +2,7 @@ import type { ActionFunctionArgs, LoaderFunctionArgs } from "react-router";
 import type { PlatformType } from "../adapters/commerce.types";
 import prisma from "../db.server";
 import { runAgentTurn } from "../services/agent.server";
+import { isWidgetDisabledForShop } from "../utils/widget-enabled.server";
 import { isGrowthOrAbove, recordTenantUsageDaily } from "../services/billing.server";
 import { resolveExecutionMode } from "../services/quota.server";
 import * as quotaService from "../services/quota.server";
@@ -88,6 +89,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const { tenant } = auth;
   const shop = tenant.shop;
+  if (await isWidgetDisabledForShop(shop)) {
+    return new Response(JSON.stringify({ error: "Widget is disabled for this store." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (!shop) {
     return new Response(
       JSON.stringify({ error: "Store catalog not connected to tenant." }),
@@ -111,10 +118,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         limitReached: true,
         mode: decision.mode,
         reason: decision.reason,
-        fallbackEmail:
-          tenant.supportEmail ||
-          shop.supportEmail ||
-          `support@${shop.shopDomain}`,
+        fallbackEmail: tenant.supportEmail || shop.supportEmail || null,
       }),
       { status: 200, headers: corsHeaders },
     );
@@ -129,10 +133,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
           limitReached: true,
           mode: "CACHE_ONLY",
           reason: "DAILY_CIRCUIT_BREAKER",
-          fallbackEmail:
-            tenant.supportEmail ||
-            shop.supportEmail ||
-            `support@${shop.shopDomain}`,
+          fallbackEmail: tenant.supportEmail || shop.supportEmail || null,
         }),
         { status: 200, headers: corsHeaders },
       );

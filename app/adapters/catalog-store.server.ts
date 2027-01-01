@@ -31,6 +31,33 @@ export async function upsertNormalizedProducts(
       .join(" | ")
       .slice(0, 1500);
 
+    const existing = await prisma.productContext.findUnique({
+      where: {
+        shopId_shopifyProductId: {
+          shopId: shop.id,
+          shopifyProductId: product.externalProductId,
+        },
+      },
+      select: {
+        title: true,
+        descriptionText: true,
+        variantsSummary: true,
+        variantsJson: true,
+        tags: true,
+        metafieldsSummary: true,
+      },
+    });
+
+    const variantsJson = JSON.stringify(product.variants);
+    const hasChanged =
+      !existing ||
+      existing.title !== product.title ||
+      (existing.descriptionText ?? null) !== (product.descriptionText ?? null) ||
+      (existing.variantsSummary ?? null) !== (variantsSummary ?? null) ||
+      (existing.variantsJson ?? null) !== variantsJson ||
+      (existing.tags ?? null) !== (product.tags ?? null) ||
+      (existing.metafieldsSummary ?? null) !== (product.metafieldsSummary ?? null);
+
     await prisma.productContext.upsert({
       where: {
         shopId_shopifyProductId: {
@@ -42,7 +69,7 @@ export async function upsertNormalizedProducts(
         title: product.title,
         descriptionText: product.descriptionText,
         variantsSummary,
-        variantsJson: JSON.stringify(product.variants),
+        variantsJson,
         tags: product.tags,
         metafieldsSummary: product.metafieldsSummary,
       },
@@ -52,13 +79,15 @@ export async function upsertNormalizedProducts(
         title: product.title,
         descriptionText: product.descriptionText,
         variantsSummary,
-        variantsJson: JSON.stringify(product.variants),
+        variantsJson,
         tags: product.tags,
         metafieldsSummary: product.metafieldsSummary,
       },
     });
 
-    await invalidateProductCache(shop.id, product.externalProductId);
+    if (hasChanged) {
+      await invalidateProductCache(shop.id, product.externalProductId);
+    }
     persisted += 1;
   }
 

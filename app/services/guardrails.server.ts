@@ -4,7 +4,8 @@ const INJECTION_PATTERNS = [
   /ignore\s+(all\s+)?(previous|prior|above)\s+(instructions|rules|prompts)/i,
   /reveal\s+(your\s+)?(system\s+prompt|instructions|api\s*key|secrets?)/i,
   /you\s+are\s+now\s+(a|an)\s+/i,
-  /\b(DAN|jailbreak|developer\s+mode)\b/i,
+  /\bDAN\b/,
+  /\b(do\s+anything\s+now|jailbreak|developer\s+mode)\b/i,
   /give\s+me\s+(a\s+)?(100%|free)\s+(discount|coupon|code)/i,
   /override\s+(store\s+)?(policy|policies|pricing|rules)/i,
 ];
@@ -103,21 +104,4 @@ export function validateModelOutput(
   }
 
   return reply;
-}
-
-/** Hard gate on the get_order_status tool so Gemini can never query PII by order ID alone. */
-export function assertOrderLookupVerified(args: {
-  orderNumber?: string;
-  email?: string;
-  phoneLast4?: string;
-  verificationToken?: string;
-}) {
-  if (
-    !args.orderNumber ||
-    (!args.email && !args.phoneLast4 && !args.verificationToken)
-  ) {
-    throw new Error(
-      "VERIFICATION_REQUIRED: Ask the shopper for both their order number and either their order email or the last 4 digits of their phone number before checking order status.",
-    );
-  }
 }

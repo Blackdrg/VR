@@ -9,6 +9,14 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
     return new Response("Missing magic link token.", { status: 400 });
   }
 
+  const pending = url.searchParams.get("pending") || "";
+  if (pending) {
+    // Do NOT consume the token or create a user/session before domain verification.
+    return redirect(
+      `/connect?pending=${encodeURIComponent(pending)}&magicToken=${encodeURIComponent(token)}`,
+    );
+  }
+
   const result = await verifyMagicLinkAndCreateSession(token);
   if (!result.ok) {
     return new Response(result.error, { status: 401 });

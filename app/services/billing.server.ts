@@ -176,7 +176,7 @@ export async function checkShopQuota(shopDomain: string) {
     allowed: !limitReached,
     limitReached,
     shop,
-    fallbackEmail: shop.supportEmail || `support@${shopDomain}`,
+    fallbackEmail: shop.supportEmail || "",
   };
 }
 
@@ -349,30 +349,75 @@ export async function updateTenantSubscription(params: {
   return tenant;
 }
 
+async function cancelWithRetry(
+  doFetch: () => Promise<Response>,
+  maxAttempts = 2,
+): Promise<{ ok: boolean; status?: number; error?: string }> {
+  let lastError = "Unknown error";
+  let lastStatus: number | undefined;
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await doFetch();
+      lastStatus = res.status;
+      if (res.ok) {
+        return { ok: true, status: res.status };
+      }
+      const body = await res.text().catch(() => "");
+      lastError = `HTTP ${res.status}: ${body.slice(0, 200)}`;
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
+}
+
 /**
- * Cancels any active Stripe or Razorpay subscription when a store uninstalls.
+ * Cancels any active Stripe or Razorpay subscription when a store uninstalls or deletes account.
  */
-export async function cancelExternalSubscriptionIfAny(tenantId: string) {
+export async function cancelExternalSubscriptionIfAny(tenantId: string): Promise<{
+  canceled: boolean;
+  hadSubscription?: boolean;
+  provider?: "STRIPE" | "RAZORPAY";
+  error?: string;
+}> {
   const tenant = await prisma.tenant.findUnique({
     where: { id: tenantId },
     select: { paymentProvider: true, externalSubscriptionId: true },
   });
-  if (!tenant?.externalSubscriptionId) return { canceled: false };
+  if (!tenant?.externalSubscriptionId) {
+    return { canceled: false, hadSubscription: false };
+  }
+  const subId = tenant.externalSubscriptionId;
 
   if (
     tenant.paymentProvider === "STRIPE" &&
     process.env.STRIPE_SECRET_KEY
   ) {
-    await fetch(
-      `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(tenant.externalSubscriptionId)}`,
-      {
-        method: "DELETE",
-        headers: {
-          Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+    const res = await cancelWithRetry(() =>
+      fetch(
+        `https://api.stripe.com/v1/subscriptions/${encodeURIComponent(subId)}`,
+        {
+          method: "DELETE",
+          headers: {
+            Authorization: `Bearer ${process.env.STRIPE_SECRET_KEY}`,
+          },
         },
-      },
-    ).catch(() => {});
-    return { canceled: true, provider: "STRIPE" as const };
+      ),
+    );
+    if (!res.ok) {
+      console.error(
+        `[billing] CRITICAL: Stripe subscription cancellation failed for tenant=${tenantId} sub=${tenant.externalSubscriptionId}: ${res.error}`,
+      );
+      return {
+        canceled: false,
+        hadSubscription: true,
+        provider: "STRIPE" as const,
+        error: res.error,
+      };
+    }
+    return { canceled: true, hadSubscription: true, provider: "STRIPE" as const };
   }
 
   if (
@@ -383,21 +428,56 @@ export async function cancelExternalSubscriptionIfAny(tenantId: string) {
     const auth = Buffer.from(
       `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`,
     ).toString("base64");
-    await fetch(
-      `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(tenant.externalSubscriptionId)}/cancel`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Basic ${auth}`,
-          "Content-Type": "application/json",
+    const res = await cancelWithRetry(() =>
+      fetch(
+        `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(subId)}/cancel`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${auth}`,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ cancel_at_cycle_end: 0 }),
         },
-        body: JSON.stringify({ cancel_at_cycle_end: 0 }),
-      },
-    ).catch(() => {});
-    return { canceled: true, provider: "RAZORPAY" as const };
+      ),
+    );
+    if (!res.ok) {
+      console.error(
+        `[billing] CRITICAL: Razorpay subscription cancellation failed for tenant=${tenantId} sub=${tenant.externalSubscriptionId}: ${res.error}`,
+      );
+      return {
+        canceled: false,
+        hadSubscription: true,
+        provider: "RAZORPAY" as const,
+        error: res.error,
+      };
+    }
+    return { canceled: true, hadSubscription: true, provider: "RAZORPAY" as const };
   }
 
-  return { canceled: false };
+  return { canceled: false, hadSubscription: true, error: "Payment provider credentials not configured" };
+}
+
+/**
+ * Hard-deletes a tenant account: cancels any active external subscription first,
+ * deletes all associated shops (cascading products, questions, cache, policies),
+ * and then deletes the tenant record.
+ */
+export async function hardDeleteTenantAccount(tenantId: string): Promise<{
+  ok: boolean;
+  message?: string;
+}> {
+  const cancelResult = await cancelExternalSubscriptionIfAny(tenantId);
+  if (cancelResult.hadSubscription && !cancelResult.canceled) {
+    return {
+      ok: false,
+      message: `Failed to cancel active subscription (${cancelResult.error ?? "unknown error"}). Account was not deleted.`,
+    };
+  }
+
+  await prisma.shop.deleteMany({ where: { tenantId } });
+  await prisma.tenant.delete({ where: { id: tenantId } });
+  return { ok: true };
 }
 
 export function resolvePlanFromName(name?: string | null): PlanTier | null {

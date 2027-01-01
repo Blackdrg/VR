@@ -29,6 +29,7 @@ vi.mock("../../utils/sdk-auth.server", async (importOriginal) => {
 });
 vi.mock("../../services/ratelimit.server", () => ({
   checkRateLimitAsync: mocks.checkRateLimitAsync,
+  checkRateLimit: vi.fn().mockResolvedValue({ allowed: true }),
   checkDailyTenantLlmCircuitBreaker: vi
     .fn()
     .mockResolvedValue({ allowed: true, count: 1, limit: 1000 }),
@@ -47,6 +48,7 @@ vi.mock("../../services/cache.server", () => ({
 }));
 vi.mock("../../services/ai.server", () => ({
   generateGroundedAnswer: mocks.generateGroundedAnswer,
+  deriveAnswerSource: () => "Product Details",
 }));
 vi.mock("../../services/billing.server", async (importOriginal) => {
   const actual =

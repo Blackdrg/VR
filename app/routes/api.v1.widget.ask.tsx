@@ -23,6 +23,7 @@ import { checkRateLimitAsync } from "../services/ratelimit.server";
 import * as ratelimitService from "../services/ratelimit.server";
 import { getClientIp } from "../utils/proxy-hmac.server";
 import { redactPii } from "../utils/pii-redact.server";
+import { isWidgetDisabledForShop } from "../utils/widget-enabled.server";
 import { createQuestionLog } from "../utils/question-log.server";
 import { normalizeProductGid } from "../utils/sanitize.server";
 import {
@@ -92,6 +93,23 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         { status: 400, headers: corsHeaders },
       );
     }
+    const voteIp = getClientIp(request);
+    const voteIpRl = await checkRateLimitAsync(
+      `vote:${patchShop.id}:ip:${voteIp}`,
+      30,
+      60_000,
+    );
+    const voteShopRl = await checkRateLimitAsync(
+      `vote:${patchShop.id}:shop`,
+      300,
+      60_000,
+    );
+    if (!voteIpRl.allowed || !voteShopRl.allowed) {
+      return new Response(JSON.stringify({ error: "Rate limit exceeded" }), {
+        status: 429,
+        headers: corsHeaders,
+      });
+    }
     const updated = await prisma.questionLog.updateMany({
       where: { id: logId, shopId: patchShop.id, helpfulVote: null },
       data: { helpfulVote: vote },
@@ -101,6 +119,39 @@ export const action = async ({ request }: ActionFunctionArgs) => {
         JSON.stringify({ error: "Question log not found or already rated" }),
         { status: 404, headers: corsHeaders },
       );
+    }
+    if (vote === -1) {
+      const log = await prisma.questionLog.findFirst({
+        where: { id: logId, shopId: patchShop.id },
+        select: { shopifyProductId: true, questionText: true },
+      });
+      if (log?.questionText) {
+        const { hashQuestion, normalizeQuestion } = await import("../services/cache.server");
+        const qHash = hashQuestion(normalizeQuestion(log.questionText));
+        // Flag merchant-approved answers for review without disabling them;
+        // invalidate non-approved cached answers so they stop being served.
+        await prisma.faqCache.updateMany({
+          where: {
+            shopId: patchShop.id,
+            shopifyProductId: log.shopifyProductId,
+            questionHash: qHash,
+            isMerchantEdited: true,
+          },
+          data: { needsReview: true },
+        });
+        await prisma.faqCache.updateMany({
+          where: {
+            shopId: patchShop.id,
+            shopifyProductId: log.shopifyProductId,
+            questionHash: qHash,
+            isMerchantEdited: false,
+          },
+          data: {
+            needsReview: true,
+            invalidatedAt: new Date(),
+          },
+        });
+      }
     }
     return new Response(JSON.stringify({ ok: true }), {
       status: 200,
@@ -147,6 +198,12 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   const { tenant } = auth;
   const shop = tenant.shop;
+  if (await isWidgetDisabledForShop(shop)) {
+    return new Response(JSON.stringify({ error: "Widget is disabled for this store." }), {
+      status: 403,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
   if (!shop) {
     return new Response(
       JSON.stringify({
@@ -319,7 +376,9 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     await safeRefundCredit(tenant.id);
     return new Response(
       JSON.stringify({
-        answer: `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`,
+        answer: fallbackEmail
+          ? `I'm having trouble answering right now—please reach out to us at ${fallbackEmail} and our team will help you right away.`
+          : "I'm having trouble answering right now—please reach out to our support team and we will help you right away.",
         cached: false,
       isMerchantApproved: false,
         wasFallback: true,

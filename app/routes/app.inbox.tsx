@@ -1,17 +1,29 @@
 import { useState } from "react";
+import { AppButton, AppCheckbox, AppTextArea, useShellMode } from "../components/ui/index";
 import type {
   ActionFunctionArgs,
   HeadersFunction,
   LoaderFunctionArgs,
 } from "react-router";
 import { Link, useFetcher, useLoaderData } from "react-router";
+import inboxStyles from "../styles/app.inbox.module.css";
+
+export const meta = () => [{ title: "Inbox — Gimik AI" }];
+
+export function HydrateFallback() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: "12px", padding: "16px" }}>
+      <div className="gimik-skeleton" style={{ height: "28px", width: "180px" }} />
+      <div className="gimik-skeleton" style={{ height: "160px", width: "100%" }} />
+    </div>
+  );
+}
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import {
   Check,
   Download,
   Inbox,
   MessageCircle,
-  Pin,
   PinOff,
   Search,
   Sparkles,
@@ -144,6 +156,13 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       where: { shopId: shop.id, shopifyProductId: productId, questionHash },
       data: { isPinned: true, isMerchantEdited: true },
     });
+    const { recordVerifiedQaChunk } = await import("../services/hybrid-rag.server");
+    await recordVerifiedQaChunk({
+      tenantId,
+      question,
+      approvedAnswer: answer,
+      sourceId: questionHash,
+    });
     if (logId) {
       await updateQuestionLogAnswer(logId, shop.id, answer);
     }
@@ -219,6 +238,7 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 type SubTab = "unanswered" | "all" | "pinned" | "chats" | "handed_off";
 
 export default function InboxPage() {
+  const shellMode = useShellMode();
   const data = useLoaderData<typeof loader>();
   const fetcher = useFetcher<typeof action>();
 
@@ -492,10 +512,17 @@ export default function InboxPage() {
           <div style={{ background: "var(--p-color-bg-surface)", border: "1px solid var(--p-color-border)", borderRadius: "10px", padding: "18px" }}>
             {!selectedLog ? (
               <p style={{ margin: 0, fontSize: "13px", color: "var(--p-color-text-secondary)" }}>
-                Select a question on the left to inspect context or pin a canonical answer.
+                Select a question from the list to inspect context or pin a canonical answer.
               </p>
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+                <button
+                  type="button"
+                  className={inboxStyles.mobileBackBtn}
+                  onClick={() => setSelectedId(null)}
+                >
+                  ← Back to Inbox
+                </button>
                 <div>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <div style={{ fontSize: "11.5px", fontWeight: 600, color: "var(--p-color-text-secondary)", textTransform: "uppercase" }}>
@@ -525,52 +552,30 @@ export default function InboxPage() {
                   <input type="hidden" name="logId" value={selectedLog.id} />
                   <input type="hidden" name="shopifyProductId" value={selectedLog.shopifyProductId} />
                   <input type="hidden" name="question" value={selectedLog.questionText} />
-                  <label style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--p-color-text)" }}>
-                    Pin / Override Answer
-                    <textarea
-                      name="answer"
-                      rows={4}
-                      value={replyDraft}
-                      onChange={(e) => setReplyDraft(e.target.value)}
-                      placeholder="Write the exact verified answer shoppers should receive..."
-                      required
-                      style={{
-                        width: "100%",
-                        marginTop: "6px",
-                        padding: "10px",
-                        borderRadius: "8px",
-                        border: "1px solid var(--p-color-border-strong)",
-                        fontSize: "13.5px",
-                        boxSizing: "border-box",
-                      }}
-                    />
-                  </label>
-                  <label style={{ display: "flex", alignItems: "center", gap: "8px", fontSize: "12.5px", color: "var(--p-color-text)" }}>
-                    <input type="checkbox" name="appendRule" />
-                    Append this rule to Custom Store Instructions
-                  </label>
-                  <button
+                  <AppTextArea
+                    shell={shellMode}
+                    label="Pin / Override Answer"
+                    name="answer"
+                    rows={4}
+                    value={replyDraft}
+                    onChange={(val) => setReplyDraft(val)}
+                    placeholder="Write the exact verified answer shoppers should receive..."
+                  />
+                  <AppCheckbox
+                    shell={shellMode}
+                    label="Append this rule to Custom Store Instructions"
+                    name="appendRule"
+                    checked={false}
+                    onChange={() => {}}
+                  />
+                  <AppButton
+                    shell={shellMode}
                     type="submit"
+                    variant="primary"
                     disabled={fetcher.state !== "idle"}
-                    style={{
-                      alignSelf: "flex-start",
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: "6px",
-                      padding: "9px 14px",
-                      borderRadius: "8px",
-                      border: "none",
-                      background: "var(--p-color-text)",
-                      color: "var(--p-color-bg-surface)",
-                      fontSize: "13px",
-                      fontWeight: 600,
-                      cursor: fetcher.state !== "idle" ? "wait" : "pointer",
-                      opacity: fetcher.state !== "idle" ? 0.7 : 1,
-                    }}
                   >
-                    <Pin size={14} />
                     {fetcher.state !== "idle" ? "Pinning..." : "Pin Answer Live"}
-                  </button>
+                  </AppButton>
                 </fetcher.Form>
               </div>
             )}

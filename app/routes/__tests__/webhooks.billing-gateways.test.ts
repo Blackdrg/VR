@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../services/payment-gateways.server", () => ({
   verifyStripeWebhookSignature: mocks.verifyStripeWebhookSignature,
   verifyRazorpayWebhookSignature: mocks.verifyRazorpayWebhookSignature,
+  clearPendingCheckout: vi.fn(),
 }));
 vi.mock("../../services/billing.server", () => ({
   updateTenantSubscription: mocks.updateTenantSubscription,
